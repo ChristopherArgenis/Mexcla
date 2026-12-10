@@ -20,14 +20,14 @@ export const app = {
 
   save() {
     if (!this.state) return;
-    if (this.state.bankrupt) { localStorage.removeItem(SAVE_KEY); return; }
+    if (this.state.bankrupt) { this.clearSave(); return; }
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); } catch { /* almacenamiento lleno o bloqueado */ }
   },
   load() {
     try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; }
   },
-  hasSave() { return !!localStorage.getItem(SAVE_KEY); },
-  clearSave() { localStorage.removeItem(SAVE_KEY); },
+  hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } },
+  clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch { /* sin almacenamiento */ } },
 
   go(name, params = {}) {
     if (this.cleanup) { this.cleanup(); this.cleanup = null; }

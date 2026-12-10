@@ -32,6 +32,7 @@ export function serviceScreen(app, params) {
     priceOf: (ing) => E.marketPrice(s, ing),
   });
 
+  app.kitchen = kitchen; // depuración desde la consola: mexcla.kitchen
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const canvas = h('canvas', { width: W * T * dpr, height: H * T * dpr });
   canvas.style.width = `${W * T}px`;

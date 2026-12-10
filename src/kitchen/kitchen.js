@@ -444,8 +444,15 @@ export class Kitchen {
       }
       return false;
     };
+    const nudge = 0.45; // asistencia de esquinas: desliza al rozar un borde
     if (!blocked(a.x + dx, a.y)) a.x += dx;
+    else if (dx && !dy) {
+      for (const o of [nudge, -nudge]) if (!blocked(a.x + dx, a.y + o)) { a.y += Math.sign(o) * Math.abs(dx); break; }
+    }
     if (!blocked(a.x, a.y + dy)) a.y += dy;
+    else if (dy && !dx) {
+      for (const o of [nudge, -nudge]) if (!blocked(a.x + o, a.y + dy)) { a.x += Math.sign(o) * Math.abs(dy); break; }
+    }
   }
 
   // ───────── Dibujo ─────────
