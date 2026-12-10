@@ -12,7 +12,8 @@ export const START_CAPITAL = 60000;
 export const SALARY = 9000; // por bot, mensual (pagado en dos quincenas)
 export const DIRECT_SURCHARGE = 1.15;
 export const CENTRAL_FACTOR = 0.9;
-export const BASE_REVENUE = 650; // ingreso diario base por platillo en una plaza de renta media
+export const BASE_REVENUE = 530; // ingreso diario base por platillo en una plaza de costos fijos medios
+export const RESERVE_FROM_DAY = 23; // la reserva del servicio se aparta en la última semana
 export const TUTORIAL_LEVELS = 4;
 export const LOAN_RATE = 0.1;
 export const LOAN_MONTHS = 3;
@@ -127,8 +128,19 @@ export function baseDishCost(dish) {
   return dish.c.reduce((s, c) => s + INGREDIENTS[c.ing].p, 0);
 }
 
+// Costo esperado en la región (proveedores y sobrecosto logístico, sin temporada ni ruido).
+export function regionalCost(dish) {
+  const reg = REGION_BY_ID[dish.id.split('-')[0]];
+  return dish.c.reduce((s, c) => {
+    const info = INGREDIENTS[c.ing];
+    let p = info.p * SUPPLIERS[reg.sup].factor;
+    if (reg.sup === 'intermediario' && ['carne', 'citrico', 'marisco'].includes(info.cat)) p *= 1.08;
+    return s + p;
+  }, 0);
+}
+
 export function refPrice(dish) {
-  return round5(baseDishCost(dish) * 2.6 + 15);
+  return round5(regionalCost(dish) * 2.6 + 15);
 }
 
 export function dishCost(state, dish) {
@@ -142,16 +154,20 @@ export function dishSteps(dish) {
 export function dailyDemand(state, di) {
   const a = state.active;
   const dish = region(state).dishes[di];
-  const repF = 0.75 + 0.5 * (a.rep / 100);
+  const repF = 0.8 + 0.3 * (a.rep / 100);
   const priceF = clamp((refPrice(dish) / a.prices[di]) ** 1.5, 0.3, 1.6);
   const base = baseDaily(region(state), dish);
   const d = base * a.growth * repF * priceF;
   return Math.min(d, base * 2); // techo operativo: nunca más del doble de la línea base
 }
 
-// Línea base: platillos baratos rotan más; plazas de renta alta tienen mercados más grandes.
+// Línea base: platillos baratos rotan más; plazas caras de operar tienen mercados proporcionalmente más grandes.
+export function marketScale(reg) {
+  return (reg.rent + SALARY * 2) / (9000 + SALARY * 2);
+}
+
 export function baseDaily(reg, dish) {
-  return (BASE_REVENUE * (reg.rent / 9000) ** 0.8) / refPrice(dish);
+  return (BASE_REVENUE * marketScale(reg)) / refPrice(dish);
 }
 
 // Porciones que el día de servicio necesita (mesas esperadas × reparto de la demanda).
@@ -169,9 +185,15 @@ export function serviceNeeds(state) {
   return needs;
 }
 
-// Reserva intocable para el día de servicio (si está activada).
+// Reserva intocable para el día de servicio: se aparta durante la última semana (si está activada).
 export function reserveFor(state) {
-  return state.active.reserve ? serviceNeeds(state) : {};
+  return state.active.reserve && state.active.day >= RESERVE_FROM_DAY ? serviceNeeds(state) : {};
+}
+
+// Días que conviene cubrir con una compra: los perecederos se compran seguido.
+export function forecastHorizon(state, ing) {
+  const daysLeft = Math.max(0, SERVICE_DAY - state.active.day);
+  return clamp(Math.round(0.35 / INGREDIENTS[ing].perish), 10, Math.max(10, daysLeft));
 }
 
 export function forecastNeeds(state) {
@@ -179,14 +201,14 @@ export function forecastNeeds(state) {
   const reg = region(state);
   const daysLeft = Math.max(0, SERVICE_DAY - a.day);
   const demand = reg.dishes.map((_, i) => dailyDemand(state, i));
-  const needs = serviceNeeds(state);
-  reg.dishes.forEach((dish, i) => {
-    // 1.07: fines de semana con más afluencia
-    for (const c of dish.c) needs[c.ing] += demand[i] * daysLeft * 1.07;
-  });
-  for (const k in needs) {
-    const spoil = 1 + INGREDIENTS[k].perish * Math.min(daysLeft, 15) * 0.5;
-    needs[k] = Math.ceil(needs[k] * 1.08 * spoil);
+  const service = serviceNeeds(state);
+  const needs = {};
+  for (const ing of regionIngredients(reg)) {
+    const horizon = Math.min(forecastHorizon(state, ing), daysLeft);
+    needs[ing] = daysLeft <= forecastHorizon(state, ing) ? service[ing] : 0;
+    needs[ing] += horizon * reg.dishes.reduce((t, d, i) => t + d.c.filter((c) => c.ing === ing).length * demand[i], 0) * 1.07;
+    const spoil = 1 + INGREDIENTS[ing].perish * horizon * 0.5;
+    needs[ing] = Math.ceil(needs[ing] * 1.08 * spoil);
   }
   return needs;
 }
@@ -246,7 +268,7 @@ export function dishRisk(state, di) {
 
 export function expansionCost(state) {
   const n = state.branches.length;
-  return n === 0 ? 0 : Math.round(60000 * 1.5 ** (n - 1) / 1000) * 1000;
+  return n === 0 ? 0 : 60000 + 45000 * (n - 1); // cuotas crecientes, alcanzables con el residual de la red
 }
 
 export function openBranch(state, regionId) {
@@ -358,7 +380,7 @@ export function startMonth(state) {
     const needs = forecastNeeds(state);
     let value = 0;
     for (const [ing, q] of Object.entries(needs)) {
-      const add = Math.max(0, Math.ceil(q * 0.6) - (a.inventory[ing] || 0));
+      const add = Math.max(0, q - (a.inventory[ing] || 0));
       a.inventory[ing] = (a.inventory[ing] || 0) + add;
       value += add * marketPrice(state, ing);
     }
@@ -653,7 +675,7 @@ export function closeMonth(state) {
 
   const margins = reg.dishes.map((d, i) => (a.prices[i] - dishCost(state, d)) / a.prices[i]);
   const balanced = margins.every((m) => m >= 0.4) && sum.perdidos <= 3;
-  if (balanced) a.growth = Math.min(1.3, a.growth + 0.1);
+  if (balanced) a.growth = Math.min(1.3, a.growth + 0.05);
   else if (sum.perdidos > 10) a.growth = Math.max(1, a.growth - 0.05);
 
   state.history.push({ gm: state.globalMonth, regionId: a.regionId, month: a.month, ...sum, rep: a.rep, growth: a.growth,

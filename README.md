@@ -43,6 +43,19 @@ Las pruebas corren en Node sin navegador: economía, préstamos y strikes, techo
 | §7.3 Regresión logística | Modelo oculto por sucursal que aprende de cada venta y comanda; se muestra sólo como marcador de color y alertas de margen estrecho o sobrecosto inminente. |
 | §7.4 Umbrales de demanda | Línea base por platillo, crecimiento orgánico de hasta +30% con menú balanceado y techo de 2.0x. |
 
+## Balance
+
+`npm run balance` simula un año en las 33 regiones con cuatro perfiles de jugador. El servicio festivo lo juega la simulación real de la cocina con los bots, y un chef humano rescata una fracción de las mesas. Objetivos actuales (medianas de los meses 5 a 12):
+
+| Perfil | Cómo compra | Utilidad/mes | Capital al cerrar el año | Quiebras |
+|---|---|---|---|---|
+| Experto | Central los días 1, 11 y 21; directa a media semana | ~$13k | ~$239k | 0/33 |
+| Promedio | Lo sugerido cada ~10 días y completa el servicio | ~$10k | ~$169k | 0/33 |
+| Irregular | Dos veces al mes, sin completar el servicio | ~−$4k | ~$22k | 6/33 (costas) |
+| Descuidado | Una vez al mes, ignora el desabasto | ~−$16k | quiebra o deuda | 26/33 |
+
+Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y sobrecosto logístico); el tamaño del mercado crece con los costos fijos de la plaza; la compra sugerida cubre un horizonte según la perecibilidad; la reserva del servicio sólo se aparta en la última semana; la siguiente plaza cuesta $60k + $45k por sucursal abierta. La prueba `balance` de `npm test` vigila que estos objetivos no se rompan.
+
 ## Estructura
 
 ```
@@ -52,11 +65,12 @@ src/core/        economía (sin DOM), cuadrilla y aprendizaje, aleatoriedad dete
 src/kitchen/     distribución generada por receta, simulación del servicio y bots
 src/ui/          pantallas: título, mapa, oficina, servicio, evaluación y cierres
 tests/           pruebas con node:test
+scripts/         banco de pruebas de balance
 ```
 
 ## Pendiente / siguientes pasos
 
-- Balance económico: es una primera pasada; un jugador experto acumula capital rápido en plazas de renta alta.
+- Balance de la etapa media y tardía de la red (residuales, alertas, mejoras) con jugadores reales.
 - Arte y audio propios (hoy la cocina usa formas y emoji).
 - Precios conectados a índices reales (SEDECO, centrales de abasto); hoy son simulados.
 - Recetas con más pasos para dificultades altas y estaciones compartidas más complejas.

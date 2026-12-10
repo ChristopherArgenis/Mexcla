@@ -61,6 +61,7 @@ test('la reserva de servicio protege el inventario de las ventas ordinarias', ()
   E.openBranch(s, 'YUC');
   const need = E.serviceNeeds(s);
   for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = need[ing];
+  s.active.day = E.RESERVE_FROM_DAY; // la reserva se aparta en la última semana
   E.advanceDay(s);
   for (const [ing, q] of Object.entries(need)) assert.ok(s.active.inventory[ing] >= q - 2, ing); // sólo merma
 });
@@ -153,4 +154,17 @@ test('un año completo pasa la sucursal a régimen pasivo', () => {
   assert.ok(E.expansionCost(s) > 0);
   E.openBranch(s, 'ZAC');
   assert.equal(REGION_BY_ID[s.active.regionId].n, 'Zacatecas');
+});
+
+test('balance: el experto gana más que el promedio y el descuidado pierde', async () => {
+  const { simulateYear } = await import('../scripts/balance.mjs');
+  for (const id of ['NL', 'OAX']) {
+    const exp = simulateYear(id, 'experto');
+    const avg = simulateYear(id, 'promedio');
+    const bad = simulateYear(id, 'descuidado');
+    assert.ok(exp.capital > avg.capital, `${id}: experto ${exp.capital} vs promedio ${avg.capital}`);
+    assert.ok(avg.postTutorial > 0 && !avg.bankrupt, `${id}: el promedio debe ser rentable`);
+    assert.ok(bad.postTutorial < 0, `${id}: el descuidado debe perder`);
+    assert.ok(avg.capital > avg.nextCost, `${id}: el promedio puede pagar la siguiente plaza`);
+  }
 });

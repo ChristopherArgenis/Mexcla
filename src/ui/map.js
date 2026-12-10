@@ -4,7 +4,7 @@ import { topbar } from './topbar.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { REGIONS, REGION_BY_ID, DIFF_LABELS, SUPPLIERS, RHYTHMS } from '../data/regions.js';
-import { PROCESSES } from '../data/ingredients.js';
+import { PROCESSES, INGREDIENTS } from '../data/ingredients.js';
 
 const STATUS = { active: ['🍳', 'Sucursal activa'], monitor: ['📡', 'Monitoreo cercano'], auto: ['🤖', 'Automatizada'] };
 
@@ -56,6 +56,16 @@ function waitBox(app, cost) {
     h('button.sec', { onclick: () => { E.waitMonth(s); app.refresh(); } }, 'Consolidar un mes (cobrar residuales)'));
 }
 
+// Qué tan seguido hay que reabastecer: los menús de mariscos castigan las compras espaciadas.
+function freshness(r) {
+  const ings = [...new Set(r.dishes.flatMap((d) => d.c.map((c) => c.ing)))];
+  const worst = Math.max(...ings.map((i) => INGREDIENTS[i].perish));
+  const avg = ings.reduce((t, i) => t + INGREDIENTS[i].perish, 0) / ings.length;
+  if (worst >= 0.03 && avg >= 0.02) return h('span', {}, h('b.bad', {}, 'Exigente'), ' · cadena en frío: reabastece cada ~10 días o perderás ventas');
+  if (worst >= 0.03) return h('span', {}, h('b.warn', {}, 'Media'), ' · algunos insumos muy perecederos');
+  return h('span', {}, h('b.good', {}, 'Holgada'), ' · se puede comprar dos veces al mes');
+}
+
 function dossier(app, r, branch, cost) {
   const s = app.state;
   const avgSteps = r.dishes.reduce((t, d) => t + E.dishSteps(d), 0) / r.dishes.length;
@@ -68,6 +78,7 @@ function dossier(app, r, branch, cost) {
       h('tr', {}, h('td', {}, 'Red de proveedores'), h('td', {}, h('b', {}, SUPPLIERS[r.sup].n), ` · ${SUPPLIERS[r.sup].desc}`)),
       h('tr', {}, h('td', {}, 'Ritmo de comensales'), h('td', {}, h('b', {}, RHYTHMS[r.rhythm].n), ` · ${RHYTHMS[r.rhythm].desc}`)),
       h('tr', {}, h('td', {}, 'Volatilidad de mercancías'), h('td', {}, `±${Math.round(r.vol * 100)}% mensual`)),
+      h('tr', {}, h('td', {}, 'Frescura de insumos'), h('td', {}, freshness(r))),
       h('tr', {}, h('td', {}, 'Renta del inmueble'), h('td', {}, `${money(r.rent)}/mes`)),
     ),
     h('h3', { style: { marginTop: '12px' } }, 'Platillos clave'),
