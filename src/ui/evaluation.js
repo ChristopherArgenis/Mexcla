@@ -1,14 +1,27 @@
 // Evaluación del servicio, calificación de bots, liquidación mensual, cierre de año y quiebra.
 import { h } from './dom.js';
-import { topbar } from './topbar.js';
+import { hud, cookTip } from './shell.js';
+import { cookSvg } from './art.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS } from '../data/ingredients.js';
 import { MONTHS, REGION_BY_ID } from '../data/regions.js';
-import { TIERS, applyRating } from '../core/crew.js';
+import { TIERS, RANKS, applyRating } from '../core/crew.js';
 
-const page = (app, ...content) => h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
-  topbar(app), h('div.screen', {}, h('div', { style: { maxWidth: '980px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '14px' } }, content)));
+const page = (app, ...content) => h('div.page', {},
+  h('div.page-top', {}, h('div.side-logo.inline', {}, 'MEXCLA'), hud(app),
+    h('button.chunky.menu', { onclick: () => app.go('title') }, 'MENÚ')),
+  h('div.screen', {}, h('div.page-body', {}, content)));
+
+const SVG = (inner, s = 30) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+const EV_ICONS = {
+  ok: SVG('<circle cx="12" cy="12" r="9" fill="#2fa84f"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#fff" stroke-width="2.6"/>'),
+  no: SVG('<circle cx="12" cy="12" r="9" fill="#d62839"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.6"/>'),
+  coin: SVG('<circle cx="12" cy="12" r="9" fill="#f2c14e"/><path d="M14.5 9c-1-1.2-5-1.2-5 .9s5 1.3 5 3.3c0 2.1-4 2.1-5 .9M12 6.5v1.3M12 16.2v1.3"/>'),
+  bote: SVG('<path d="M5 7h14l-1.5 13h-11z" fill="#9aa3bd"/><path d="M3.5 7h17M9 7V4.5h6V7M9.5 10.5l.5 6.5M14.5 10.5l-.5 6.5"/>'),
+};
+const STAR = (on) => `<svg width="64" height="64" viewBox="0 0 24 24" stroke="#0d1a40" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill="${on ? '#f2c14e' : '#e3e7f3'}"/>${on ? '<path d="M9 7.5l1-2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>' : ''}</svg>`;
+const SKIN = { 0: '#c98a5c', 1: '#a8704a' };
 
 export function evaluationScreen(app) {
   const s = app.state;
@@ -16,20 +29,40 @@ export function evaluationScreen(app) {
   if (!last || !s.active) { setTimeout(() => app.go(s.active ? 'office' : 'map', { tab: 'operacion' })); return h('div'); }
   const { res, replay } = last;
   const ratings = Object.fromEntries(res.bots.map((b) => [b.id, suggestRating(b)]));
+  const total = res.served + res.cancelled;
+  const ratio = total ? res.served / total : 0;
+  const stars = ratio >= 0.9 ? 3 : ratio >= 0.6 ? 2 : res.served ? 1 : 0;
+  const verdict = ['La cocina no sacó ni una mesa', 'Servicio apretado', '¡Buen servicio!', '¡Servicio de lujo!'][stars];
 
-  const botCards = res.bots.map((b) => {
+  const say = (r) => (r >= 8 ? '¡Gracias, jefe! Así da gusto cocinar.' : r <= 3 ? 'Ay… prometo hacerlo mejor la próxima.' : r >= 6 ? 'Va, le seguimos echando ganas.' : 'Entendido, jefe. A corregir.');
+  const botCards = res.bots.map((b, idx) => {
     const def = s.crew.find((c) => c.id === b.id);
-    const out = h('b', {}, ratings[b.id]);
-    return h('div.kpi', {},
-      h('div.row', {}, h('span.dot', { style: { background: def.color } }), h('b', { style: { fontSize: '18px' } }, b.name),
-        h('span.pill.rosa', {}, `Nivel ${def.tier}: ${TIERS[def.tier].n}`)),
-      h('div.grid4', { style: { margin: '8px 0' } },
-        mini('Tareas', b.tasksDone), mini('Entregas', b.deliveries), mini('Errores', b.mistakes, b.mistakes ? 'bad' : ''), mini('Tiempo ocioso', `${b.idle}s`)),
-      h('div.muted', { style: { fontSize: '12px' } }, `Derrames: ${b.spills} · Quemados: ${b.burns} · Decisiones tomadas: ${b.decisions.length}`),
-      h('div.slider-row', { style: { marginTop: '8px' } },
-        h('span', {}, 'Calificación del chef'),
-        h('input', { type: 'range', min: 1, max: 10, value: ratings[b.id], oninput: (e) => { ratings[b.id] = +e.target.value; out.textContent = e.target.value; } }),
-        out));
+    const sug = ratings[b.id];
+    const row = h('div.rate-row', {});
+    const tip = h('div', {});
+    const paint = () => {
+      row.innerHTML = '';
+      for (let v = 1; v <= 10; v++) {
+        row.append(h(`button.rate${v <= ratings[b.id] ? '.on' : ''}${v === sug ? '.sug' : ''}`, {
+          title: v === sug ? 'Sugerido' : '', onclick: () => { ratings[b.id] = v; paint(); },
+        }, v));
+      }
+      tip.innerHTML = '';
+      tip.append(cookTip(def, say(ratings[b.id]), ratings[b.id] <= 3));
+    };
+    paint();
+    const stat = (label, v, tone = '') => h('div.ev-stat', {}, h(`b${tone ? '.' + tone : ''}`, {}, v), h('small', {}, label));
+    return h('div.ev-crew', {},
+      h('div.ev-stage', { style: { background: idx ? '#dceaff' : '#ffe0ef' } },
+        h('span.lvl-pill', { style: { background: def.color } }, `Nv ${def.tier} ${'★'.repeat(def.tier)}`),
+        h('span', { html: cookSvg(def.color, SKIN[idx] || '#c98a5c', 104) }),
+        h('b', {}, b.name), h('small', { style: { color: def.color } }, RANKS[def.tier])),
+      h('div.ev-body', {},
+        h('div.ev-stats', {},
+          stat('Tareas', b.tasksDone), stat('Entregas', b.deliveries), stat('Errores', b.mistakes, b.mistakes ? 'bad' : ''), stat('Ocioso', `${b.idle}s`, b.idle > 200 ? 'warn' : '')),
+        h('small.muted', {}, `Derrames ${b.spills} · Quemados ${b.burns} · ${b.decisions.length} decisiones tomadas`),
+        h('div.rate-head', {}, h('b', {}, 'Tu calificación'), h('small.muted', {}, `Sugerido: ${sug}`)),
+        row, tip));
   });
 
   const apply = () => {
@@ -44,17 +77,23 @@ export function evaluationScreen(app) {
     app.go(replay ? 'office' : 'monthEnd', { tab: 'operacion' });
   };
 
+  const tile = (ic, label, value, tone = '') => h('div.ev-tile', {}, h('span.hico', { html: EV_ICONS[ic] }), h('div', {}, h(`b${tone ? '.' + tone : ''}`, {}, value), h('small', {}, label)));
   return page(app,
-    h('h1', {}, replay ? `Repetición correctiva · ${MONTHS[replay - 1]}` : `Evaluación del servicio · ${E.festiveName(s)}`),
-    h('div.grid4', {},
-      mini('Mesas servidas', res.served, 'good'), mini('Comandas canceladas', res.cancelled, res.cancelled ? 'bad' : ''),
-      mini('Ingreso + propinas', money(res.revenue + res.tips)), mini('Merma en cocina', money(res.mermaValue), res.mermaValue ? 'warn' : '')),
+    h('div.ev-hero', {},
+      h('div.ev-stars', {}, [0, 1, 2].map((i) => h(`span.ev-star${i < stars ? '.on' : ''}`, { html: STAR(i < stars), style: { animationDelay: `${i * 0.18}s` } }))),
+      h('div', {},
+        h('small', {}, replay ? `Repetición correctiva · ${MONTHS[replay - 1]}` : `Evaluación · ${E.festiveName(s)}`),
+        h('h1', {}, verdict),
+        h('p.muted', {}, total ? `Sacaste ${res.served} de ${total} mesas (${Math.round(ratio * 100)}%).` : 'No llegaron comandas.'))),
+    h('div.ev-tiles', {},
+      tile('ok', 'Mesas servidas', res.served, res.served ? 'good' : ''), tile('no', 'Comandas canceladas', res.cancelled, res.cancelled ? 'bad' : ''),
+      tile('coin', 'Ingreso + propinas', money(res.revenue + res.tips)), tile('bote', 'Merma en cocina', money(res.mermaValue), res.mermaValue ? 'warn' : '')),
     res.stockouts.length ? h('div.banner.bad', {}, `Desabasto durante el turno: ${res.stockouts.map((i) => INGREDIENTS[i].n).join(', ')}.`) : null,
-    h('div.card', {},
-      h('h2', {}, 'Función de recompensa: califica a tu cuadrilla'),
-      h('p.muted', {}, 'Las calificaciones altas refuerzan las cadenas de acción que eligieron; las bajas castigan decisiones subóptimas y reponderan sus pesos. Te sugerimos un valor según su desempeño, pero la decisión es tuya.'),
-      h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } }, botCards),
-      h('div.row', { style: { marginTop: '12px' } }, h('button.big.rosa', { onclick: apply }, 'Aplicar calificaciones'))),
+    h('section.panel', {},
+      h('div.panel-head', {}, h('h2', {}, 'Califica a tu cuadrilla'), h('small', {}, 'Lo que califiques es lo que aprenden')),
+      h('p.muted', { style: { margin: '0 0 10px' } }, 'Una nota alta refuerza las decisiones que tomaron hoy; una baja las castiga y reajusta sus instintos. Te sugerimos un valor según su desempeño, pero la decisión es tuya.'),
+      h('div.ev-crews', {}, botCards)),
+    h('button.big-go.rosa.ev-go', { onclick: apply }, h('span.play'), h('span', {}, h('b', {}, 'APLICAR CALIFICACIONES'), h('small', {}, replay ? 'Volver a la oficina' : 'Ver la liquidación del mes'))),
   );
 }
 
@@ -100,7 +139,7 @@ export function monthEndScreen(app) {
           line('Capital actual', s.capital, 'total')),
         h('p', {}, `Platillos vendidos: ${sum.vendidos} · Perdidos por desabasto: ${sum.perdidos}`),
         h('p', {}, `Margen bruto: ${Math.round(sum.margenBruto * 100)}% · Reputación: ${Math.round(a.rep)}/100`))),
-    h('div.banner.info', {}, 'Un menú balanceado (margen ≥ 40% en todos los platillos) y sin desabasto crece +10% al mes hasta un +30% orgánico.'),
+    h('div.banner.info', {}, 'Un menú balanceado (margen ≥ 40% en todos los platillos) y sin desabasto crece +5% al mes hasta un +30% orgánico.'),
     h('div.row', {}, h('button.big.verde', {
       onclick: () => {
         const r = E.closeMonth(s);

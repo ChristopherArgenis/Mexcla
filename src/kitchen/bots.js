@@ -154,7 +154,7 @@ export class Bot {
     if (c.src && c.src.kind === 'held') c.itemId = this.held.id;
     this.task = c;
     this.pause = this.rng() * this.tier.hesitate * 2;
-    this.bubble = this.pause > 0.3 ? '🤔' : null;
+    this.bubble = this.pause > 0.3 ? 'duda' : null;
   }
 
   abandon() {
@@ -191,12 +191,12 @@ export class Bot {
       if (!this.task) {
         this.stats.idle += dt;
         this.idleFor += dt;
-        this.bubble = this.idleFor > 3 ? '💤' : null;
+        this.bubble = this.idleFor > 3 ? 'zz' : null;
         this.pause = 0.25;
       } else this.idleFor = 0;
       return;
     }
-    this.bubble = this.lateness > 0 ? '📱' : this.bubble === '🤔' ? null : this.bubble;
+    this.bubble = this.lateness > 0 ? 'cel' : this.bubble === 'duda' ? null : this.bubble;
     if (this.task.type === 'deliver') this.stepDeliver();
     else if (this.task.type === 'dispose') this.stepDispose();
     else this.stepPrep(dt);
@@ -318,7 +318,7 @@ export class Bot {
         const [bx, by] = this.tile();
         const options = k.stations.filter((s) => s.kind === kind && !s.item && !this.claimedByOther(`s:${s.id}`))
           .sort((a, b) => (Math.abs(a.x - bx) + Math.abs(a.y - by)) - (Math.abs(b.x - bx) + Math.abs(b.y - by)));
-        if (!options.length) { this.pause = 0.35; this.bubble = '⏳'; this.stats.idle += 0.35; return; }
+        if (!options.length) { this.pause = 0.35; this.bubble = 'espera'; this.stats.idle += 0.35; return; }
         t.target = options[0];
         this.claim(`s:${t.target.id}`);
       }
