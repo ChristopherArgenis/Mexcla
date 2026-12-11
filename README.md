@@ -79,4 +79,4 @@ scripts/         banco de pruebas de balance
 ## Créditos
 
 - Geometría de los estados: paquete npm `datamaps` 0.5.10 (licencia MIT), derivado de Natural Earth (dominio público). Convertida a trazos SVG en `src/data/mexicoMap.js`.
-- Tipografías: Lilita One y Nunito (Google Fonts, SIL Open Font License).
+- Tipografías: Lilita One y Nunito (SIL Open Font License), servidas localmente desde `assets/fonts/`.
