@@ -176,3 +176,40 @@ export function dishSvg(name, w = 160) {
   if (!inner) return '';
   return `<svg width="${w}" height="${Math.round(w * 110 / 160)}" viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
 }
+
+// ───────────── Escenas pequeñas para las secciones ─────────────
+const svg = (w, h, vb, inner, sw = 3, cls = '') =>
+  `<svg${cls ? ` class="${cls}"` : ''} width="${w}" height="${h}" viewBox="${vb}" aria-hidden="true" fill="none" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
+
+export const truckSvg = (w = 92) => svg(w, Math.round(w * 64 / 92), '0 0 92 64',
+  P('M4 12h52v34H4z', '#f28c28') + P('M56 22h16l14 14v10H56z', '#ffd48a') + P('M62 26h9l8 9H62z', '#9fd8ef') +
+  C(20, 50, 8, INK) + C(20, 50, 3, '#fff') + C(70, 50, 8, INK) + C(70, 50, 3, '#fff') + P('M14 24h28M14 32h20', 'none', ' stroke="#fff" stroke-width="4"'));
+
+export const basketSvg = (w = 92) => svg(w, Math.round(w * 64 / 92), '0 0 92 64',
+  C(34, 22, 10, '#d62839') + C(52, 18, 9, '#2fa84f') + P('M60 10c8 2 12 8 12 16H58z', '#f2c14e') + P('M30 30c0-14 32-14 32 0') +
+  P('M12 28h68l-8 30H20z', '#d79a5a') + P('M22 36h48M26 46h40M36 28l-2 30M56 28l2 30', 'none', ' stroke-width="2"'));
+
+// Frasco de bodega: fill de 0 a 1.
+export function jarSvg(fill, color, lidColor, w = 54) {
+  const y = 66 - 46 * Math.max(0, Math.min(1, fill));
+  const id = `jc${Math.random().toString(36).slice(2, 8)}`;
+  return svg(w, Math.round(w * 70 / 60), '0 0 60 70',
+    `<defs><clipPath id="${id}"><path d="M10 18h40v42a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z"/></clipPath></defs>` +
+    `<rect x="10" y="${y}" width="40" height="70" fill="${color}" clip-path="url(#${id})" stroke="none"/>` +
+    P('M10 18h40v42a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z') + `<rect x="7" y="8" width="46" height="10" rx="3" fill="${lidColor}"/>` +
+    P('M18 30v14', 'none', ' stroke="#fff" stroke-width="4" opacity=".7"'));
+}
+
+// Cocinero de cuerpo entero (lienzo 100 × 110).
+export const cookSvg = (color, skin, w = 150) => svg(w, Math.round(w * 1.1), '0 0 100 110',
+  E(50, 104, 30, 5, INK, ' opacity=".2" stroke="none"') + P('M24 104V74a26 26 0 0 1 52 0v30z', color) + `<rect x="40" y="72" width="20" height="32" fill="#fff"/>` +
+  C(50, 44, 20, skin) + P('M30 32c-8-18 10-26 20-14 10-12 28-4 20 14z', '#fff') +
+  P('M43 46v3M57 46v3', 'none', ' stroke-width="4"') + P('M44 54c4 4 8 4 12 0'), 3, 'flota-y');
+
+// Plato genérico con los ingredientes del platillo, para los que no tienen ilustración propia.
+export function platePlaceholder(ings, w = 200) {
+  const spots = [[58, 44], [102, 40], [80, 66], [118, 64]];
+  const inner = E(80, 58, 72, 46, '#fff') + E(80, 56, 56, 34, '#e9f0ff', ' stroke-width="2"') +
+    ings.slice(0, 4).map((ing, i) => `<g transform="translate(${spots[i][0] - 17} ${spots[i][1] - 17}) scale(1.06)">${ING_ICONS[ing] || ''}</g>`).join('');
+  return `<svg width="${w}" height="${Math.round(w * 110 / 160)}" viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
+}

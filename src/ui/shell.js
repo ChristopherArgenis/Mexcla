@@ -62,3 +62,10 @@ export function hud(app) {
       : pill('✓', 'verde', 'Sin deuda', 'Deuda'),
   );
 }
+
+// Globo de diálogo de un cocinero (avatar + texto). alert=true lo pinta de rojo.
+export function cookTip(cook, text, alert = false) {
+  return h(`div.cook-tip${alert ? '.alert' : ''}`, {},
+    h('span.avatar', { style: { background: cook.color } }, cook.name[0]),
+    h('div.tip-bubble', {}, h('b', { style: { color: cook.color } }, `${cook.name}: `), text));
+}

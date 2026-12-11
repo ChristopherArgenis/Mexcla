@@ -1,6 +1,7 @@
 // Mapa nacional: los 32 estados con su silueta real, más la zona insular, y el expediente de viabilidad.
 import { h } from './dom.js';
 import { icon } from './icons.js';
+import { cookTip } from './shell.js';
 import { ingSvg, dishSvg, CAT_BG } from './art.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
@@ -124,7 +125,7 @@ function dossier(app, r, branch, cost) {
         h('span.ing-ico', { style: { background: CAT_BG[INGREDIENTS[c.ing].cat] }, html: ingSvg(c.ing, 24) }),
         h('span', {}, INGREDIENTS[c.ing].n)))))),
     h('div.grow'),
-    cookTip(s, r),
+    regionTip(s, r),
     h('div', { style: { marginTop: '4px' } },
       branch ? h('p', {}, h('b', {}, STATUS[branch.status]?.[1] || 'Operada'), branch.residual ? ` · residual ${money(branch.residual)}/mes` : '')
         : h('div.row', {},
@@ -136,13 +137,24 @@ function dossier(app, r, branch, cost) {
 }
 
 // Un cocinero comenta la plaza según su dificultad.
-function cookTip(s, r) {
+function regionTip(s, r) {
   const cook = s.crew?.[0] || { name: 'Lupita', color: '#e4007c' };
   const d = r.dishes[0].n;
   const line = r.diff <= 2 ? `En ${r.n} la cocina es tranquila. ¡El ${d.toLowerCase()} nos va a salir rápido!`
     : r.diff === 3 ? `Recetas medianas. Con un poco de práctica el ${d.toLowerCase()} sale solo.`
       : `¿${d}? Va a estar difícil, jefe, pero yo le entro.`;
-  return h('div.cook-tip', {},
-    h('span.avatar', { style: { background: cook.color } }, cook.name[0]),
-    h('div.tip-bubble', {}, h('b', { style: { color: cook.color } }, `${cook.name}: `), line));
+  return cookTip(cook, line);
+}
+
+// Mapa de la red: sólo se colorean los estados con sucursal, según su régimen.
+export const NET_COLORS = { active: '#e4007c', monitor: '#f28c28', auto: '#7fb2ff' };
+export function networkMapSvg(branches) {
+  const own = Object.fromEntries(branches.map((b) => [b.regionId, b]));
+  const STAR = 'M0 -8l2.4 5 5.4.6-4 3.7 1.1 5.3L0 3.9l-4.9 2.7 1.1-5.3-4-3.7 5.4-.6z';
+  const shapes = REGIONS.map((r) => `<path class="st net${own[r.id] ? ' owned' : ''}" d="${STATE_PATHS[r.id]}" fill="${own[r.id] ? NET_COLORS[own[r.id].status] : '#e6e0d2'}"><title>${r.n}</title></path>`).join('');
+  const pins = branches.map((b) => {
+    const [x, y] = STATE_CENTERS[b.regionId];
+    return `<g class="pin owned" transform="translate(${x} ${y})"><circle r="15" class="star-pin"/><path d="${STAR}" class="star"/></g>`;
+  }).join('');
+  return `<svg viewBox="-10 -10 ${MAP_W + 20} ${MAP_H + 20}" class="mx-map" role="img" aria-label="Mapa de tu red de sucursales">${shapes}${pins}</svg>`;
 }

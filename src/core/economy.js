@@ -501,6 +501,7 @@ export function advanceDay(state, { away = false } = {}) {
   const reg = region(state);
   let revenue = 0, sold = 0, lost = 0;
   const missing = new Set();
+  const byDish = [];
   const reserve = reserveFor(state);
   reg.dishes.forEach((_, di) => {
     let d = dailyDemand(state, di) * (away ? 0.65 : 1);
@@ -511,6 +512,7 @@ export function advanceDay(state, { away = false } = {}) {
     revenue += r.sold * a.prices[di];
     sold += r.sold;
     lost += r.lost;
+    byDish.push({ sold: r.sold, lost: r.lost, revenue: r.sold * a.prices[di] });
     r.missing.forEach((m) => missing.add(m));
   });
   const merma = applyMerma(state);
@@ -535,7 +537,7 @@ export function advanceDay(state, { away = false } = {}) {
   }
   maybeAlert(state);
 
-  const entry = { day, revenue, sold, lost, merma: merma.units, away, missing: [...missing] };
+  const entry = { day, revenue, sold, lost, merma: merma.units, away, missing: [...missing], byDish };
   a.monthLog.push(entry);
   if (missing.size) {
     news(state, `Día ${day}: desabasto de ${[...missing].map((m) => INGREDIENTS[m].n).join(', ')}. ${lost} ventas perdidas.`, 'bad');
