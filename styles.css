@@ -225,10 +225,12 @@ button.bar-col:hover i { filter: brightness(1.15); }
 .legend { display: flex; gap: 12px; font-size: 13px; font-weight: 800; flex-wrap: wrap; }
 .legend span { display: inline-flex; gap: 5px; align-items: center; }
 .legend i { width: 16px; height: 16px; border-radius: 5px; display: inline-block; border: 2px solid var(--azul-osc); }
-.legend i.star { border: 0; font-style: normal; color: var(--azul-osc); width: auto; }
-.dossier { display: flex; flex-direction: column; gap: 8px; }
+.legend i.star { border: 2px solid var(--azul-osc); border-radius: 50%; background: var(--oro); font-style: normal; color: var(--azul-osc); width: 18px; height: 18px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+.dossier { display: flex; flex-direction: column; gap: 6px; }
+.dossier .dish-card { padding: 6px 10px; }
+.dossier h3 { margin: 6px 0 0; }
 .diff-chip { border: 2px solid var(--azul-osc); border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 900; }
-.stat-row { display: grid; grid-template-columns: 110px 1fr; gap: 8px; font-size: 14px; padding: 6px 0; border-top: 1px dashed #c9cfe3; }
+.stat-row { display: grid; grid-template-columns: 110px 1fr; gap: 8px; font-size: 14px; padding: 4px 0; border-top: 1px dashed #c9cfe3; }
 .stat-row small { font-weight: 900; text-transform: uppercase; font-size: 11px; color: var(--gris); padding-top: 2px; }
 .dish-card { background: #fff; border: 2px solid var(--azul-osc); border-radius: 12px; padding: 8px 10px; }
 
@@ -274,3 +276,32 @@ canvas.chart { width: 100%; height: 220px; background: #fff; border: 2px solid v
   .map-body { grid-template-columns: 1fr; }
   .grid4, .kpis { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ── Mapa: estado elegido, alfiler y fichas de ingredientes ── */
+.mx-map .st-shadow { fill: var(--azul-osc); opacity: 0.35; pointer-events: none; }
+.mx-map .raised .st.sel { stroke-width: 4; filter: brightness(1.08); }
+.mx-map .pin .dot { fill: #fff; stroke: var(--azul-osc); stroke-width: 2.5; }
+.mx-map .pin:hover .dot { fill: var(--oro); }
+.mx-map .pin .star-pin { fill: var(--oro); stroke: var(--azul-osc); stroke-width: 3; }
+.mx-map .pin .star { fill: var(--azul-osc); }
+.mx-map .sel-marker { pointer-events: none; }
+.mx-map .sel-marker .bob { animation: bob 1.4s ease-in-out infinite; }
+.mx-map .sel-marker path { fill: var(--rosa); stroke: var(--azul-osc); stroke-width: 3; }
+.mx-map .sel-marker circle { fill: #fff; stroke: var(--azul-osc); stroke-width: 2.5; }
+.mx-map .sel-label { pointer-events: none; animation: bob 2.4s ease-in-out infinite; }
+.mx-map .sel-label rect { fill: #fff; stroke: var(--azul-osc); stroke-width: 3; }
+.mx-map .sel-label text { font: 900 16px Nunito, sans-serif; fill: var(--tinta); }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.dossier .grow { flex: 1; }
+.dish-ings { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ing-chip { display: inline-flex; align-items: center; gap: 5px; background: #f6f3ea; border: 2px solid #d9d2c2; border-radius: 999px; padding: 1px 9px 1px 2px; font-size: 12px; font-weight: 800; }
+.ing-chip small { color: var(--gris); font-weight: 700; }
+.ing-ico { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--azul-osc); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.cook-tip { display: flex; align-items: center; gap: 10px; margin-top: 4px; color: var(--tinta); }
+.cook-tip .avatar { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--azul-osc); color: #fff; font-family: "Lilita One", sans-serif; font-size: 18px; display: flex; align-items: center; justify-content: center; flex: none; }
+.tip-bubble { position: relative; flex: 1; background: #fff; border: 3px solid var(--azul-osc); border-radius: 16px; padding: 6px 12px; font-size: 13px; font-weight: 800; box-shadow: 0 3px 0 var(--azul-osc); animation: habla2 3s ease-in-out infinite; transform-origin: left center; min-width: 0; }
+@keyframes habla2 { 0%, 100% { transform: scale(1); } 6% { transform: scale(1.02); } 12% { transform: scale(1); } }
+.tip-bubble::before { content: ""; position: absolute; left: -10px; top: 50%; margin-top: -7px; width: 14px; height: 14px; background: #fff; border-left: 3px solid var(--azul-osc); border-bottom: 3px solid var(--azul-osc); transform: rotate(45deg); }
+.open-btn { width: 100%; min-height: 72px; }
+.open-btn .big-label { display: flex; flex-direction: column; align-items: center !important; line-height: 1.05; }
+.open-btn b { font-size: 24px; }

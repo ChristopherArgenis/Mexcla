@@ -1,6 +1,7 @@
 // Mapa nacional: los 32 estados con su silueta real, más la zona insular, y el expediente de viabilidad.
 import { h } from './dom.js';
 import { icon } from './icons.js';
+import { ingSvg, dishSvg, CAT_BG } from './art.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { REGIONS, REGION_BY_ID, DIFF_LABELS, SUPPLIERS, RHYTHMS } from '../data/regions.js';
@@ -12,19 +13,35 @@ export const DIFF_COLORS = ['', '#5fd38a', '#b6dd5a', '#f2c14e', '#ffa24c', '#ff
 
 function mapSvg(sel, owned) {
   const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const shapes = REGIONS.map((r) => {
-    const cls = ['st', sel && sel.id === r.id ? 'sel' : '', owned[r.id] ? 'owned' : ''].join(' ');
+  const shape = (r) => {
+    const cls = ['st', owned[r.id] ? 'owned' : ''].join(' ');
     return `<path class="${cls}" data-id="${r.id}" d="${STATE_PATHS[r.id]}" fill="${DIFF_COLORS[r.diff]}"><title>${esc(r.n)}</title></path>`;
-  }).join('');
+  };
+  // El estado elegido se dibuja al final, levantado y con su sombra.
+  const shapes = REGIONS.filter((r) => !sel || r.id !== sel.id).map(shape).join('') + (sel
+    ? `<g class="raised"><path d="${STATE_PATHS[sel.id]}" class="st-shadow" transform="translate(0 7)"/><path class="st sel" data-id="${sel.id}" d="${STATE_PATHS[sel.id]}" transform="translate(0 -4)" fill="${DIFF_COLORS[sel.diff]}"><title>${esc(sel.n)}</title></path></g>`
+    : '');
   // Marcadores para poder tocar los estados pequeños y las islas.
+  const STAR = 'M0 -8l2.4 5 5.4.6-4 3.7 1.1 5.3L0 3.9l-4.9 2.7 1.1-5.3-4-3.7 5.4-.6z';
   const pins = REGIONS.map((r) => {
     const [x, y] = STATE_CENTERS[r.id];
     const b = owned[r.id];
+    const isSel = sel && sel.id === r.id;
     const isl = r.id === 'ISL' ? `<circle cx="${x}" cy="${y}" r="20" class="isl-ring" data-id="ISL"/>` : '';
-    return `${isl}<g class="pin${sel && sel.id === r.id ? ' sel' : ''}${b ? ' owned' : ''}" data-id="${r.id}" transform="translate(${x} ${y})">
-      <circle r="${b ? 9 : 6}" fill="${b ? '#f2c14e' : '#ffffff'}"/>${b ? '<text y="4" text-anchor="middle">★</text>' : ''}<title>${esc(r.n)}</title></g>`;
+    const body = b ? `<circle r="15" class="star-pin"/><path d="${STAR}" class="star"/>`
+      : isSel ? '' : '<circle r="6" class="dot"/>';
+    return `${isl}<g class="pin${b ? ' owned' : ''}" data-id="${r.id}" transform="translate(${x} ${y - (isSel ? 4 : 0)})">${body}<title>${esc(r.n)}</title></g>`;
   }).join('');
-  return `<svg viewBox="-10 -10 ${MAP_W + 20} ${MAP_H + 20}" class="mx-map" role="img" aria-label="Mapa de México por estados">${shapes}${pins}</svg>`;
+  let marker = '';
+  if (sel) {
+    const [x, y] = STATE_CENTERS[sel.id];
+    const label = sel.n.length > 18 ? sel.id : sel.n;
+    const w = label.length * 9 + 26;
+    const lx = Math.min(Math.max(x, w / 2), MAP_W - w / 2);
+    marker = `<g class="sel-marker" transform="translate(${x} ${y - 4})"><g class="bob"><path d="M0 0c-10-12-16-18-16-27a16 16 0 0 1 32 0c0 9-6 15-16 27z"/><circle cy="-27" r="6"/></g></g>
+      <g transform="translate(${lx} ${y - 62})"><g class="sel-label"><rect x="${-w / 2}" y="-16" width="${w}" height="30" rx="12"/><text y="5" text-anchor="middle">${esc(label)}</text></g></g>`;
+  }
+  return `<svg viewBox="-10 -10 ${MAP_W + 20} ${MAP_H + 20}" class="mx-map" role="img" aria-label="Mapa de México por estados">${shapes}${pins}${marker}</svg>`;
 }
 
 export function mapScreen(app, params) {
@@ -103,13 +120,29 @@ function dossier(app, r, branch, cost) {
     h('h3', { style: { marginTop: '12px' } }, 'Platillos clave'),
     r.dishes.map((d) => h('div.dish-card', {},
       h('div.dish-row', {}, h('b', {}, d.n), h('span.muted', {}, `sugerido ${money(E.refPrice(d))}`)),
-      h('div', {}, d.c.map((c) => h('span.step', {}, `${c.ing.replace(/_/g, ' ')}: ${c.steps.map((p) => PROCESSES[p].n.toLowerCase()).join(' → ')}`))))),
-    h('div', { style: { marginTop: '12px' } },
+      h('div.dish-ings', {}, d.c.map((c) => h('span.ing-chip', { title: `${INGREDIENTS[c.ing].n}: ${c.steps.map((p) => PROCESSES[p].n.toLowerCase()).join(' → ')}` },
+        h('span.ing-ico', { style: { background: CAT_BG[INGREDIENTS[c.ing].cat] }, html: ingSvg(c.ing, 24) }),
+        h('span', {}, INGREDIENTS[c.ing].n)))))),
+    h('div.grow'),
+    cookTip(s, r),
+    h('div', { style: { marginTop: '4px' } },
       branch ? h('p', {}, h('b', {}, STATUS[branch.status]?.[1] || 'Operada'), branch.residual ? ` · residual ${money(branch.residual)}/mes` : '')
         : h('div.row', {},
-          h('button.big.rosa', { disabled: !canOpen, onclick: () => { E.openBranch(s, r.id); app.go('office', { tab: 'operacion' }); } },
-            cost ? `Abrir sucursal (${money(cost)})` : 'Abrir mi primera fonda aquí'),
+          h('button.big-go.rosa.open-btn', { disabled: !canOpen, onclick: () => { E.openBranch(s, r.id); app.go('office', { tab: 'operacion' }); } },
+            h('span.big-label', {}, h('b', {}, cost ? 'ABRIR SUCURSAL AQUÍ' : 'ABRIR MI PRIMERA FONDA'), h('small', {}, cost ? `Costo de apertura ${money(cost)}` : 'La primera apertura es gratis'))),
           s.capital < cost ? h('span.bad', {}, 'Capital insuficiente') : null),
       !branch && s.yearComplete && s.capital < cost ? waitBox(app, cost) : null),
   );
+}
+
+// Un cocinero comenta la plaza según su dificultad.
+function cookTip(s, r) {
+  const cook = s.crew?.[0] || { name: 'Lupita', color: '#e4007c' };
+  const d = r.dishes[0].n;
+  const line = r.diff <= 2 ? `En ${r.n} la cocina es tranquila. ¡El ${d.toLowerCase()} nos va a salir rápido!`
+    : r.diff === 3 ? `Recetas medianas. Con un poco de práctica el ${d.toLowerCase()} sale solo.`
+      : `¿${d}? Va a estar difícil, jefe, pero yo le entro.`;
+  return h('div.cook-tip', {},
+    h('span.avatar', { style: { background: cook.color } }, cook.name[0]),
+    h('div.tip-bubble', {}, h('b', { style: { color: cook.color } }, `${cook.name}: `), line));
 }
