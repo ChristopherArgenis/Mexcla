@@ -32,7 +32,7 @@ Las pruebas corren en Node sin navegador: economía, préstamos y strikes, techo
 | §1.2 Economía realista | Precios mensuales por región: base, temporada (aguacate, limón, jitomate…), red de proveedores, sobrecosto logístico en cárnicos/cítricos/mariscos, volatilidad e inflación. |
 | §2.1 Mapa | Mapa real de México (siluetas de los estados) con 33 regiones (31 estados, CDMX y zona especial insular/fronteriza), 3 platillos regionales cada una, 12 meses = 396 niveles. Selección inicial libre. |
 | §2.2 Expediente de viabilidad | Complejidad de recetas, red de proveedores, ritmo de comensales, volatilidad y renta por región. |
-| §3.1 Fase macro | Calendario de 30 días (días 1–29 administrativos, día 30 festivo), renta el día 1, quincenas los días 15 y 29, compra directa (+15%) vs. central de abasto (−10%, consume el día), cartas y precios, mejoras de 1.05x / 1.10x. El tiempo avanza un solo día por clic. |
+| §3.1 Fase macro | Calendario de 30 días (días 1–29 administrativos, día 30 festivo), renta el día 1, quincenas los días 15 y 29, compra directa (+15%) vs. central de abasto (−10%, consume el día), cartas y precios, siete mejoras marginales (refrigeración, cuchillería, comales, comandero, letrero, convenio con proveedores y capacitación). El tiempo avanza un solo día por clic. |
 | §3.2 Fase micro | Turno 8:00 AM–4:00 PM en 5, 8 o 10 minutos reales, ~12–22 comandas (cada una es una mesa de 4), ritmos metropolitano / turístico / mixto. |
 | §4.1 Tutorial | Niveles 1–4 con insumos bonificados y subsidio contra la quiebra. |
 | §4.3 Bancarrota | Préstamo de emergencia a 3 meses, strike por pagaré vencido, refinanciamiento, repetición correctiva de servicios mientras haya deuda, quiebra al tercer strike. |

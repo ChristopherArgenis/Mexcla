@@ -27,7 +27,11 @@ export const UPGRADES = {
   cuchillos: { n: 'Cuchillería y molcajetes', desc: 'Rendimiento de corte y molienda 1.10x.', base: 5000, max: 5 },
   estufa: { n: 'Quemadores y comales', desc: 'Velocidad de cocción 1.05x.', base: 7000, max: 5 },
   servicio: { n: 'Comandero y ventanilla', desc: 'Paciencia de comensales 1.05x.', base: 4000, max: 5 },
+  letrero: { n: 'Letrero y fachada', desc: 'Más gente voltea a ver la fonda: demanda diaria 1.03x.', base: 5000, max: 5 },
+  proveedor: { n: 'Convenio con proveedores', desc: 'El recargo de la compra directa baja 2 puntos (de 15% hasta 5%).', base: 4500, max: 5 },
+  capacitacion: { n: 'Capacitación de la cuadrilla', desc: 'La cuadrilla gana 1.10x de experiencia por servicio.', base: 3500, max: 3 },
 };
+export const upLevel = (a, key) => a.upgrades[key] || 0;
 
 const CAT_VOL = { marisco: 1.3, verdura: 1.3, citrico: 1.4, fruta: 1.2, carne: 1.0, lacteo: 0.8, masa: 0.6, grano: 0.5, especia: 0.5, dulce: 0.5 };
 
@@ -111,7 +115,8 @@ export function marketPrice(state, ing, monthOfYear = state.active.month, gMonth
   return Math.max(0.5, Math.round(p * 2) / 2);
 }
 
-export const directPrice = (state, ing) => Math.round(marketPrice(state, ing) * DIRECT_SURCHARGE * 2) / 2;
+export const directSurcharge = (state) => DIRECT_SURCHARGE - 0.02 * (state.active ? upLevel(state.active, 'proveedor') : 0);
+export const directPrice = (state, ing) => Math.round(marketPrice(state, ing) * directSurcharge(state) * 2) / 2;
 export const centralPrice = (state, ing) => Math.round(marketPrice(state, ing) * CENTRAL_FACTOR * 2) / 2;
 
 export function nextMonthTrend(state, ing) {
@@ -157,7 +162,7 @@ export function dailyDemand(state, di) {
   const repF = 0.8 + 0.3 * (a.rep / 100);
   const priceF = clamp((refPrice(dish) / a.prices[di]) ** 1.5, 0.3, 1.6);
   const base = baseDaily(region(state), dish);
-  const d = base * a.growth * repF * priceF;
+  const d = base * a.growth * repF * priceF * 1.03 ** upLevel(a, 'letrero');
   return Math.min(d, base * 2); // techo operativo: nunca más del doble de la línea base
 }
 
@@ -283,7 +288,7 @@ export function openBranch(state, regionId) {
     inventory: Object.fromEntries(regionIngredients(reg).map((i) => [i, 0])),
     mermaFrac: {},
     prices: reg.dishes.map(refPrice),
-    upgrades: { refri: 0, cuchillos: 0, estufa: 0, servicio: 0 },
+    upgrades: { refri: 0, cuchillos: 0, estufa: 0, servicio: 0, letrero: 0, proveedor: 0, capacitacion: 0 },
     growth: 1, rep: 50,
     model: [0.4, 2.0, -0.8, -1.5, 1.2, -2.5],
     dishStats: reg.dishes.map(() => ({ sold: 0, lost: 0, served: 0, cancelled: 0 })),
@@ -303,16 +308,16 @@ export function openBranch(state, regionId) {
 }
 
 export function upgradeCost(state, key) {
-  return Math.round(UPGRADES[key].base * 1.6 ** state.active.upgrades[key] / 100) * 100;
+  return Math.round(UPGRADES[key].base * 1.6 ** upLevel(state.active, key) / 100) * 100;
 }
 
 export function buyUpgrade(state, key) {
   const a = state.active;
-  if (a.upgrades[key] >= UPGRADES[key].max) throw new Error('Mejora al máximo.');
+  if (upLevel(a, key) >= UPGRADES[key].max) throw new Error('Mejora al máximo.');
   const cost = upgradeCost(state, key);
   if (state.capital < cost) throw new Error('Capital insuficiente.');
   spend(state, 'mejoras', cost);
-  a.upgrades[key] += 1;
+  a.upgrades[key] = upLevel(a, key) + 1;
   news(state, `Mejora instalada: ${UPGRADES[key].n} nivel ${a.upgrades[key]}.`);
 }
 

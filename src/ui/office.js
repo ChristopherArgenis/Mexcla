@@ -2,6 +2,7 @@
 import { h, modal, pct, sign } from './dom.js';
 import { sidebar, hud, SECTIONS } from './shell.js';
 import { shopScene } from './scene.js';
+import { upgradeSvg } from './art.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
@@ -211,7 +212,7 @@ function abasto(app) {
 
   return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
     h('div.grid2', {},
-      h('div.banner.info', {}, h('b', {}, 'Compra directa: '), `entrega garantizada hoy mismo en almacén con recargo logístico de intermediario (+${Math.round((E.DIRECT_SURCHARGE - 1) * 100)}%). Ahorra tiempo operativo.`),
+      h('div.banner.info', {}, h('b', {}, 'Compra directa: '), `entrega garantizada hoy mismo en almacén con recargo logístico de intermediario (+${Math.round((E.directSurcharge(s) - 1) * 100)}%). Ahorra tiempo operativo.`),
       h('div.banner.info', {}, h('b', {}, 'Compra manual en central: '), `${Math.round((1 - E.CENTRAL_FACTOR) * 100)}% más barata y mejor selección (−30% de merma este mes), pero el chef se ausenta: consume el día y bajan las ventas.`)),
     h('div.row', {},
       h('button', { disabled: !directAll, onclick: () => { try { ings.forEach((i) => E.buyDirect(s, i, suggested(i))); app.refresh(); } catch (e) { err(e); app.refresh(); } } },
@@ -299,19 +300,42 @@ function cartas(app) {
 }
 
 // ───────────────────────── Mejoras ─────────────────────────
+const UP_BG = { refri: '#dff3ff', cuchillos: '#fff0dc', estufa: '#ffe6e6', servicio: '#fff7d6', letrero: '#fde3ee', proveedor: '#f3e6cf', capacitacion: '#e6efff' };
+// Efecto actual → siguiente nivel, en palabras de cocina.
+function upEffect(s, key, lvl) {
+  const x = (b, n) => `${(b ** n).toFixed(2)}x`;
+  switch (key) {
+    case 'refri': return [`Merma en bodega ${x(1 / 1.05, lvl)}`, 'Los insumos duran más días'];
+    case 'cuchillos': return [`Corte y molienda ${x(1.1, lvl)}`, 'Las recetas con molienda salen antes'];
+    case 'estufa': return [`Cocción ${x(1.05, lvl)}`, 'Menos mesas impacientes en el servicio'];
+    case 'servicio': return [`Paciencia de las mesas ${x(1.05, lvl)}`, 'Los comensales esperan más'];
+    case 'letrero': return [`Demanda diaria ${x(1.03, lvl)}`, 'Sin pasar del techo operativo (2.0x)'];
+    case 'proveedor': return [`Recargo de compra directa +${Math.round((E.directSurcharge(s) - 1) * 100)}%`, 'Comprar el mismo día sale más barato'];
+    case 'capacitacion': return [`Experiencia por servicio ${x(1.1, lvl)}`, 'Lupita y Beto suben de rango antes'];
+    default: return ['', ''];
+  }
+}
+
 function mejoras(app) {
   const s = app.state;
   const a = s.active;
   return h('div', {},
     h('p.muted', {}, 'Mejoras progresivas con rangos marginales reales: nada de multiplicadores fantásticos.'),
-    h('div.grid2', {}, Object.entries(E.UPGRADES).map(([key, u]) => {
-      const lvl = a.upgrades[key];
+    h('div.up-grid', {}, Object.entries(E.UPGRADES).map(([key, u]) => {
+      const lvl = E.upLevel(a, key);
       const cost = E.upgradeCost(s, key);
       const maxed = lvl >= u.max;
-      return h('div.kpi', {},
-        h('div.row', {}, h('b', {}, u.n), h('span.pill.azul', {}, `Nivel ${lvl}/${u.max}`)),
-        h('p.muted', { style: { margin: '6px 0' } }, u.desc),
-        h('button', { disabled: maxed || s.capital < cost, onclick: () => { E.buyUpgrade(s, key); app.refresh(); } }, maxed ? 'Al máximo' : `Instalar (${money(cost)})`));
+      const [eff, note] = upEffect(s, key, lvl);
+      return h('div.up-card', {},
+        h('div.up-art', { style: { background: UP_BG[key] } }, h('span.flota-y', { html: upgradeSvg(key, 84) }), h('b', {}, `Nivel ${lvl}/${u.max}`)),
+        h('div.up-body', {},
+          h('h3', {}, u.n),
+          h('p.muted', {}, u.desc),
+          h('div.pips', {}, Array.from({ length: u.max }, (_, i) => h(`span${i < lvl ? '.on' : ''}`))),
+          h('div.up-eff', {}, h('b', {}, eff), h('small', {}, note)),
+          h('div.grow'),
+          h(`button.up-buy${maxed ? '.max' : ''}`, { disabled: maxed || s.capital < cost, onclick: () => { E.buyUpgrade(s, key); app.refresh(); } },
+            maxed ? 'AL MÁXIMO ★' : `INSTALAR · ${money(cost)}`)));
     })),
   );
 }

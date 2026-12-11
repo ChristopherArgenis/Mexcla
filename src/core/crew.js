@@ -36,7 +36,7 @@ export function tierFor(xp) {
 
 // log: { decisions: [{ chosen: number[], expected: number[] }], tasksDone, mistakes }
 // Calificación 1-10 → recompensa en [-1, 1]. Gradiente tipo REINFORCE sobre política softmax lineal.
-export function applyRating(bot, rating, log) {
+export function applyRating(bot, rating, log, xpMult = 1) {
   const r = (rating - 5.5) / 4.5;
   const n = log.decisions.length;
   const before = [...bot.w];
@@ -44,7 +44,7 @@ export function applyRating(bot, rating, log) {
     const grad = bot.w.map((_, k) => log.decisions.reduce((s, d) => s + (d.chosen[k] - d.expected[k]), 0) / n);
     bot.w = bot.w.map((w, k) => clamp(w + 0.6 * r * grad[k], -4, 4));
   }
-  const gained = rating >= 5 ? Math.round(rating * 8 + Math.min(log.tasksDone, 20)) : Math.round(rating * 2);
+  const gained = Math.round((rating >= 5 ? rating * 8 + Math.min(log.tasksDone, 20) : rating * 2) * xpMult);
   bot.xp += gained;
   const oldTier = bot.tier;
   bot.tier = tierFor(bot.xp);

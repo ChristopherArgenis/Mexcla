@@ -36,7 +36,7 @@ export function evaluationScreen(app) {
     const notes = [];
     for (const b of res.bots) {
       const def = s.crew.find((c) => c.id === b.id);
-      const r = applyRating(def, ratings[b.id], b);
+      const r = applyRating(def, ratings[b.id], b, 1.1 ** E.upLevel(s.active, 'capacitacion'));
       notes.push(`${def.name}: +${r.gained} XP${r.promoted ? ` · ¡asciende a ${TIERS[def.tier].n}!` : ''}`);
     }
     E.news(s, `Calificaciones aplicadas. ${notes.join(' · ')}`, 'good');
