@@ -2,7 +2,8 @@
 import { h, modal, pct, sign } from './dom.js';
 import { sidebar, hud, SECTIONS } from './shell.js';
 import { shopScene } from './scene.js';
-import { upgradeSvg } from './art.js';
+import { upgradeSvg, dishArt, cookSvg } from './art.js';
+import { icon } from './icons.js';
 import { abasto, inventario, cartas, cuadrilla, red, analitica, secHead, chip } from './sections.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
@@ -36,17 +37,21 @@ function operacion(app, params) {
   const advance = () => { E.advanceDay(s); app.refresh({ bar: null }); };
 
   const banners = [
-    E.isTutorial(s) ? h('div.banner', {}, h('b', {}, `Fase asistida · nivel ${s.level} de ${E.TUTORIAL_LEVELS}. `),
-      'Recibes insumos bonificados al inicio de cada mes y el subsidio cubre cualquier déficit. Desde el nivel 5 todo corre por tu cuenta.') : null,
+    E.isTutorial(s) ? h('div.assist', {},
+      h('span.assist-ico', { html: KPI_ART.escudo }),
+      h('b', {}, 'Fase asistida'),
+      h('span.pips', {}, Array.from({ length: E.TUTORIAL_LEVELS }, (_, i) => h(`span${i < s.level ? '.on' : ''}`))),
+      h('span.muted', {}, `Nivel ${s.level} de ${E.TUTORIAL_LEVELS}: insumos bonificados cada mes y subsidio si hay déficit. Desde el nivel ${E.TUTORIAL_LEVELS + 1}, todo corre por tu cuenta.`)) : null,
     replay.length ? h('div.banner.bad', {}, h('b', {}, 'Repetición correctiva disponible. '), 'Mientras tengas deuda puedes rejugar servicios del año para amortizarla: ',
       replay.map((m) => h('button.small.rosa', { style: { marginLeft: '6px' }, onclick: () => app.go('service', { replay: m }) }, MONTHS[m - 1]))) : null,
   ].filter(Boolean);
 
+  const delta = (now, before) => (prev && before ? `${now >= before ? '▲' : '▼'} ${pct(Math.abs(now - before) / Math.abs(before))} vs mes pasado` : null);
   const kpis = h('div.kpis', {},
-    kpi('1', '#e4007c', 'Ventas', money(sum.ventas + sum.servicio + sum.propinas), prev ? `Mes pasado: ${money(prev.ingresos)}` : 'Primer mes aquí'),
-    kpi('2', '#f28c28', 'Platillos', String(sum.vendidos), `${sum.perdidos} perdidos`, sum.perdidos ? 'bad' : 'good'),
-    kpi('3', '#7a8199', 'Merma', money(sum.merma), sum.ventas ? `${pct(sum.merma / sum.ventas)} de ventas` : '—', sum.merma > sum.ventas * 0.08 ? 'warn' : ''),
-    kpi('4', '#2fa84f', 'Utilidad', money(sum.operativa), prev ? `Mes pasado: ${money(prev.operativa)}` : 'Utilidad operativa', sum.operativa < 0 ? 'bad' : 'good'));
+    kpi('moneda', '#fff3c4', 'Ventas', money(sum.ventas + sum.servicio + sum.propinas), delta(sum.ventas + sum.servicio + sum.propinas, prev?.ingresos) || 'Primer mes aquí'),
+    kpi('plato', '#ffe3dc', 'Platillos', String(sum.vendidos), `${sum.perdidos} perdidos`, sum.perdidos ? 'bad' : 'good'),
+    kpi('bote', '#e9edf6', 'Merma', money(sum.merma), sum.ventas ? `${pct(sum.merma / sum.ventas)} de ventas` : '—', sum.merma > sum.ventas * 0.08 ? 'warn' : ''),
+    kpi('sube', '#dff3e4', 'Utilidad', money(sum.operativa), delta(sum.operativa, prev?.operativa) || 'Utilidad operativa', sum.operativa < 0 ? 'bad' : 'good'));
 
   const center = atService && !a.serviceDone ? servicePanel(app) : incomeChart(app, params);
 
@@ -56,13 +61,27 @@ function operacion(app, params) {
       weekCalendar(s),
       goals(s, sum),
       crewCard(s),
+      pendientes(app),
       h('div.grow'),
       bigButton(app, atService, advance)));
 }
 
-function kpi(no, color, label, value, note, tone = '') {
+// Íconos pequeños de las fichas de resultados (lienzo 24 × 24).
+const KPI_ART = (() => {
+  const s = (inner) => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+  return {
+    moneda: s('<circle cx="12" cy="12" r="9" fill="#f2c14e"/><circle cx="12" cy="12" r="6" fill="#ffd96b" stroke-width="1.2"/><path d="M14 9.5c-1-1-4-1-4 .8s4 1.2 4 3c0 1.8-3 1.8-4 .8M12 7.5v1.2M12 15.3v1.2"/>'),
+    plato: s('<ellipse cx="12" cy="14" rx="10" ry="6" fill="#fff"/><ellipse cx="12" cy="13" rx="6" ry="3.2" fill="#d6452f" stroke-width="1.2"/><path d="M9 12.5c1-.8 2-.8 3 0M13 13.5c1-.6 1.6-.6 2.4 0" stroke="#fff" stroke-width="1.2"/>'),
+    bote: s('<path d="M5 7h14l-1.5 13h-11z" fill="#9aa3bd"/><path d="M3.5 7h17M9 7V4.5h6V7M9.5 10.5l.5 6.5M14.5 10.5l-.5 6.5"/>'),
+    sube: s('<path d="M3 20h18" /><path d="M4 16l5-5 4 3 6-7" stroke="#2fa84f" stroke-width="2.6"/><path d="M15 7h4v4" stroke="#2fa84f" stroke-width="2.6"/>'),
+    escudo: s('<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" fill="#7fb2ff"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
+    mesa: s('<ellipse cx="12" cy="9" rx="9" ry="3.5" fill="#f2c14e"/><path d="M5 10.5v9M19 10.5v9M12 12.5v7"/>'),
+  };
+})();
+
+function kpi(art, bg, label, value, note, tone = '') {
   return h('div.kpi-tile', {},
-    h('div.kpi-head', {}, h('span.kpi-no', { style: { background: color } }, no), h('span', {}, label)),
+    h('div.kpi-head', {}, h('span.kpi-ico', { html: KPI_ART[art], style: { background: bg } }), h('span', {}, label)),
     h('b', {}, value),
     h(`small${tone ? '.' + tone : ''}`, {}, note));
 }
@@ -72,23 +91,31 @@ function incomeChart(app, params) {
   const log = a.monthLog;
   const max = Math.max(1, ...log.map((e) => e.revenue)) * 1.12;
   const sel = log.find((e) => e.day === params.bar) || log[log.length - 1];
+  const avg = log.length ? log.reduce((x, e) => x + e.revenue, 0) / log.length : 0;
+  const best = log.reduce((m, e) => (!m || e.revenue > m.revenue ? e : m), null);
   const tip = sel
-    ? `Día ${sel.day} · ${money(sel.revenue)} · ${sel.sold} vendidos${sel.lost ? ` · ${sel.lost} perdidos` : ''}${sel.missing.length ? ` (sin ${sel.missing.map((m) => INGREDIENTS[m].n.toLowerCase()).join(', ')})` : ''}${sel.away ? ' · compra en central' : ''}`
+    ? [h('b', {}, `Día ${sel.day}`), ` · ${money(sel.revenue)} · ${sel.sold} vendidos`,
+      sel.lost ? h('span.bad', {}, ` · ${sel.lost} perdidos${sel.missing.length ? ` (sin ${sel.missing.map((m) => INGREDIENTS[m].n.toLowerCase()).join(', ')})` : ''}`) : null,
+      sel.away ? ' · compra en central' : null]
     : 'Aún no avanzas ningún día este mes. Revisa el abasto y luego pulsa «Siguiente día».';
   const bars = [];
   for (let d = 1; d <= E.DAYS; d++) {
     const e = log.find((x) => x.day === d);
-    if (d === E.SERVICE_DAY) bars.push(h('div.bar-col.fest', { title: E.festiveName(app.state) }, h('i', { style: { height: '92%' } })));
+    const pay = d === 15 || d === 29;
+    if (d === E.SERVICE_DAY) bars.push(h('div.bar-col.fest', { title: E.festiveName(app.state) }, h('em', {}, '★'), h('i', { style: { height: '92%' } })));
     else if (e) {
-      bars.push(h(`button.bar-col${e.lost ? '.lost' : ''}${sel && sel.day === d ? '.sel' : ''}`, {
+      bars.push(h(`button.bar-col${e.lost ? '.lost' : ''}${sel && sel.day === d ? '.sel' : ''}${pay ? '.pay' : ''}`, {
         title: `Día ${d}: ${money(e.revenue)}`, 'aria-label': `Día ${d}`, onclick: () => app.refresh({ bar: d }),
-      }, h('i', { style: { height: `${Math.max(4, (e.revenue / max) * 100)}%` } })));
-    } else bars.push(h('div.bar-col.future', {}, h('i', { style: { height: '5%' } })));
+      }, best && best.day === d && log.length > 2 ? h('em', {}, '★') : null, h('i', { style: { height: `${Math.max(4, (e.revenue / max) * 100)}%` } })));
+    } else bars.push(h(`div.bar-col.future${pay ? '.pay' : ''}`, {}, pay ? h('em.q', {}, '$') : null, h('i', { style: { height: '5%' } })));
   }
   return h('section.panel.chart-panel', {},
-    h('div.panel-head', {}, h('h2', {}, 'Ingresos del mes'), h('small', {}, 'Toca una barra para ver el día')),
-    h('div.tip', {}, tip),
-    h('div.bars', {}, bars),
+    h('div.panel-head', {}, h('h2', {}, 'Ingresos del mes'),
+      h('div.legend', {}, h('span', {}, h('i.l-ok'), 'Vendido'), h('span', {}, h('i.l-lost'), 'Con pérdidas'), h('span', {}, h('i.l-avg'), avg ? `Promedio ${money(avg)}` : 'Promedio'))),
+    h('div.day-tip', {}, tip),
+    h('div.bars-wrap', {},
+      avg ? h('div.avg-line', { style: { bottom: `${(avg / max) * 100}%` } }) : null,
+      h('div.bars', {}, bars)),
     h('div.axis', {}, ['Día 1', '5', '10', '15', '20', '25', '30'].map((t) => h('span', {}, t))));
 }
 
@@ -103,12 +130,43 @@ function servicePanel(app) {
   const top = Math.max(expected, ...tables, 1);
   return h('section.panel.chart-panel', {},
     h('div.panel-head', {}, h('h2', {}, `★ ${E.festiveName(s)}: mesas posibles`), h('small', {}, `Se esperan ~${expected} mesas de ${E.GROUP}`)),
-    h('div.dish-bars', {}, reg.dishes.map((d, i) => h('div', {},
-      h('div.dish-row', {}, h('b', {}, d.n), h(`span.${tables[i] < 3 ? 'bad' : 'good'}`, {}, `${tables[i]} mesas`)),
-      h('div.meter', {}, h(`i.${tables[i] < 3 ? 'bad' : 'ok'}`, { style: { width: `${Math.min(100, (tables[i] / top) * 100)}%` } }))))),
+    h('div.svc-rows', {}, reg.dishes.map((d, i) => {
+      const ok = tables[i] >= 3;
+      const show = Math.min(tables[i], 10);
+      return h(`div.svc-row${ok ? '' : '.bad'}`, {},
+        h('span.svc-art', { html: dishArt(d, 84) }),
+        h('div.grow', {},
+          h('div.dish-row', {}, h('b', {}, d.n), h(`span.${ok ? 'good' : 'bad'}`, {}, `${tables[i]} mesas`)),
+          h('div.mesas', {}, Array.from({ length: show }, () => h('span.mesa', { html: KPI_ART.mesa })),
+            tables[i] > show ? h('small', {}, `+${tables[i] - show}`) : null,
+            !tables[i] ? h('small.bad', {}, 'Sin insumos para una sola mesa') : null)));
+    })),
     missingCost > 0
       ? h('button.sec', { disabled: s.capital < missingCost, onclick: () => { E.buyMissingForService(s); app.refresh(); } }, `Comprar faltante en directa (${money(missingCost)})`)
       : h('p.good', {}, '✓ Inventario suficiente para las mesas esperadas'));
+}
+
+// Lo que conviene revisar hoy, con atajo a cada sección.
+function pendientes(app) {
+  const s = app.state;
+  const a = s.active;
+  const reg = E.region(s);
+  const needs = E.forecastNeeds(s);
+  const low = regionIngredients(reg).filter((i) => (a.inventory[i] || 0) < needs[i] * 0.3);
+  const thin = reg.dishes.filter((d, i) => (a.prices[i] - E.dishCost(s, d)) / a.prices[i] < 0.4);
+  const cheap = Object.keys(E.UPGRADES).filter((k) => E.upLevel(a, k) < E.UPGRADES[k].max && E.upgradeCost(s, k) <= s.capital * 0.25);
+  const items = [
+    low.length ? ['abasto', `${low.length} insumo${low.length > 1 ? 's' : ''} bajo${low.length > 1 ? 's' : ''}`, low.slice(0, 2).map((i) => INGREDIENTS[i].n).join(', '), 'bad'] : null,
+    thin.length ? ['cartas', `Margen bajo en ${thin.length} platillo${thin.length > 1 ? 's' : ''}`, thin[0].n, 'warn'] : null,
+    !a.reserve && a.day >= E.RESERVE_FROM_DAY - 3 && a.day < E.SERVICE_DAY ? ['inventario', 'Reserva apagada', `Aparta insumos para ${E.festiveName(s)}`, 'warn'] : null,
+    cheap.length ? ['mejoras', 'Mejora a tu alcance', E.UPGRADES[cheap[0]].n, 'good'] : null,
+  ].filter(Boolean);
+  return h('section.panel.todo', {},
+    h('div.panel-head', {}, h('h2', {}, 'Pendientes'), h('small', {}, items.length ? `${items.length} por revisar` : 'Todo listo')),
+    items.length
+      ? items.map(([tab, title, sub, tone]) => h(`button.todo-row.${tone}`, { onclick: () => app.go('office', { tab }) },
+        icon(tab, 26, 'ico'), h('span.grow', {}, h('b', {}, title), h('small', {}, sub)), h('span.go', {}, '›')))
+      : h('p.muted', {}, 'Nada urgente. Avanza el día cuando quieras.'));
 }
 
 function weekCalendar(s) {
@@ -147,7 +205,7 @@ function crewCard(s) {
     const hi = TIER_XP[b.tier + 1];
     const avg = b.ratings.length ? (b.ratings.reduce((x, y) => x + y, 0) / b.ratings.length).toFixed(1) : '—';
     return h('div.crew-row', {},
-      h('span.avatar', { style: { background: b.color } }, b.name[0]),
+      h('span.crew-face', { html: cookSvg(b.color, b.name === s.crew[0].name ? '#c98a5c' : '#a8704a', 40) }),
       h('div.grow', {},
         h('div', {}, h('b', {}, b.name), ' ', h('span.lvl-txt', { style: { color: b.color } }, `Nv ${b.tier}`)),
         h('div.meter.thin', {}, h('i', { style: { width: `${hi ? Math.min(100, ((b.xp - lo) / (hi - lo)) * 100) : 100}%`, background: b.color } })),

@@ -213,3 +213,17 @@ export function platePlaceholder(ings, w = 200) {
     ings.slice(0, 4).map((ing, i) => `<g transform="translate(${spots[i][0] - 17} ${spots[i][1] - 17}) scale(1.06)">${ING_ICONS[ing] || ''}</g>`).join('');
   return `<svg width="${w}" height="${Math.round(w * 110 / 160)}" viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
 }
+
+// Platillo con su ilustración, o el plato genérico con sus insumos.
+export const dishArt = (d, w = 160) => (DISH_ART[d.n] ? dishSvg(d.n, w) : platePlaceholder(d.c.map((c) => c.ing), w));
+
+// Comensal que camina hacia la fonda (lienzo 40 × 70).
+export function customerSvg(shirt, skin, hat, w = 40) {
+  const head = hat
+    ? E(20, 15, 17, 4, '#e9c46a') + P('M12 15c0-9 16-9 16 0z', '#e9c46a') + P('M13 13h14', 'none', ' stroke="#d62839" stroke-width="2.5"')
+    : P('M12 18c0-9 16-9 16 0c-3-3-12-3-16 0z', '#3a2418');
+  return svg(w, Math.round(w * 70 / 40), '0 0 40 70',
+    E(20, 67, 12, 2.5, INK, ' opacity=".2" stroke="none"') +
+    `<g class="pie-a">${P('M15 50l-2 16', 'none', ' stroke-width="4"')}</g><g class="pie-b">${P('M25 50l2 16', 'none', ' stroke-width="4"')}</g>` +
+    P('M9 52V36a11 11 0 0 1 22 0v16z', shirt) + C(20, 20, 9, skin) + head, 2.5);
+}

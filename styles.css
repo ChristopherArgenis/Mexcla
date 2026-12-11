@@ -493,3 +493,79 @@ table.game-table { border: var(--borde); border-radius: 12px; margin-top: 6px; }
 /* Burbuja de consejo a lo ancho: que no se salga del borde */
 .sec > .cook-tip, .col > .cook-tip { max-width: 100%; padding-right: 12px; }
 .sec > .cook-tip .tip-bubble { flex: 0 1 auto; }
+
+/* ───────── Operación pulida ───────── */
+.assist { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #eef4ff; border: 3px solid var(--azul-osc); border-radius: 14px; box-shadow: 0 3px 0 var(--azul-osc); font-size: 13px; }
+.assist > b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 16px; color: var(--azul-osc); white-space: nowrap; }
+.assist .pips { display: flex; gap: 3px; }
+.assist .pips span { width: 14px; height: 8px; border-radius: 4px; border: 2px solid var(--azul-osc); background: #fff; }
+.assist .pips span.on { background: var(--azul); }
+.assist .muted { font-weight: 700; line-height: 1.25; }
+.assist-ico { display: inline-flex; flex: none; }
+
+/* Escena: cocineros, vitrinas y comensales encima del dibujo */
+.cook-at { position: absolute; bottom: 8.2%; height: 41%; transform: translateX(-50%); z-index: 3; pointer-events: none; }
+.cook-at svg { height: 100%; width: auto; display: block; }
+.cook-at.left { left: 16.2%; } .cook-at.right { left: 85.3%; }
+.bubble, .lvl-badge, .coin { z-index: 4; }
+.vitrina { position: absolute; top: 53.6%; width: 12.3%; height: 16.4%; overflow: hidden; border-radius: 4px; }
+.vitrina.l { left: 26.8%; } .vitrina.r { left: 60.9%; }
+.vitrina .lay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; animation: vitrina 9s ease-in-out infinite; }
+.vitrina .lay svg { width: 96%; height: auto; }
+@keyframes vitrina { 0%, 28% { opacity: 1; transform: translateY(0); } 34%, 94% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: translateY(0); } }
+.cliente { position: absolute; bottom: 3%; height: 24%; z-index: 2; pointer-events: none; animation: entra 9s linear infinite; opacity: 0; }
+.cliente svg { height: 100%; width: auto; display: block; animation: paso 0.5s ease-in-out infinite; }
+.cliente .pie-a { animation: pierna 0.5s ease-in-out infinite; transform-origin: 15px 50px; }
+.cliente .pie-b { animation: pierna 0.5s ease-in-out infinite reverse; transform-origin: 25px 50px; }
+@keyframes entra { 0% { left: -6%; opacity: 0; } 6% { opacity: 1; } 84% { left: 46.5%; opacity: 1; transform: scale(1); } 92% { left: 47.5%; opacity: 0; transform: scale(0.85); } 100% { left: 47.5%; opacity: 0; } }
+@keyframes paso { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes pierna { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
+.scene.fiesta { background: #ffd7a8; }
+
+/* Fichas de resultados con ícono */
+.kpi-ico { width: 30px; height: 30px; border-radius: 10px; border: 2px solid var(--azul-osc); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.kpi-ico svg { width: 22px; height: 22px; }
+
+/* Gráfica de ingresos */
+.legend { display: flex; gap: 12px; font-size: 12px; font-weight: 800; color: var(--gris); flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; border: 2px solid var(--azul-osc); }
+.legend .l-ok { background: #4f7bd9; } .legend .l-lost { background: #ff6b7d; }
+.legend .l-avg { width: 18px; height: 0; border: 0; border-top: 3px dashed var(--rosa); border-radius: 0; }
+.day-tip { align-self: flex-start; background: #fff; border: 2px solid var(--azul-osc); border-radius: 10px; padding: 3px 10px; font-size: 13px; font-weight: 700; margin-bottom: 10px; box-shadow: 0 2px 0 var(--azul-osc); }
+.day-tip .bad { color: var(--bad); }
+.bars-wrap { position: relative; margin-top: 12px; }
+.avg-line { position: absolute; left: 0; right: 0; border-top: 3px dashed var(--rosa); z-index: 1; pointer-events: none; opacity: 0.8; }
+.bar-col { position: relative; }
+.bar-col em { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 13px; color: var(--oro); -webkit-text-stroke: 1px var(--azul-osc); font-weight: 900; }
+.bar-col.fest em { top: auto; bottom: 40%; color: #fff; -webkit-text-stroke: 0; }
+.bar-col em.q { top: auto; bottom: 10px; color: #b3005f; -webkit-text-stroke: 0; font-size: 11px; }
+
+/* Servicio: mesas por platillo */
+.svc-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 2px 0 10px; }
+.svc-row { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 10px; border: 2px solid #dfe4f0; border-radius: 14px; background: #fff; text-align: center; }
+.svc-row .grow { width: 100%; }
+.svc-row .dish-row { flex-direction: column; align-items: center; gap: 0; font-size: 13px; }
+.svc-row .mesas { justify-content: center; }
+.svc-row.bad { border-color: var(--bad); background: #fff5f5; }
+.svc-art { flex: none; display: inline-flex; width: 84px; }
+.svc-art svg { width: 84px; height: auto; }
+.mesas { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-top: 4px; min-height: 26px; }
+.mesa { display: inline-flex; animation: bob 2.4s ease-in-out infinite; }
+.mesa:nth-child(2n) { animation-delay: -0.6s; } .mesa:nth-child(3n) { animation-delay: -1.2s; }
+.svc-row.bad .mesa svg ellipse { fill: #ff9aa6; }
+.mesas small { font-weight: 800; margin-left: 4px; }
+
+/* Pendientes */
+.todo { display: flex; flex-direction: column; gap: 6px; }
+.todo-row { display: flex; align-items: center; gap: 10px; text-align: left; padding: 6px 10px; border: 2px solid #dfe4f0; border-left-width: 6px; border-radius: 12px; background: #fff; color: var(--tinta); box-shadow: none; min-height: 0; font-size: 13px; }
+.todo-row:hover:not(:disabled) { transform: translateX(3px); box-shadow: none; background: #f6f8ff; }
+.todo-row b { display: block; font-size: 13px; }
+.todo-row small { display: block; color: var(--gris); font-weight: 700; font-size: 11px; }
+.todo-row.bad { border-left-color: var(--bad); } .todo-row.warn { border-left-color: var(--warn); } .todo-row.good { border-left-color: var(--ok); }
+.todo-row .go { font-family: "Lilita One", sans-serif; font-size: 22px; color: var(--azul); }
+.todo p { margin: 0; font-size: 13px; }
+
+/* Cuadrilla mini con su cocinero */
+.crew-face { display: inline-flex; flex: none; width: 40px; }
+.crew-face svg { width: 40px; height: auto; }
