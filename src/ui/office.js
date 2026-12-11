@@ -1,123 +1,176 @@
-// Fase macro: escritorio ejecutivo con módulos aislados por pestaña (GDD §3.1 y §7.1).
+// Fase macro: oficina con menú lateral, escena de la fonda y módulos por sección (GDD §3.1 y §7.1).
 import { h, modal, pct, sign } from './dom.js';
-import { topbar } from './topbar.js';
+import { sidebar, hud, SECTIONS } from './shell.js';
+import { shopScene } from './scene.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
 import { MONTHS, regionIngredients, REGION_BY_ID } from '../data/regions.js';
-import { TIERS, TIER_XP, FEATURES } from '../core/crew.js';
+import { TIERS, TIER_XP, FEATURES, RANKS } from '../core/crew.js';
 
-const TABS = [
-  ['operacion', 'Operación'], ['abasto', 'Abastecimiento'], ['inventario', 'Inventario'], ['cartas', 'Cartas'],
-  ['mejoras', 'Mejoras'], ['cuadrilla', 'Cuadrilla'], ['red', 'Red de sucursales'], ['analitica', 'Analítica'],
-];
+const TITLES = Object.fromEntries(SECTIONS.flatMap((g) => g.items.map(([id, n]) => [id, [g.group, n]])));
+TITLES.red = ['Expansión', 'Red de sucursales'];
 
 export function officeScreen(app, params) {
   const s = app.state;
   if (!s.active) { setTimeout(() => app.go('map')); return h('div'); }
   const tab = params.tab || 'operacion';
   const body = { operacion, abasto, inventario, cartas, mejoras, cuadrilla, red, analitica }[tab](app, params);
-  return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
-    topbar(app, [h('button.small.sec', { style: { background: 'transparent', color: '#fff', borderColor: '#fff8' }, onclick: () => app.go('map') }, 'Mapa')]),
-    h('div.screen', {},
-      h('div.office', {},
-        h('div.office-main', {},
-          calendar(s),
-          h('div.tabs', {}, TABS.map(([id, n]) => h(`button${tab === id ? '.on' : ''}`, { onclick: () => app.refresh({ tab: id }) },
-            n, id === 'analitica' && !E.biUnlocked(s) ? h('span.lock', {}, ' 🔒BI') : null))),
-          h('div.card', {}, body)),
-        h('div', {},
-          h('h3', {}, 'Bitácora'),
-          h('div.news', {}, s.news.slice(0, 40).map((n) => h(`div.${n.tone}`, {}, h('small', {}, n.t), n.text))))),
-    ),
-  );
-}
-
-function calendar(s) {
-  const a = s.active;
-  const cells = [];
-  for (let d = 1; d <= E.DAYS; d++) {
-    const cls = d === E.SERVICE_DAY ? 'fest' : d === a.day ? 'today' : d < a.day ? 'past' : '';
-    const mark = d === 1 || d === 15 || d === 29;
-    cells.push(h(`div${cls ? '.' + cls : ''}${mark ? '.mark' : ''}`, {
-      title: d === E.SERVICE_DAY ? `Servicio: ${E.festiveName(s)}` : d === 1 ? 'Renta' : mark ? 'Quincena' : '',
-    }, d === E.SERVICE_DAY ? '★' : d));
-  }
-  return h('div', {},
-    h('div.row', { style: { marginBottom: '6px' } },
-      h('b', {}, `${MONTHS[a.month - 1]} · mes ${a.month}/12`),
-      h('span.muted', {}, `Día de servicio: ${E.festiveName(s)} (día 30)`),
-      h('span.muted', {}, '● renta día 1 · quincenas 15 y 29')),
-    h('div.calendar', {}, cells));
+  return h('div.shell', {},
+    sidebar(app, tab),
+    h('div.shell-main', {},
+      hud(app),
+      tab === 'operacion' ? body : h('section.panel.section-panel', {},
+        h('div.section-head', {}, h('small', {}, `${TITLES[tab][0]} ›`), h('h1', {}, TITLES[tab][1])),
+        body)));
 }
 
 // ───────────────────────── Operación ─────────────────────────
-function operacion(app) {
+function operacion(app, params) {
   const s = app.state;
   const a = s.active;
+  const reg = E.region(s);
   const sum = E.monthSummary(s);
   const atService = a.day >= E.SERVICE_DAY;
-  const reg = E.region(s);
-
-  const advance = (n) => {
-    let stopped = null;
-    for (let i = 0; i < n && a.day < E.SERVICE_DAY; i++) {
-      const seen = new Set(a.monthLog.flatMap((x) => x.missing));
-      const e = E.advanceDay(s);
-      if (s.needsLoan || s.alerts.length || s.bankrupt) { stopped = 'evento'; break; }
-      if (n > 1 && e.missing.some((m) => !seen.has(m))) { stopped = 'desabasto'; break; }
-    }
-    app.refresh({ stopped });
-  };
-
-  const tables = E.servableTables(s);
-  const need = E.serviceNeeds(s);
-  const missingCost = Object.entries(need).reduce((t, [ing, q]) => t + Math.max(0, q - (a.inventory[ing] || 0)) * E.directPrice(s, ing), 0);
+  const prev = s.history.filter((x) => x.regionId === a.regionId).slice(-1)[0];
   const replay = E.replayableMonths(s);
 
-  return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+  const advance = () => { E.advanceDay(s); app.refresh({ bar: null }); };
+
+  const banners = [
     E.isTutorial(s) ? h('div.banner', {}, h('b', {}, `Fase asistida · nivel ${s.level} de ${E.TUTORIAL_LEVELS}. `),
       'Recibes insumos bonificados al inicio de cada mes y el subsidio cubre cualquier déficit. Desde el nivel 5 todo corre por tu cuenta.') : null,
-    app.params.stopped === 'desabasto' ? h('div.banner.bad', {}, 'Avance detenido: apareció un desabasto nuevo y se perdieron ventas. Revisa Abastecimiento o sigue avanzando.') : null,
-    h('div.grid4', {},
-      kpi('Ventas del mes', money(sum.ventas + sum.servicio + sum.propinas)),
-      kpi('Platillos vendidos / perdidos', `${sum.vendidos} / ${sum.perdidos}`, sum.perdidos ? 'bad' : ''),
-      kpi('Merma del mes', money(sum.merma), sum.merma > sum.ventas * 0.08 ? 'warn' : ''),
-      kpi('Utilidad operativa', money(sum.operativa), sum.operativa < 0 ? 'bad' : 'good')),
-    atService
-      ? h('div.card', { style: { background: '#fff0f7', borderColor: '#f5b5d6' } },
-        h('h2', {}, `★ Día de servicio: ${E.festiveName(s)}`),
-        a.serviceDone
-          ? h('div', {}, h('p', {}, 'El servicio de este mes ya terminó.'), h('button.big.verde', { onclick: () => app.go('monthEnd') }, 'Liquidación mensual'))
-          : h('div', {},
-            h('p', {}, `Turno de 8:00 AM a 4:00 PM (~${Math.round(s.settings.shiftSeconds / 60)} min reales). Se esperan ~${E.expectedOrders(s)} comandas; cada una es una mesa de ${E.GROUP} comensales.`),
-            h('table', { style: { margin: '8px 0' } },
-              h('tr', {}, h('th', {}, 'Platillo'), h('th.num', {}, 'Mesas posibles con tu inventario')),
-              reg.dishes.map((d, i) => h(`tr${tables[i] < 3 ? '.low' : ''}`, {}, h('td', {}, d.n), h(`td.num${tables[i] < 3 ? '.bad' : ''}`, {}, tables[i])))),
-            h('div.row', {},
-              h('button.big.rosa', { onclick: () => app.go('service', {}) }, 'Iniciar servicio'),
-              missingCost > 0 ? h('button.sec', { disabled: s.capital < missingCost, onclick: () => { E.buyMissingForService(s); app.refresh(); } },
-                `Comprar faltante en directa (${money(missingCost)})`) : h('span.good', {}, '✓ Inventario suficiente para las mesas esperadas'))))
-      : h('div.row', {},
-        h('button', { onclick: () => advance(1) }, 'Avanzar 1 día'),
-        h('button.sec', { onclick: () => advance(7) }, 'Avanzar 7 días'),
-        h('button.sec', { onclick: () => advance(30) }, 'Avanzar al día de servicio'),
-        h('span.muted', {}, `Faltan ${E.SERVICE_DAY - a.day} días para ${E.festiveName(s)}.`)),
-    replay.length ? h('div.banner.bad', {},
-      h('b', {}, 'Repetición correctiva disponible. '), 'Mientras tengas deuda puedes rejugar servicios del año para amortizarla (usa tu inventario actual):',
-      h('div.row', { style: { marginTop: '6px' } }, replay.map((m) => h('button.small.rosa', { onclick: () => app.go('service', { replay: m }) }, MONTHS[m - 1])))) : null,
-    h('h3', {}, 'Bitácora diaria del mes'),
-    a.monthLog.length ? h('table', {},
-      h('tr', {}, h('th', {}, 'Día'), h('th.num', {}, 'Ingresos'), h('th.num', {}, 'Vendidos'), h('th.num', {}, 'Perdidos'), h('th.num', {}, 'Merma (porc.)'), h('th', {}, 'Notas')),
-      a.monthLog.slice(-10).reverse().map((e) => h(`tr${e.lost ? '.low' : ''}`, {},
-        h('td', {}, e.day), h('td.num', {}, money(e.revenue)), h('td.num', {}, e.sold), h('td.num', {}, e.lost), h('td.num', {}, e.merma),
-        h('td', {}, [e.away ? 'Compra en central' : '', e.missing.length ? `Desabasto: ${e.missing.map((m) => INGREDIENTS[m].n).join(', ')}` : ''].filter(Boolean).join(' · ')))))
-      : h('p.muted', {}, 'Aún no avanzas ningún día este mes. Revisa tu inventario y compra insumos antes de operar.'),
-  );
+    replay.length ? h('div.banner.bad', {}, h('b', {}, 'Repetición correctiva disponible. '), 'Mientras tengas deuda puedes rejugar servicios del año para amortizarla: ',
+      replay.map((m) => h('button.small.rosa', { style: { marginLeft: '6px' }, onclick: () => app.go('service', { replay: m }) }, MONTHS[m - 1]))) : null,
+  ].filter(Boolean);
+
+  const kpis = h('div.kpis', {},
+    kpi('1', '#e4007c', 'Ventas', money(sum.ventas + sum.servicio + sum.propinas), prev ? `Mes pasado: ${money(prev.ingresos)}` : 'Primer mes aquí'),
+    kpi('2', '#f28c28', 'Platillos', String(sum.vendidos), `${sum.perdidos} perdidos`, sum.perdidos ? 'bad' : 'good'),
+    kpi('3', '#7a8199', 'Merma', money(sum.merma), sum.ventas ? `${pct(sum.merma / sum.ventas)} de ventas` : '—', sum.merma > sum.ventas * 0.08 ? 'warn' : ''),
+    kpi('4', '#2fa84f', 'Utilidad', money(sum.operativa), prev ? `Mes pasado: ${money(prev.operativa)}` : 'Utilidad operativa', sum.operativa < 0 ? 'bad' : 'good'));
+
+  const center = atService && !a.serviceDone ? servicePanel(app) : incomeChart(app, params);
+
+  return h('div.op', {},
+    h('div.op-main', {}, banners, shopScene(s), kpis, center),
+    h('aside.op-side', {},
+      weekCalendar(s),
+      goals(s, sum),
+      crewCard(s),
+      h('div.grow'),
+      bigButton(app, atService, advance)));
 }
 
-function kpi(label, value, tone = '') {
-  return h('div.kpi', {}, h('small', {}, label), h(`b${tone ? '.' + tone : ''}`, {}, value));
+function kpi(no, color, label, value, note, tone = '') {
+  return h('div.kpi-tile', {},
+    h('div.kpi-head', {}, h('span.kpi-no', { style: { background: color } }, no), h('span', {}, label)),
+    h('b', {}, value),
+    h(`small${tone ? '.' + tone : ''}`, {}, note));
+}
+
+function incomeChart(app, params) {
+  const a = app.state.active;
+  const log = a.monthLog;
+  const max = Math.max(1, ...log.map((e) => e.revenue)) * 1.12;
+  const sel = log.find((e) => e.day === params.bar) || log[log.length - 1];
+  const tip = sel
+    ? `Día ${sel.day} · ${money(sel.revenue)} · ${sel.sold} vendidos${sel.lost ? ` · ${sel.lost} perdidos` : ''}${sel.missing.length ? ` (sin ${sel.missing.map((m) => INGREDIENTS[m].n.toLowerCase()).join(', ')})` : ''}${sel.away ? ' · compra en central' : ''}`
+    : 'Aún no avanzas ningún día este mes. Revisa el abasto y luego pulsa «Siguiente día».';
+  const bars = [];
+  for (let d = 1; d <= E.DAYS; d++) {
+    const e = log.find((x) => x.day === d);
+    if (d === E.SERVICE_DAY) bars.push(h('div.bar-col.fest', { title: E.festiveName(app.state) }, h('i', { style: { height: '92%' } })));
+    else if (e) {
+      bars.push(h(`button.bar-col${e.lost ? '.lost' : ''}${sel && sel.day === d ? '.sel' : ''}`, {
+        title: `Día ${d}: ${money(e.revenue)}`, 'aria-label': `Día ${d}`, onclick: () => app.refresh({ bar: d }),
+      }, h('i', { style: { height: `${Math.max(4, (e.revenue / max) * 100)}%` } })));
+    } else bars.push(h('div.bar-col.future', {}, h('i', { style: { height: '5%' } })));
+  }
+  return h('section.panel.chart-panel', {},
+    h('div.panel-head', {}, h('h2', {}, 'Ingresos del mes'), h('small', {}, 'Toca una barra para ver el día')),
+    h('div.tip', {}, tip),
+    h('div.bars', {}, bars),
+    h('div.axis', {}, ['Día 1', '5', '10', '15', '20', '25', '30'].map((t) => h('span', {}, t))));
+}
+
+function servicePanel(app) {
+  const s = app.state;
+  const a = s.active;
+  const reg = E.region(s);
+  const tables = E.servableTables(s);
+  const expected = E.expectedOrders(s);
+  const need = E.serviceNeeds(s);
+  const missingCost = Object.entries(need).reduce((t, [ing, q]) => t + Math.max(0, q - (a.inventory[ing] || 0)) * E.directPrice(s, ing), 0);
+  const top = Math.max(expected, ...tables, 1);
+  return h('section.panel.chart-panel', {},
+    h('div.panel-head', {}, h('h2', {}, `★ ${E.festiveName(s)}: mesas posibles`), h('small', {}, `Se esperan ~${expected} mesas de ${E.GROUP}`)),
+    h('div.dish-bars', {}, reg.dishes.map((d, i) => h('div', {},
+      h('div.dish-row', {}, h('b', {}, d.n), h(`span.${tables[i] < 3 ? 'bad' : 'good'}`, {}, `${tables[i]} mesas`)),
+      h('div.meter', {}, h(`i.${tables[i] < 3 ? 'bad' : 'ok'}`, { style: { width: `${Math.min(100, (tables[i] / top) * 100)}%` } }))))),
+    missingCost > 0
+      ? h('button.sec', { disabled: s.capital < missingCost, onclick: () => { E.buyMissingForService(s); app.refresh(); } }, `Comprar faltante en directa (${money(missingCost)})`)
+      : h('p.good', {}, '✓ Inventario suficiente para las mesas esperadas'));
+}
+
+function weekCalendar(s) {
+  const a = s.active;
+  const cell = (d) => {
+    if (d === E.SERVICE_DAY) return h('span.cal.fest', { title: E.festiveName(s) }, '★');
+    if (d === a.day) return h('span.cal.today', {}, d);
+    if (d < a.day) return h('span.cal.past', { title: `Día ${d}` }, '✓');
+    if (d === 15 || d === 29) return h('span.cal.pay', { title: 'Quincena' }, '$');
+    return h('span.cal', {}, d);
+  };
+  const weeks = [0, 1, 2, 3, 4].map((w) => h('div.week', {}, Array.from({ length: 7 }, (_, i) => w * 7 + i + 1).filter((d) => d <= E.DAYS).map(cell)));
+  return h('section.panel', {},
+    h('div.panel-head', {}, h('h2', {}, `${MONTHS[a.month - 1]} · día ${Math.min(a.day, E.DAYS)}`), h('small', {}, `mes ${a.month}/12`)),
+    weeks,
+    h('small.muted', {}, `$ quincena · ★ ${E.festiveName(s)}`));
+}
+
+function goals(s, sum) {
+  const a = s.active;
+  const reg = E.region(s);
+  const okMargins = reg.dishes.filter((d, i) => (a.prices[i] - E.dishCost(s, d)) / a.prices[i] >= 0.4).length;
+  const n = reg.dishes.length;
+  const row = (label, text, w, ok) => h('div.goal', {},
+    h('div.goal-row', {}, h('span', {}, label), h(`b.${ok ? 'good' : 'bad'}`, {}, text)),
+    h('div.meter', {}, h(`i.${ok ? 'ok' : 'bad'}`, { style: { width: `${Math.min(100, w * 100)}%` } })));
+  return h('section.panel', {},
+    h('div.panel-head', {}, h('h2', {}, 'Mes balanceado'), h('small', {}, '+5% clientes')),
+    row(`Margen ≥ 40% en los ${n} platillos`, `${okMargins} / ${n}`, okMargins / n, okMargins === n),
+    row('Máximo 3 platillos perdidos', `${sum.perdidos} / 3`, Math.max(sum.perdidos, 0.0001) / 3, sum.perdidos <= 3));
+}
+
+function crewCard(s) {
+  return h('section.panel.crew-mini', {}, s.crew.map((b) => {
+    const lo = TIER_XP[b.tier];
+    const hi = TIER_XP[b.tier + 1];
+    const avg = b.ratings.length ? (b.ratings.reduce((x, y) => x + y, 0) / b.ratings.length).toFixed(1) : '—';
+    return h('div.crew-row', {},
+      h('span.avatar', { style: { background: b.color } }, b.name[0]),
+      h('div.grow', {},
+        h('div', {}, h('b', {}, b.name), ' ', h('span.lvl-txt', { style: { color: b.color } }, `Nv ${b.tier}`)),
+        h('div.meter.thin', {}, h('i', { style: { width: `${hi ? Math.min(100, ((b.xp - lo) / (hi - lo)) * 100) : 100}%`, background: b.color } })),
+        h('small.muted', {}, `${RANKS[b.tier]} · nota ${avg}`)));
+  }));
+}
+
+function bigButton(app, atService, advance) {
+  const s = app.state;
+  const a = s.active;
+  const left = E.SERVICE_DAY - a.day;
+  if (!atService) {
+    return h('button.big-go', { onclick: advance },
+      h('span.play'), h('span', {}, h('b', {}, 'SIGUIENTE DÍA'), h('small', {}, left === 1 ? `Mañana: ${E.festiveName(s)}` : `Faltan ${left} días para el servicio`)));
+  }
+  if (!a.serviceDone) {
+    return h('button.big-go.rosa', { onclick: () => app.go('service', {}) },
+      h('span.play'), h('span', {}, h('b', {}, '¡A COCINAR!'), h('small', {}, `${E.festiveName(s)} · ~${E.expectedOrders(s)} mesas`)));
+  }
+  return h('button.big-go.azul', { onclick: () => app.go('monthEnd') },
+    h('span.play'), h('span', {}, h('b', {}, 'CERRAR EL MES'), h('small', {}, 'Ver la liquidación mensual')));
 }
 
 // ───────────────────────── Abastecimiento ─────────────────────────

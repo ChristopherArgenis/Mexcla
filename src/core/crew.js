@@ -18,6 +18,8 @@ export const TIERS = [
     temp: 0.15, mistake: 0.006, hesitate: 0.02, speed: 1.15, avoid: true, parallel: true, memory: true },
 ];
 export const TIER_XP = [0, 0, 160, 420, 850];
+// Rangos que ve el jugador para cada nivel técnico.
+export const RANKS = ['', 'Novato', 'Ayudante', 'Cocinero', 'Chef'];
 
 export function createCrew() {
   return [

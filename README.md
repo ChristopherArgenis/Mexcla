@@ -30,9 +30,9 @@ Las pruebas corren en Node sin navegador: economía, préstamos y strikes, techo
 |---|---|
 | §1.2 Abastecimiento finito | Inventario por insumo; cada acción en cocina consume porciones reales. Sin stock la comanda se cancela de inmediato. |
 | §1.2 Economía realista | Precios mensuales por región: base, temporada (aguacate, limón, jitomate…), red de proveedores, sobrecosto logístico en cárnicos/cítricos/mariscos, volatilidad e inflación. |
-| §2.1 Mapa | Cartograma con 33 regiones (31 estados, CDMX y zona especial insular/fronteriza), 3 platillos regionales cada una, 12 meses = 396 niveles. Selección inicial libre. |
+| §2.1 Mapa | Mapa real de México (siluetas de los estados) con 33 regiones (31 estados, CDMX y zona especial insular/fronteriza), 3 platillos regionales cada una, 12 meses = 396 niveles. Selección inicial libre. |
 | §2.2 Expediente de viabilidad | Complejidad de recetas, red de proveedores, ritmo de comensales, volatilidad y renta por región. |
-| §3.1 Fase macro | Calendario de 30 días (días 1–29 administrativos, día 30 festivo), renta el día 1, quincenas los días 15 y 29, compra directa (+15%) vs. central de abasto (−10%, consume el día), cartas y precios, mejoras de 1.05x / 1.10x. |
+| §3.1 Fase macro | Calendario de 30 días (días 1–29 administrativos, día 30 festivo), renta el día 1, quincenas los días 15 y 29, compra directa (+15%) vs. central de abasto (−10%, consume el día), cartas y precios, mejoras de 1.05x / 1.10x. El tiempo avanza un solo día por clic. |
 | §3.2 Fase micro | Turno 8:00 AM–4:00 PM en 5, 8 o 10 minutos reales, ~12–22 comandas (cada una es una mesa de 4), ritmos metropolitano / turístico / mixto. |
 | §4.1 Tutorial | Niveles 1–4 con insumos bonificados y subsidio contra la quiebra. |
 | §4.3 Bancarrota | Préstamo de emergencia a 3 meses, strike por pagaré vencido, refinanciamiento, repetición correctiva de servicios mientras haya deuda, quiebra al tercer strike. |
@@ -63,7 +63,7 @@ index.html, styles.css
 src/data/        insumos, procesos, estaciones y las 33 regiones con sus recetas
 src/core/        economía (sin DOM), cuadrilla y aprendizaje, aleatoriedad determinista
 src/kitchen/     distribución generada por receta, simulación del servicio y bots
-src/ui/          pantallas: título, mapa, oficina, servicio, evaluación y cierres
+src/ui/          pantallas: título, mapa, oficina (sidebar + HUD + tienda animada), servicio, evaluación y cierres
 tests/           pruebas con node:test
 scripts/         banco de pruebas de balance
 ```
@@ -75,3 +75,8 @@ scripts/         banco de pruebas de balance
 - Precios conectados a índices reales (SEDECO, centrales de abasto); hoy son simulados.
 - Recetas con más pasos para dificultades altas y estaciones compartidas más complejas.
 - Más profundidad en las alertas de sucursales en monitoreo y en la crítica culinaria de la etapa BI.
+
+## Créditos
+
+- Geometría de los estados: paquete npm `datamaps` 0.5.10 (licencia MIT), derivado de Natural Earth (dominio público). Convertida a trazos SVG en `src/data/mexicoMap.js`.
+- Tipografías: Lilita One y Nunito (Google Fonts, SIL Open Font License).
