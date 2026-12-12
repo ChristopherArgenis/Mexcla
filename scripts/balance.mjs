@@ -16,9 +16,9 @@ const PROFILES = {
   descuidado: { buys: [[1, 1]], topUpService: false, rating: 5, chef: 0 },
 };
 
-function playService(s, prof) {
+function playService(s, prof, kind = 'festivo') {
   const k = new Kitchen({ region: E.region(s), prices: s.active.prices, inventory: s.active.inventory, upgrades: s.active.upgrades,
-    crew: s.crew, plan: E.planOrders(s), shiftSeconds: 480, rng: s.rng, group: E.GROUP, priceOf: (i) => E.marketPrice(s, i) });
+    crew: s.crew, plan: E.planOrders(s, kind), shiftSeconds: kind === 'domingo' ? 360 : 480, rng: s.rng, group: E.GROUP, priceOf: (i) => E.marketPrice(s, i) });
   while (!k.ended) k.update(1 / 15, {});
   const res = k.results();
   // El chef humano rescata una fracción de las mesas que los bots no alcanzaron (si había insumos).
@@ -34,8 +34,9 @@ function playService(s, prof) {
     res.revenue += s.active.prices[o.di] * E.GROUP;
     res.cogs += dish.c.reduce((t, c) => t + E.marketPrice(s, c.ing) * E.GROUP, 0);
   }
+  res.kind = kind;
   E.applyServiceResults(s, res);
-  for (const b of res.bots) applyRating(s.crew.find((c) => c.id === b.id), prof.rating, b);
+  for (const b of res.bots) applyRating(s.crew.find((c) => c.id === b.id), prof.rating, b, kind === 'domingo' ? E.SUNDAY_XP : 1);
   return res;
 }
 
@@ -48,6 +49,13 @@ export function simulateYear(regionId, profileName, seed = 1234) {
   for (let m = 1; m <= 12 && !s.bankrupt; m++) {
     let served = 0, orders = 0;
     while (s.active.day < E.SERVICE_DAY && !s.bankrupt) {
+      if (E.serviceToday(s) === 'domingo') {
+        if (prof.topUpService) { try { E.buyMissingForService(s); } catch { /* sin capital */ } }
+        const r = playService(s, prof, 'domingo');
+        served += r.served; orders += r.served + r.cancelled;
+        if (s.needsLoan) { E.takeLoan(s); loans++; }
+        continue;
+      }
       if (prof.central?.includes(s.active.day)) {
         const needs = E.forecastNeeds(s);
         for (const [ing, q] of Object.entries(needs)) {

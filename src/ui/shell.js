@@ -49,7 +49,7 @@ export function hud(app) {
   const reg = a ? E.region(s) : null;
   const pill = (sym, cls, value, title) => h('div.pill-res', { title }, h(`span.sym.${cls}`, {}, sym), h('b', {}, value));
   return h('header.hud-bar', {},
-    h('div.pill-res.level', { title: 'Nivel: cada día de servicio completado sube un nivel' },
+    h('div.pill-res.level', { title: 'Nivel: cada fiesta de fin de mes completada sube un nivel' },
       h('span.lvl', {}, s.level),
       h('div', {},
         h('b', {}, reg ? reg.n : 'Sin sucursal', E.isTutorial(s) ? h('span.muted', {}, ' · asistido') : null),

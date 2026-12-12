@@ -1,25 +1,33 @@
-// Pantalla del día de servicio: canvas de cocina, comandas y controles.
+// Pantalla del servicio: la cocina en vista 3/4 con su escenario y el marcador encima,
+// como en un juego de cocina: comandas arriba, dinero abajo a la izquierda y reloj abajo a la derecha.
 import { h } from './dom.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { Kitchen } from '../kitchen/kitchen.js';
-import { W, H } from '../kitchen/layout.js';
 import { INGREDIENTS, PROCESSES } from '../data/ingredients.js';
 import { MONTHS } from '../data/regions.js';
-import { loadSprites } from '../kitchen/sprites.js';
+import { loadSprites, stationSvg } from '../kitchen/sprites.js';
+import { VIEW, drawKitchen, paintBackdrop, screenToTile } from '../kitchen/render.js';
 import { ingSvg, dishArt } from './art.js';
 
-// Íconos chicos del marcador del turno (lienzo 24 × 24).
-const SVG = (inner) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
-const HUD_ICONS = {
-  ok: SVG('<circle cx="12" cy="12" r="9" fill="#2fa84f"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#fff" stroke-width="2.6"/>'),
-  no: SVG('<circle cx="12" cy="12" r="9" fill="#d62839"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.6"/>'),
-  coin: SVG('<circle cx="12" cy="12" r="9" fill="#f2c14e"/><path d="M14.5 9c-1-1.2-5-1.2-5 .9s5 1.3 5 3.3c0 2.1-4 2.1-5 .9M12 6.5v1.3M12 16.2v1.3"/>'),
-  bell: SVG('<path d="M4 17a8 8 0 0 1 16 0z" fill="#f2c14e"/><path d="M3 17h18M12 9V7"/><circle cx="12" cy="6" r="1.2" fill="#f2c14e"/>'),
-  clock: SVG('<circle cx="12" cy="12" r="9" fill="#fff"/><path d="M12 7v5l3 2"/>'),
+const SVG = (inner, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+const COIN = `<svg width="64" height="64" viewBox="0 0 48 48" stroke="#0d1a40" stroke-width="3" stroke-linejoin="round"><circle cx="24" cy="24" r="20" fill="#f2c14e"/><circle cx="24" cy="24" r="14" fill="#ffd96b" stroke-width="2"/><path d="M29 18.5c-2-2.4-10-2.4-10 1.8s10 2.6 10 6.6c0 4.2-8 4.2-10 1.8M24 13v2.6M24 32.4V35" fill="none" stroke-linecap="round"/><path d="M14 16a14 14 0 0 1 8-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+// Reloj de turno: la parte naranja es lo que ya pasó del servicio.
+const SUN = (frac) => {
+  const a = frac * Math.PI * 2 - Math.PI / 2;
+  const big = frac > 0.5 ? 1 : 0;
+  const x = 24 + Math.cos(a) * 17, y = 24 + Math.sin(a) * 17;
+  const pie = frac >= 0.999 ? '<circle cx="24" cy="24" r="17" fill="#f28c28" stroke="none"/>' : frac > 0.001 ? `<path d="M24 24V7A17 17 0 ${big} 1 ${x.toFixed(2)} ${y.toFixed(2)}z" fill="#f28c28" stroke="none"/>` : '';
+  const ticks = [0, 1, 2, 3].map((i) => { const b = (i * Math.PI) / 2; return `M${24 + Math.cos(b) * 15} ${24 + Math.sin(b) * 15}L${24 + Math.cos(b) * 19} ${24 + Math.sin(b) * 19}`; }).join('');
+  return `<svg width="58" height="58" viewBox="0 0 48 48" stroke="#0d1a40" stroke-width="2.5" stroke-linecap="round"><circle cx="24" cy="24" r="21" fill="#fff"/>${pie}<path d="${ticks}" fill="none"/><path d="M24 24L${x.toFixed(2)} ${y.toFixed(2)}" stroke-width="3"/><circle cx="24" cy="24" r="2.6" fill="#0d1a40"/></svg>`;
+};
+const ICONS = {
+  ok: SVG('<circle cx="12" cy="12" r="9" fill="#2fa84f"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#fff" stroke-width="2.6"/>', 18),
+  no: SVG('<circle cx="12" cy="12" r="9" fill="#d62839"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.6"/>', 18),
+  bell: SVG('<path d="M4 17a8 8 0 0 1 16 0z" fill="#f2c14e"/><path d="M3 17h18M12 9V7"/><circle cx="12" cy="6" r="1.2" fill="#f2c14e"/>', 18),
+  pause: SVG('<path d="M8 5v14M16 5v14" stroke="#fff" stroke-width="3.4"/>', 20),
 };
 
-const T = 48;
 const KEYMAP = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
 };
@@ -29,7 +37,9 @@ export function serviceScreen(app, params) {
   const a = s.active;
   if (!a) { setTimeout(() => app.go('map')); return h('div'); }
   const replay = params.replay || null;
+  const kind = replay ? 'festivo' : (E.serviceToday(s) || 'festivo');
   const reg = E.region(s);
+  const title = replay ? `Repetición · ${MONTHS[replay - 1]}` : E.serviceName(s, kind);
 
   const kitchen = new Kitchen({
     region: reg,
@@ -37,33 +47,52 @@ export function serviceScreen(app, params) {
     inventory: a.inventory,
     upgrades: a.upgrades,
     crew: s.crew,
-    plan: E.planOrders(s),
-    shiftSeconds: s.settings.shiftSeconds,
+    plan: E.planOrders(s, kind),
+    shiftSeconds: s.settings.shiftSeconds * (kind === 'domingo' ? 0.6 : 1),
     rng: s.rng,
     group: E.GROUP,
     priceOf: (ing) => E.marketPrice(s, ing),
   });
-
-  kitchen.sprites = loadSprites();
+  const sprites = loadSprites();
+  kitchen.sprites = sprites;
   app.kitchen = kitchen; // depuración desde la consola: mexcla.kitchen
+
+  // Lienzo nítido en pantallas densas; el escenario fijo se pinta una vez en otro lienzo.
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const canvas = h('canvas', { width: W * T * dpr, height: H * T * dpr });
-  canvas.style.width = `${W * T}px`; canvas.classList.add("kcanvas");
+  const canvas = h('canvas.kcanvas', { width: VIEW.CW * dpr, height: VIEW.CH * dpr });
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
+  const backdrop = document.createElement('canvas');
+  backdrop.width = VIEW.CW * dpr;
+  backdrop.height = VIEW.CH * dpr;
+  const paintBg = () => { const b = backdrop.getContext('2d'); b.setTransform(dpr, 0, 0, dpr, 0, 0); b.clearRect(0, 0, VIEW.CW, VIEW.CH); paintBackdrop(b, kitchen.layout); };
+  paintBg();
+  if (document.fonts?.ready) document.fonts.ready.then(paintBg); // repinta el letrero con la fuente ya cargada
 
-  const clock = h('b', {}, kitchen.clockText());
-  const dishPics = Object.fromEntries(reg.dishes.map((d) => [d.n, dishArt(d, 64)]));
-  const score = h('div', {});
-  const held = h('div.held', {});
-  const side = h('div.side', {});
-  const toasts = h('div.toasts', {});
+  const dishPics = Object.fromEntries(reg.dishes.map((d) => [d.n, dishArt(d, 74)]));
+  const emptyTk = h('div.tk.empty', {}, h('b', {}, title), h('small', {}, 'Sin comandas por ahora. Adelanta insumos: corta, muele o asa lo que más se pide.'));
+  const tickets = h('div.tk-row', {}, emptyTk);
+  const ticketEls = new Map();
+  const toastEls = new Map();
+  const coinVal = h('b', {});
+  const coinSub = h('div.coin-sub', {});
+  const clockTxt = h('b', {});
+  const clockBar = h('i', {});
+  const sunEl = h('span.clock-ico', {});
+  const held = h('div.held2', {});
+  const toasts = h('div.toasts2', {});
   const pauseLayer = h('div.pause-layer', { style: { display: 'none' } },
     h('div.pause-card', {},
       h('h2', {}, 'Pausa'),
-      h('p.muted', {}, 'El reloj de la cocina está detenido.'),
+      h('p.muted', {}, `${title} · el reloj de la cocina está detenido.`),
       h('button.big-go.verde', { onclick: () => togglePause(false) }, h('span.play'), h('span', {}, h('b', {}, 'CONTINUAR'), h('small', {}, 'Volver a la cocina'))),
-      h('button.sec', { onclick: () => { kitchen.finish(); } }, 'Cerrar el turno ahora (se cancelan las comandas pendientes)')));
+      h('div.howto', {},
+        h('b', {}, 'Cómo se arma un platillo'),
+        h('ol', {}, h('li', {}, 'Toma el insumo de su caja.'), h('li', {}, 'Llévalo a la estación que pide la comanda (tabla, molcajete, comal…).'),
+          h('li', {}, 'Déjalo en el plato con su número.'), h('li', {}, 'Plato completo a la ventanilla verde.')),
+        h('p', {}, h('kbd', {}, 'WASD'), ' mover ', h('kbd', {}, 'E'), ' acción ', h('kbd', {}, 'Esc'), ' pausa · o haz clic en una estación')),
+      h('button.sec', { onclick: () => { togglePause(false); kitchen.finish(); } }, 'Cerrar el turno ahora (se cancelan las comandas pendientes)')));
+
   const input = { up: false, down: false, left: false, right: false, interact: false, click: null };
   const togglePause = (v = !kitchen.paused) => { kitchen.paused = v; pauseLayer.style.display = v ? 'flex' : 'none'; };
 
@@ -79,25 +108,26 @@ export function serviceScreen(app, params) {
   document.addEventListener('visibilitychange', onVis);
   canvas.addEventListener('pointerdown', (e) => {
     const r = canvas.getBoundingClientRect();
-    input.click = { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+    input.click = screenToTile(kitchen, ((e.clientX - r.left) / r.width) * VIEW.CW, ((e.clientY - r.top) / r.height) * VIEW.CH);
   });
 
   const touchBtn = ('ontouchstart' in window) ? h('button.touch-btn', { onpointerdown: (e) => { e.preventDefault(); input.interact = true; } }, 'ACCIÓN') : null;
 
   let raf = 0, last = performance.now(), hudT = 0, done = false;
   const frame = (now) => {
-    const dt = (now - last) / 1000;
+    const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     kitchen.update(dt, input);
     input.interact = false;
     input.click = null;
-    kitchen.render(ctx, T);
+    drawKitchen(kitchen, ctx, sprites, backdrop);
     hudT -= dt;
     if (hudT <= 0) { hudT = 0.15; renderHud(); }
     if (kitchen.ended && !done) {
       done = true;
       const res = kitchen.results();
       res.replayMonth = replay;
+      res.kind = replay ? 'festivo' : kind;
       E.applyServiceResults(s, res, { replay: !!replay });
       app.lastService = { res, replay };
       setTimeout(() => app.go('evaluation'), 600);
@@ -106,65 +136,85 @@ export function serviceScreen(app, params) {
     raf = requestAnimationFrame(frame);
   };
 
-  const ico = (k) => h('span.hico', { html: HUD_ICONS[k] });
+  const stepIcons = (steps) => (steps.length
+    ? steps.map((p) => h('span.tk-step', { title: PROCESSES[p].n, html: stationSvg(PROCESSES[p].station, 18) }))
+    : [h('span.tk-step.none', { title: 'Directo al plato' }, '—')]);
+
   function renderHud() {
-    clock.textContent = kitchen.clockText();
     const r = kitchen.res;
-    score.innerHTML = '';
-    score.append(
-      h('div.s-chip', { title: 'Mesas servidas' }, ico('ok'), h('b', {}, r.served)),
-      h('div.s-chip', { title: 'Comandas canceladas' }, ico('no'), h('b', {}, r.cancelled)),
-      h('div.s-chip', { title: 'Ingreso + propinas' }, ico('coin'), h('b', {}, money(r.revenue + r.tips))),
-      h('div.s-chip.soft', { title: 'Comandas que faltan por llegar' }, ico('bell'), h('b', {}, kitchen.o.plan.length - kitchen.planIdx), h('small', {}, 'por llegar')));
+    const frac = kitchen.gameMinutes / 480;
+    clockTxt.textContent = kitchen.clockText();
+    clockBar.style.width = `${(1 - frac) * 100}%`;
+    clockBar.style.background = frac > 0.85 ? '#d62839' : frac > 0.6 ? '#f28c28' : '#2fa84f';
+    sunEl.innerHTML = SUN(frac);
+    coinVal.textContent = money(r.revenue + r.tips);
+    coinSub.innerHTML = '';
+    coinSub.append(h('span', { html: ICONS.ok }), h('b', {}, r.served), h('span', { html: ICONS.no }), h('b', {}, r.cancelled),
+      h('span', { html: ICONS.bell }), h('b', {}, kitchen.o.plan.length - kitchen.planIdx), h('small', {}, 'por llegar'));
+
+    // Comandas: se crean una vez por número y luego sólo se actualizan (así no parpadean).
+    const act = kitchen.activeOrders().slice(0, 6);
+    const ids = new Set(act.map((o) => o.id));
+    for (const [id, node] of ticketEls) if (!ids.has(id)) { node.el.remove(); ticketEls.delete(id); }
+    emptyTk.style.display = act.length ? 'none' : '';
+    for (const o of act) {
+      let node = ticketEls.get(o.id);
+      if (!node) {
+        const barI = h('i');
+        const comps = h('div.tk-comps');
+        const note = h('small.tk-note');
+        const el = h('div.tk', {},
+          h('div.tk-bar', {}, barI),
+          h('div.tk-top', {}, h('span.tk-no', {}, `#${o.id}`), h('span.tk-art', { html: dishPics[o.dish.n] || '' })),
+          h('b.tk-name', {}, o.dish.n), comps, note);
+        node = { el, barI, comps, note, sig: '' };
+        ticketEls.set(o.id, node);
+        tickets.append(el);
+      }
+      const full = o.comps.every((c) => c.filled);
+      const f = Math.max(0, o.left / o.patience);
+      node.el.className = `tk${full ? ' done' : ''}${f < 0.3 ? ' hurry' : ''}${o.status === 'waiting' ? ' waiting' : ''}`;
+      node.barI.style.width = `${f * 100}%`;
+      node.barI.style.background = f < 0.3 ? '#d62839' : f < 0.55 ? '#f28c28' : '#2fa84f';
+      const sig = o.comps.map((c) => (c.filled ? 1 : 0)).join('');
+      if (sig !== node.sig) {
+        node.sig = sig;
+        node.comps.innerHTML = '';
+        node.comps.append(...o.comps.map((c) => h(`div.tk-comp${c.filled ? '.filled' : ''}`, { title: INGREDIENTS[c.ing].n },
+          h('span.tk-ing', { html: ingSvg(c.ing, 24) }),
+          c.filled ? h('span.tk-ok', {}, '✓') : h('div.tk-steps', {}, stepIcons(c.steps)))));
+      }
+      node.note.textContent = o.status === 'waiting' ? 'Esperando plato libre' : full ? '¡A la ventanilla!' : '';
+      node.note.className = `tk-note${full ? ' good' : ''}`;
+    }
+
     held.innerHTML = '';
     const it = kitchen.player.held;
-    if (it && !it.plate) {
-      held.append(h('span.held-ico', { html: ingSvg(it.ing, 30) }), h('span', {}, h('small', {}, 'En manos'), h('b', {}, kitchen.itemLabel(it))));
-    } else if (it) {
-      held.append(h('span.held-ico', { html: HUD_ICONS.bell }), h('span', {}, h('small', {}, 'En manos'), h('b', {}, kitchen.itemLabel(it))));
-    } else {
-      held.append(h('span', {}, h('small', {}, kitchen.player.working ? 'Trabajando…' : 'Manos libres'), h('b', {}, 'Toma un insumo de su caja')));
+    if (it) held.append(h('span.held-ico', { html: it.plate ? ICONS.bell : ingSvg(it.ing, 26) }), h('b', {}, kitchen.itemLabel(it)));
+    else held.append(h('b', {}, kitchen.player.working ? 'Trabajando…' : 'Manos libres'));
+
+    const live = [...kitchen.toasts].reverse().slice(0, 3).filter((x) => kitchen.time - x.t <= 7);
+    const keys = new Set(live.map((x) => `${x.t}|${x.text}`));
+    for (const [k2, el] of toastEls) if (!keys.has(k2)) { el.remove(); toastEls.delete(k2); }
+    for (const x of live) {
+      const k2 = `${x.t}|${x.text}`;
+      if (!toastEls.has(k2)) { const el = h(`div.toast2.${x.tone}`, {}, x.text); toastEls.set(k2, el); toasts.prepend(el); }
     }
-    side.innerHTML = '';
-    side.append(h('div.svc-title', {}, h('small', {}, replay ? 'Repetición' : 'Servicio'), h('h2', {}, replay ? MONTHS[replay - 1] : E.festiveName(s))));
-    const act = kitchen.activeOrders();
-    if (!act.length) side.append(h('div.ticket.empty', {}, h('b', {}, 'Sin comandas por ahora'), h('small', {}, 'Adelanta insumos: corta, muele o asa lo que más se pide.')));
-    for (const o of act) {
-      const full = o.comps.every((c) => c.filled);
-      const frac = Math.max(0, o.left / o.patience);
-      side.append(h(`div.ticket${o.status === 'waiting' ? '.waiting' : ''}${full ? '.done' : ''}${frac < 0.3 ? '.hurry' : ''}`, {},
-        h('div.t-head', {},
-          h('span.t-art', { html: dishPics[o.dish.n] || '' }),
-          h('div.grow', {}, h('span.t-no', {}, `#${o.id}`), h('b', {}, o.dish.n),
-            o.status === 'waiting' ? h('small', {}, 'Esperando plato libre') : full ? h('small.good', {}, '¡Listo! Llévalo a la ventanilla') : null)),
-        h('div.t-bar', {}, h('i', { style: { width: `${frac * 100}%`, background: frac < 0.3 ? '#d62839' : frac < 0.55 ? '#f28c28' : '#2fa84f' } })),
-        h('div.comps', {}, o.comps.map((c) => h(`div.comp${c.filled ? '.filled' : ''}`, {},
-          h('span.c-ico', { html: ingSvg(c.ing, 22) }),
-          h('span.grow', {}, INGREDIENTS[c.ing].n),
-          c.filled ? h('span.c-ok', {}, '✓') : h('span.steps', {}, c.steps.length ? c.steps.map((p) => h('em', {}, PROCESSES[p].n)) : h('em', {}, 'directo')))))));
-    }
-    toasts.innerHTML = '';
-    for (const t of [...kitchen.toasts].reverse().slice(0, 9)) toasts.append(h(`div.toast.${t.tone}`, { style: { opacity: kitchen.time - t.t < 6 ? 1 : 0.55 } }, t.text));
   }
 
   raf = requestAnimationFrame(frame);
 
-  const el = h('div', { style: { height: '100%' } },
-    h('div.service', {},
-      side,
-      h('div.stage', {},
-        h('div.svc-hud', {}, h('div.s-clock', {}, ico('clock'), clock), h('div.s-score', {}, score), h('div.grow'),
-          h('button.chunky.azul', { onclick: () => togglePause() }, 'PAUSA')),
-        h('div.kitchen-frame', {}, canvas),
-        h('div.svc-foot', {}, held,
-          h('div.keys', {}, h('kbd', {}, 'WASD'), ' mover', h('kbd', {}, 'E'), ' acción', h('kbd', {}, 'Esc'), ' pausa', h('span.muted', {}, ' · o haz clic en una estación'))),
-        touchBtn, pauseLayer),
-      h('div.feed', {},
-        h('h3', {}, 'Avisos de cocina'), toasts,
-        h('div.howto', {},
-          h('b', {}, 'Cómo se arma un platillo'),
-          h('ol', {}, h('li', {}, 'Toma el insumo de su caja.'), h('li', {}, 'Llévalo a la estación que pide la comanda.'),
-            h('li', {}, 'Déjalo en el plato con su número.'), h('li', {}, 'Plato completo a la ventanilla verde.'))))));
+  const el = h('div.svc2', {},
+    h('div.svc-wrap', {},
+      canvas,
+      h('div.ov-tickets', {}, tickets),
+      h('div.ov-top-right', {},
+        h('button.pause-btn', { onclick: () => togglePause(), title: 'Pausa (Esc)', html: ICONS.pause }),
+        toasts),
+      h('div.ov-coin', {}, h('span.coin-ico', { html: COIN }), h('div', {}, coinVal, coinSub)),
+      h('div.ov-clock', {}, h('div', {}, h('small', {}, title), clockTxt, h('div.clock-bar', {}, clockBar)), sunEl),
+      h('div.ov-held', {}, held),
+      touchBtn, pauseLayer));
   return {
     el,
     cleanup: () => {

@@ -42,7 +42,7 @@ export function abasto(app) {
   const needs = E.forecastNeeds(s);
   const ings = regionIngredients(reg);
   const qty = {};
-  const atService = a.day >= E.SERVICE_DAY;
+  const atService = !!E.serviceToday(s);
   const suggested = (ing) => Math.max(0, needs[ing] - (a.inventory[ing] || 0) - (a.cart[ing] || 0));
   const directAll = ings.reduce((t, i) => t + suggested(i) * E.directPrice(s, i), 0);
   const cartAll = ings.reduce((t, i) => t + suggested(i) * E.centralPrice(s, i), 0);
@@ -99,7 +99,7 @@ export function abasto(app) {
   // Consejo: el insumo con menos cobertura.
   const worst = ings.filter((i) => needs[i] > 0).map((i) => [i, (a.inventory[i] || 0) / needs[i]]).sort((x, y) => x[1] - y[1])[0];
   const [lupe, beto] = cooks(s);
-  const tip = atService ? cookTip(lupe, 'Hoy es el servicio: sólo queda la compra directa.', true)
+  const tip = atService ? cookTip(lupe, 'Hoy hay servicio: sólo queda la compra directa.', true)
     : worst && worst[1] < 0.3 ? cookTip(beto, `Jefe, el ${INGREDIENTS[worst[0]].n.toLowerCase()} casi se acaba. Si urge, pídelo directo.`, true)
       : cookTip(lupe, `Estamos cubiertos para los próximos ${horizon} días. ¡Así da gusto!`);
 
@@ -260,7 +260,7 @@ export function cuadrilla(app) {
     RANKS.slice(1).map((r, i) => h(`div.rung${i + 1 <= top ? '.on' : ''}`, {}, h('span', {}, i + 1), h('div', {}, h('b', {}, r), h('small', {}, `${TIER_XP[i + 1]} XP`)))));
   const [lupe, beto] = cooks(s);
   const nextUp = [...s.crew].filter((b) => TIER_XP[b.tier + 1]).sort((x, y) => (TIER_XP[y.tier + 1] - y.xp) - (TIER_XP[x.tier + 1] - x.xp)).pop();
-  const tip = nextUp ? cookTip(nextUp, `¡Califícame bien en ${E.festiveName(s)} y llego a ${RANKS[nextUp.tier + 1]}!`) : cookTip(lupe, '¡Ya somos chefs, jefe!');
+  const tip = nextUp ? cookTip(nextUp, `¡Califícame bien en el próximo servicio y llego a ${RANKS[nextUp.tier + 1]}!`) : cookTip(lupe, '¡Ya somos chefs, jefe!');
   return h('div.sec', {},
     secHead('cuadrilla', 'Cocina', 'Cuadrilla', chip('Cuadrilla fija: crece con tus calificaciones', 'line')),
     h('div.crew-grid', {}, cards),

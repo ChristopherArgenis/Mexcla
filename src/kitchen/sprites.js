@@ -65,3 +65,6 @@ export function loadSprites() {
 export function blit(ctx, img, x, y, w, h = w) {
   if (img && img.complete && img.naturalWidth) ctx.drawImage(img, x, y, w, h);
 }
+
+// Estación en SVG para la interfaz HTML (comandas).
+export const stationSvg = (kind, size = 18) => wrap(ART[kind] || ART.counter).replace('width="96" height="96"', `width="${size}" height="${size}"`);

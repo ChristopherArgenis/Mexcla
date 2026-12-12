@@ -44,15 +44,18 @@ function lines(s) {
   const reg = E.region(s);
   const [c1, c2] = s.crew;
   const last = a.monthLog[a.monthLog.length - 1];
-  const atService = a.day >= E.SERVICE_DAY;
+  const kind = E.serviceToday(s);
+  const atService = !!kind;
 
   let happy;
   if (a.serviceDone) happy = '¡Qué servicio! Ya podemos cerrar el mes.';
+  else if (kind === 'domingo') happy = '¡Domingo de servicio! Hoy cocinamos nosotros. ¡A darle!';
   else if (atService) happy = `¡Hoy es ${E.festiveName(s)}! Estoy lista para cocinar.`;
   else if (c1.tier > 1 && c1.ratings.length && c1.ratings[c1.ratings.length - 1] >= 8) happy = `¡Ya soy ${RANKS[c1.tier]}! Ahora trabajo más rápido.`;
   else if (a.day === 1) happy = '¡Mes nuevo! Revisa el abasto antes de abrir.';
   else if (last && !last.lost) happy = `Ayer vendimos ${last.sold} platillos sin perder ninguno. ¡Vamos bien!`;
   else happy = `Faltan ${E.SERVICE_DAY - a.day} días para ${E.festiveName(s)}.`;
+  if (!atService && (a.sundays || {})[a.day]) happy = '¡Buen domingo! Mañana volvemos a la rutina.';
 
   let warn = null;
   const tables = E.servableTables(s);
@@ -82,7 +85,7 @@ export function shopScene(s) {
   const t = lines(s);
   const reg = E.region(s);
   const last = a.monthLog[a.monthLog.length - 1];
-  const atService = a.day >= E.SERVICE_DAY && !a.serviceDone;
+  const atService = !!E.serviceToday(s);
   // Más comensales cuanto más se vendió ayer; el día del servicio, fila llena.
   const n = a.serviceDone ? 0 : atService ? 6 : Math.max(1, Math.min(5, Math.round((last?.sold || 4) / 4)));
   const dur = 9;

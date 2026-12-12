@@ -25,12 +25,14 @@ export function officeScreen(app, params) {
 }
 
 // ───────────────────────── Operación ─────────────────────────
+const CLOCHE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a8 8 0 0 1 16 0z" fill="#f28c28"/><path d="M3 17h18M12 9V7"/></svg>';
+
 function operacion(app, params) {
   const s = app.state;
   const a = s.active;
   const reg = E.region(s);
   const sum = E.monthSummary(s);
-  const atService = a.day >= E.SERVICE_DAY;
+  const kind = E.serviceToday(s);
   const prev = s.history.filter((x) => x.regionId === a.regionId).slice(-1)[0];
   const replay = E.replayableMonths(s);
 
@@ -53,7 +55,7 @@ function operacion(app, params) {
     kpi('bote', '#e9edf6', 'Merma', money(sum.merma), sum.ventas ? `${pct(sum.merma / sum.ventas)} de ventas` : '—', sum.merma > sum.ventas * 0.08 ? 'warn' : ''),
     kpi('sube', '#dff3e4', 'Utilidad', money(sum.operativa), delta(sum.operativa, prev?.operativa) || 'Utilidad operativa', sum.operativa < 0 ? 'bad' : 'good'));
 
-  const center = atService && !a.serviceDone ? servicePanel(app) : incomeChart(app, params);
+  const center = kind ? servicePanel(app, kind) : incomeChart(app, params);
 
   return h('div.op', {},
     h('div.op-main', {}, banners, shopScene(s), kpis, center),
@@ -63,7 +65,7 @@ function operacion(app, params) {
       crewCard(s),
       pendientes(app),
       h('div.grow'),
-      bigButton(app, atService, advance)));
+      bigButton(app, kind, advance)));
 }
 
 // Íconos pequeños de las fichas de resultados (lienzo 24 × 24).
@@ -104,14 +106,14 @@ function incomeChart(app, params) {
     const pay = d === 15 || d === 29;
     if (d === E.SERVICE_DAY) bars.push(h('div.bar-col.fest', { title: E.festiveName(app.state) }, h('em', {}, '★'), h('i', { style: { height: '92%' } })));
     else if (e) {
-      bars.push(h(`button.bar-col${e.lost ? '.lost' : ''}${sel && sel.day === d ? '.sel' : ''}${pay ? '.pay' : ''}`, {
+      bars.push(h(`button.bar-col${e.service ? '.svc' : ''}${e.lost && !e.service ? '.lost' : ''}${sel && sel.day === d ? '.sel' : ''}${pay ? '.pay' : ''}`, {
         title: `Día ${d}: ${money(e.revenue)}`, 'aria-label': `Día ${d}`, onclick: () => app.refresh({ bar: d }),
       }, best && best.day === d && log.length > 2 ? h('em', {}, '★') : null, h('i', { style: { height: `${Math.max(4, (e.revenue / max) * 100)}%` } })));
-    } else bars.push(h(`div.bar-col.future${pay ? '.pay' : ''}`, {}, pay ? h('em.q', {}, '$') : null, h('i', { style: { height: '5%' } })));
+    } else bars.push(h(`div.bar-col.future${pay ? '.pay' : ''}`, {}, E.SUNDAYS.includes(d) ? h('em.q.sun', { html: CLOCHE }) : pay ? h('em.q', {}, '$') : null, h('i', { style: { height: '5%' } })));
   }
   return h('section.panel.chart-panel', {},
     h('div.panel-head', {}, h('h2', {}, 'Ingresos del mes'),
-      h('div.legend', {}, h('span', {}, h('i.l-ok'), 'Vendido'), h('span', {}, h('i.l-lost'), 'Con pérdidas'), h('span', {}, h('i.l-avg'), avg ? `Promedio ${money(avg)}` : 'Promedio'))),
+      h('div.legend', {}, h('span', {}, h('i.l-ok'), 'Vendido'), h('span', {}, h('i.l-lost'), 'Con pérdidas'), h('span', {}, h('i.l-svc'), 'Domingo de servicio'), h('span', {}, h('i.l-avg'), avg ? `Promedio ${money(avg)}` : 'Promedio'))),
     h('div.day-tip', {}, tip),
     h('div.bars-wrap', {},
       avg ? h('div.avg-line', { style: { bottom: `${(avg / max) * 100}%` } }) : null,
@@ -119,17 +121,17 @@ function incomeChart(app, params) {
     h('div.axis', {}, ['Día 1', '5', '10', '15', '20', '25', '30'].map((t) => h('span', {}, t))));
 }
 
-function servicePanel(app) {
+function servicePanel(app, kind) {
   const s = app.state;
   const a = s.active;
   const reg = E.region(s);
   const tables = E.servableTables(s);
-  const expected = E.expectedOrders(s);
-  const need = E.serviceNeeds(s);
+  const expected = E.serviceOrders(s, kind);
+  const need = E.serviceNeeds(s, expected);
   const missingCost = Object.entries(need).reduce((t, [ing, q]) => t + Math.max(0, q - (a.inventory[ing] || 0)) * E.directPrice(s, ing), 0);
   const top = Math.max(expected, ...tables, 1);
   return h('section.panel.chart-panel', {},
-    h('div.panel-head', {}, h('h2', {}, `★ ${E.festiveName(s)}: mesas posibles`), h('small', {}, `Se esperan ~${expected} mesas de ${E.GROUP}`)),
+    h('div.panel-head', {}, h('h2', {}, `${kind === 'domingo' ? '' : '★ '}${E.serviceName(s, kind)}: mesas posibles`), h('small', {}, `Se esperan ~${expected} mesas de ${E.GROUP}`)),
     h('div.svc-rows', {}, reg.dishes.map((d, i) => {
       const ok = tables[i] >= 3;
       const show = Math.min(tables[i], 10);
@@ -172,7 +174,11 @@ function pendientes(app) {
 function weekCalendar(s) {
   const a = s.active;
   const cell = (d) => {
-    if (d === E.SERVICE_DAY) return h('span.cal.fest', { title: E.festiveName(s) }, '★');
+    if (d === E.SERVICE_DAY) return h(`span.cal.fest${d === a.day ? '.today' : ''}`, { title: E.festiveName(s) }, '★');
+    if (E.SUNDAYS.includes(d)) {
+      const done = (a.sundays || {})[d];
+      return h(`span.cal.sun${d === a.day ? '.today' : ''}${done ? '.done' : ''}`, { title: 'Domingo de servicio', html: done ? '✓' : CLOCHE });
+    }
     if (d === a.day) return h('span.cal.today', {}, d);
     if (d < a.day) return h('span.cal.past', { title: `Día ${d}` }, '✓');
     if (d === 15 || d === 29) return h('span.cal.pay', { title: 'Quincena' }, '$');
@@ -182,7 +188,7 @@ function weekCalendar(s) {
   return h('section.panel', {},
     h('div.panel-head', {}, h('h2', {}, `${MONTHS[a.month - 1]} · día ${Math.min(a.day, E.DAYS)}`), h('small', {}, `mes ${a.month}/12`)),
     weeks,
-    h('small.muted', {}, `$ quincena · ★ ${E.festiveName(s)}`));
+    h('small.muted.cal-legend', {}, '$ quincena · ', h('span', { html: CLOCHE }), ` domingo de servicio · ★ ${E.festiveName(s)}`));
 }
 
 function goals(s, sum) {
@@ -213,17 +219,19 @@ function crewCard(s) {
   }));
 }
 
-function bigButton(app, atService, advance) {
+function bigButton(app, kind, advance) {
   const s = app.state;
   const a = s.active;
-  const left = E.SERVICE_DAY - a.day;
-  if (!atService) {
+  if (!kind && !(a.day >= E.SERVICE_DAY && a.serviceDone)) {
+    const next = E.nextServiceDay(s);
+    const left = next - a.day;
+    const what = next === E.SERVICE_DAY ? E.festiveName(s) : 'Domingo de servicio';
     return h('button.big-go', { onclick: advance },
-      h('span.play'), h('span', {}, h('b', {}, 'SIGUIENTE DÍA'), h('small', {}, left === 1 ? `Mañana: ${E.festiveName(s)}` : `Faltan ${left} días para el servicio`)));
+      h('span.play'), h('span', {}, h('b', {}, 'SIGUIENTE DÍA'), h('small', {}, left === 1 ? `Mañana: ${what}` : `${what} en ${left} días`)));
   }
-  if (!a.serviceDone) {
-    return h('button.big-go.rosa', { onclick: () => app.go('service', {}) },
-      h('span.play'), h('span', {}, h('b', {}, '¡A COCINAR!'), h('small', {}, `${E.festiveName(s)} · ~${E.expectedOrders(s)} mesas`)));
+  if (kind) {
+    return h(`button.big-go.${kind === 'domingo' ? 'naranja' : 'rosa'}`, { onclick: () => app.go('service', {}) },
+      h('span.play'), h('span', {}, h('b', {}, '¡A COCINAR!'), h('small', {}, `${E.serviceName(s, kind)} · ~${E.serviceOrders(s, kind)} mesas`)));
   }
   return h('button.big-go.azul', { onclick: () => app.go('monthEnd') },
     h('span.play'), h('span', {}, h('b', {}, 'CERRAR EL MES'), h('small', {}, 'Ver la liquidación mensual')));

@@ -10,6 +10,14 @@ const kitchenFor = (s, extra = {}) => new Kitchen({
   crew: [], plan: [], shiftSeconds: 480, rng: s.rng, group: E.GROUP, priceOf: (i) => E.marketPrice(s, i), ...extra,
 });
 
+// Avanza hasta el día dado; los domingos con servicio se juegan con un resultado fijo.
+const advanceTo = (s, day, res = { served: 0, cancelled: 0, revenue: 0, tips: 0, cogs: 0, mermaValue: 0, outcomes: [] }) => {
+  while (s.active.day < day) {
+    if (E.serviceToday(s) === 'domingo') E.applyServiceResults(s, { ...res, kind: 'domingo' });
+    else E.advanceDay(s);
+  }
+};
+
 test('mapa: 33 regiones, posiciones únicas y 396 niveles', () => {
   assert.equal(REGIONS.length, 33);
   assert.equal(new Set(REGIONS.map((r) => r.id)).size, 33);
@@ -23,7 +31,7 @@ test('fase asistida: el subsidio evita números rojos en los niveles 1-4', () =>
   E.openBranch(s, 'NL');
   s.capital = 100;
   E.advanceDay(s);
-  while (s.active.day < E.SERVICE_DAY) E.advanceDay(s);
+  advanceTo(s, E.SERVICE_DAY);
   assert.ok(s.capital >= 0);
   assert.equal(s.needsLoan, false);
 });
@@ -143,7 +151,7 @@ test('un año completo pasa la sucursal a régimen pasivo', () => {
   E.openBranch(s, 'AGS');
   s.capital = 1e7;
   for (let m = 0; m < 12; m++) {
-    while (s.active.day < E.SERVICE_DAY) E.advanceDay(s);
+    advanceTo(s, E.SERVICE_DAY);
     E.applyServiceResults(s, { served: 15, cancelled: 1, revenue: 9000, tips: 300, cogs: 2500, mermaValue: 100, outcomes: [] });
     E.closeMonth(s);
   }
@@ -167,4 +175,25 @@ test('balance: el experto gana más que el promedio y el descuidado pierde', asy
     assert.ok(bad.postTutorial < 0, `${id}: el descuidado debe perder`);
     assert.ok(avg.capital > avg.nextCost, `${id}: el promedio puede pagar la siguiente plaza`);
   }
+});
+
+test('domingos: servicio los días 7, 14 y 21; el festivo cierra el mes', () => {
+  const s = E.newGame(9);
+  E.openBranch(s, 'OAX');
+  advanceTo(s, 7);
+  assert.equal(E.serviceToday(s), 'domingo');
+  assert.throws(() => E.advanceDay(s), /domingo/);
+  assert.ok(E.serviceOrders(s) < E.expectedOrders(s));
+  const level = s.level;
+  E.applyServiceResults(s, { kind: 'domingo', served: 6, cancelled: 1, revenue: 3000, tips: 120, cogs: 900, mermaValue: 0, outcomes: [{ di: 0, ok: true }] });
+  assert.equal(E.serviceToday(s), null);
+  assert.equal(s.level, level); // el domingo no sube de nivel
+  const entry = E.advanceDay(s);
+  assert.equal(entry.service, true);
+  assert.equal(entry.revenue, 3120);
+  advanceTo(s, 28);
+  assert.equal(E.serviceToday(s), null); // el 28 se descansa
+  advanceTo(s, E.SERVICE_DAY);
+  assert.equal(E.serviceToday(s), 'festivo');
+  assert.equal(Object.keys(s.active.sundays).length, 3);
 });

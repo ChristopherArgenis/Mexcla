@@ -32,7 +32,7 @@ Las pruebas corren en Node sin navegador: economía, préstamos y strikes, techo
 | §1.2 Economía realista | Precios mensuales por región: base, temporada (aguacate, limón, jitomate…), red de proveedores, sobrecosto logístico en cárnicos/cítricos/mariscos, volatilidad e inflación. |
 | §2.1 Mapa | Mapa real de México (siluetas de los estados) con 33 regiones (31 estados, CDMX y zona especial insular/fronteriza), 3 platillos regionales cada una, 12 meses = 396 niveles. Selección inicial libre. |
 | §2.2 Expediente de viabilidad | Complejidad de recetas, red de proveedores, ritmo de comensales, volatilidad y renta por región. |
-| §3.1 Fase macro | Calendario de 30 días (días 1–29 administrativos, día 30 festivo), renta el día 1, quincenas los días 15 y 29, compra directa (+15%) vs. central de abasto (−10%, consume el día), cartas y precios, siete mejoras marginales (refrigeración, cuchillería, comales, comandero, letrero, convenio con proveedores y capacitación). El tiempo avanza un solo día por clic. |
+| §3.1 Fase macro | Calendario de 30 días (días administrativos, domingos 7, 14 y 21 con servicio jugable más corto, y día 30 festivo; el domingo 28 se descansa para preparar la fiesta), renta el día 1, quincenas los días 15 y 29, compra directa (+15%) vs. central de abasto (−10%, consume el día), cartas y precios, siete mejoras marginales (refrigeración, cuchillería, comales, comandero, letrero, convenio con proveedores y capacitación). El tiempo avanza un solo día por clic. |
 | §3.2 Fase micro | Turno 8:00 AM–4:00 PM en 5, 8 o 10 minutos reales, ~12–22 comandas (cada una es una mesa de 4), ritmos metropolitano / turístico / mixto. |
 | §4.1 Tutorial | Niveles 1–4 con insumos bonificados y subsidio contra la quiebra. |
 | §4.3 Bancarrota | Préstamo de emergencia a 3 meses, strike por pagaré vencido, refinanciamiento, repetición correctiva de servicios mientras haya deuda, quiebra al tercer strike. |
@@ -45,16 +45,16 @@ Las pruebas corren en Node sin navegador: economía, préstamos y strikes, techo
 
 ## Balance
 
-`npm run balance` simula un año en las 33 regiones con cuatro perfiles de jugador. El servicio festivo lo juega la simulación real de la cocina con los bots, y un chef humano rescata una fracción de las mesas. Objetivos actuales (medianas de los meses 5 a 12):
+`npm run balance` simula un año en las 33 regiones con cuatro perfiles de jugador. Los domingos de servicio y el festivo los juega la simulación real de la cocina con los bots, y un chef humano rescata una fracción de las mesas. Objetivos actuales (medianas de los meses 5 a 12):
 
 | Perfil | Cómo compra | Utilidad/mes | Capital al cerrar el año | Quiebras |
 |---|---|---|---|---|
-| Experto | Central los días 1, 11 y 21; directa a media semana | ~$13k | ~$239k | 0/33 |
-| Promedio | Lo sugerido cada ~10 días y completa el servicio | ~$10k | ~$169k | 0/33 |
-| Irregular | Dos veces al mes, sin completar el servicio | ~−$4k | ~$22k | 6/33 (costas) |
-| Descuidado | Una vez al mes, ignora el desabasto | ~−$16k | quiebra o deuda | 26/33 |
+| Experto | Central los días 1, 11 y 21; directa a media semana | ~$16k | ~$270k | 0/33 |
+| Promedio | Lo sugerido cada ~10 días y completa el servicio | ~$13k | ~$192k | 0/33 |
+| Irregular | Dos veces al mes, sin completar el servicio | ~−$5k | ~$30k | 3/33 (costas) |
+| Descuidado | Una vez al mes, ignora el desabasto | ~−$16k | quiebra o deuda | 22/33 |
 
-Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y sobrecosto logístico); el tamaño del mercado crece con los costos fijos de la plaza; la compra sugerida cubre un horizonte según la perecibilidad; la reserva del servicio sólo se aparta en la última semana; la siguiente plaza cuesta $60k + $45k por sucursal abierta. La prueba `balance` de `npm test` vigila que estos objetivos no se rompan.
+Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y sobrecosto logístico); el tamaño del mercado crece con los costos fijos de la plaza; la compra sugerida cubre un horizonte según la perecibilidad; la reserva del servicio sólo se aparta en la última semana; los domingos de servicio son de 4 a 7 mesas, pesan un cuarto en la reputación, dan media experiencia y no suben de nivel; la siguiente plaza cuesta $60k + $45k por sucursal abierta. La prueba `balance` de `npm test` vigila que estos objetivos no se rompan.
 
 ## Estructura
 

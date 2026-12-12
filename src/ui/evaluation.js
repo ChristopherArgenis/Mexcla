@@ -28,6 +28,7 @@ export function evaluationScreen(app) {
   const last = app.lastService;
   if (!last || !s.active) { setTimeout(() => app.go(s.active ? 'office' : 'map', { tab: 'operacion' })); return h('div'); }
   const { res, replay } = last;
+  const sunday = res.kind === 'domingo';
   const ratings = Object.fromEntries(res.bots.map((b) => [b.id, suggestRating(b)]));
   const total = res.served + res.cancelled;
   const ratio = total ? res.served / total : 0;
@@ -69,12 +70,12 @@ export function evaluationScreen(app) {
     const notes = [];
     for (const b of res.bots) {
       const def = s.crew.find((c) => c.id === b.id);
-      const r = applyRating(def, ratings[b.id], b, 1.1 ** E.upLevel(s.active, 'capacitacion'));
+      const r = applyRating(def, ratings[b.id], b, 1.1 ** E.upLevel(s.active, 'capacitacion') * (sunday ? E.SUNDAY_XP : 1));
       notes.push(`${def.name}: +${r.gained} XP${r.promoted ? ` · ¡asciende a ${TIERS[def.tier].n}!` : ''}`);
     }
     E.news(s, `Calificaciones aplicadas. ${notes.join(' · ')}`, 'good');
     app.lastService = null;
-    app.go(replay ? 'office' : 'monthEnd', { tab: 'operacion' });
+    app.go(replay || sunday ? 'office' : 'monthEnd', { tab: 'operacion' });
   };
 
   const tile = (ic, label, value, tone = '') => h('div.ev-tile', {}, h('span.hico', { html: EV_ICONS[ic] }), h('div', {}, h(`b${tone ? '.' + tone : ''}`, {}, value), h('small', {}, label)));
@@ -82,7 +83,7 @@ export function evaluationScreen(app) {
     h('div.ev-hero', {},
       h('div.ev-stars', {}, [0, 1, 2].map((i) => h(`span.ev-star${i < stars ? '.on' : ''}`, { html: STAR(i < stars), style: { animationDelay: `${i * 0.18}s` } }))),
       h('div', {},
-        h('small', {}, replay ? `Repetición correctiva · ${MONTHS[replay - 1]}` : `Evaluación · ${E.festiveName(s)}`),
+        h('small', {}, replay ? `Repetición correctiva · ${MONTHS[replay - 1]}` : `Evaluación · ${sunday ? 'Domingo de servicio' : E.festiveName(s)}`),
         h('h1', {}, verdict),
         h('p.muted', {}, total ? `Sacaste ${res.served} de ${total} mesas (${Math.round(ratio * 100)}%).` : 'No llegaron comandas.'))),
     h('div.ev-tiles', {},
@@ -93,7 +94,7 @@ export function evaluationScreen(app) {
       h('div.panel-head', {}, h('h2', {}, 'Califica a tu cuadrilla'), h('small', {}, 'Lo que califiques es lo que aprenden')),
       h('p.muted', { style: { margin: '0 0 10px' } }, 'Una nota alta refuerza las decisiones que tomaron hoy; una baja las castiga y reajusta sus instintos. Te sugerimos un valor según su desempeño, pero la decisión es tuya.'),
       h('div.ev-crews', {}, botCards)),
-    h('button.big-go.rosa.ev-go', { onclick: apply }, h('span.play'), h('span', {}, h('b', {}, 'APLICAR CALIFICACIONES'), h('small', {}, replay ? 'Volver a la oficina' : 'Ver la liquidación del mes'))),
+    h('button.big-go.rosa.ev-go', { onclick: apply }, h('span.play'), h('span', {}, h('b', {}, 'APLICAR CALIFICACIONES'), h('small', {}, replay || sunday ? `Volver a la oficina${sunday ? ' · los domingos dan media experiencia' : ''}` : 'Ver la liquidación del mes'))),
   );
 }
 
