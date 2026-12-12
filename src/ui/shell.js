@@ -3,6 +3,7 @@ import { h } from './dom.js';
 import { icon } from './icons.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
+import { soundToggles } from './audio.js';
 import { regionIngredients } from '../data/regions.js';
 
 export const SECTIONS = [
@@ -60,6 +61,7 @@ export function hud(app) {
     s.loan
       ? pill('!', 'rojo', `${money(s.loan.remaining)} · ${'●'.repeat(s.strikes)}${'○'.repeat(E.MAX_STRIKES - s.strikes)}`, 'Deuda y strikes')
       : pill('✓', 'verde', 'Sin deuda', 'Deuda'),
+    soundToggles(true),
   );
 }
 

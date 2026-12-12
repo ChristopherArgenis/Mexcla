@@ -63,7 +63,8 @@ index.html, styles.css
 src/data/        insumos, procesos, estaciones y las 33 regiones con sus recetas
 src/core/        economía (sin DOM), cuadrilla y aprendizaje, aleatoriedad determinista
 src/kitchen/     distribución generada por receta, simulación del servicio y bots
-src/ui/          pantallas: título, mapa, oficina (sidebar + HUD + tienda animada), servicio, evaluación y cierres
+src/ui/          pantallas: título, mapa, oficina (sidebar + HUD + tienda animada), servicio, evaluación y cierres; audio.js (música y sonido)
+assets/audio/    música de oficina y de servicio, y un bucle por proceso de cocina (cortar, moler, asar, cocer, freír, hornear)
 tests/           pruebas con node:test
 scripts/         banco de pruebas de balance
 ```
@@ -71,7 +72,6 @@ scripts/         banco de pruebas de balance
 ## Pendiente / siguientes pasos
 
 - Balance de la etapa media y tardía de la red (residuales, alertas, mejoras) con jugadores reales.
-- Arte y audio propios (hoy la cocina usa formas y emoji).
 - Precios conectados a índices reales (SEDECO, centrales de abasto); hoy son simulados.
 - Recetas con más pasos para dificultades altas y estaciones compartidas más complejas.
 - Más profundidad en las alertas de sucursales en monitoreo y en la crítica culinaria de la etapa BI.
@@ -79,4 +79,5 @@ scripts/         banco de pruebas de balance
 ## Créditos
 
 - Geometría de los estados: paquete npm `datamaps` 0.5.10 (licencia MIT), derivado de Natural Earth (dominio público). Convertida a trazos SVG en `src/data/mexicoMap.js`.
+- Música y sonidos de cocina: generados con ElevenLabs (música v2.5 y efectos v3), recortados y normalizados con ffmpeg. Los sonidos de interfaz (comanda, servido, cancelado, clic) se sintetizan con Web Audio.
 - Tipografías: Lilita One y Nunito (SIL Open Font License), servidas localmente desde `assets/fonts/`.

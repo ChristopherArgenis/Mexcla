@@ -3,6 +3,7 @@ import { h, modal } from './ui/dom.js';
 import * as E from './core/economy.js';
 import { money } from './core/rng.js';
 import { titleScreen } from './ui/title.js';
+import { music } from './ui/audio.js';
 import { mapScreen } from './ui/map.js';
 import { officeScreen } from './ui/office.js';
 import { serviceScreen } from './ui/service.js';
@@ -39,6 +40,7 @@ export const app = {
     if (scr.cleanup) this.cleanup = scr.cleanup;
     this.screen = name;
     this.params = params;
+    music(name === 'service' ? 'servicio' : 'oficina');
     this.save();
     if (name !== 'service' && name !== 'title') this.checkEvents();
   },

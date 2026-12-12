@@ -33,6 +33,7 @@ export class Kitchen {
     this.time = 0;
     this.ended = false;
     this.paused = false;
+    this.onEvent = opts.onEvent || null; // sonidos: 'order' | 'serve' | 'cancel' | 'burn' | 'done'
     this.orders = [];
     this.planIdx = 0;
     this.nextOrderId = 1;
@@ -99,6 +100,8 @@ export class Kitchen {
     this.res.mermaValue += this.priceOf(ing);
   }
 
+  emit(type) { if (this.onEvent) this.onEvent(type); }
+
   toast(text, tone = 'info') {
     this.toasts.push({ text, tone, t: this.time });
     if (this.toasts.length > 10) this.toasts.shift();
@@ -134,8 +137,10 @@ export class Kitchen {
       this.res.cancelled++;
       this.res.outcomes.push({ di, ok: false });
       this.toast(`Comanda cancelada: ${dish.n}. ${order.reason}.`, 'bad');
+      this.emit('cancel');
     } else {
       this.toast(`Nueva comanda: ${dish.n}`);
+      this.emit('order');
     }
     this.orders.push(order);
     return order;
@@ -166,6 +171,7 @@ export class Kitchen {
       o.slot = null;
     }
     this.toast(`${o.dish.n}: ${reason}.`, 'bad');
+    if (!this.ended) this.emit('cancel');
   }
 
   deliver(o) {
@@ -181,6 +187,7 @@ export class Kitchen {
     o.slot.carried = false;
     o.slot = null;
     this.toast(`¡Servido! ${o.dish.n} · $${o.price}${tip ? ` + $${tip} de propina` : ''}`, 'good');
+    this.emit('serve');
   }
 
   activeOrders() { return this.orders.filter((o) => o.status === 'active' || o.status === 'waiting'); }
@@ -282,6 +289,7 @@ export class Kitchen {
       item.prog = 0;
       agent.working = null;
       this.float(st.x + 0.5, st.y, '¡Va!', '#7CFC9A');
+      if (!agent.isBot) this.emit('done');
       return true;
     }
     return false;
@@ -315,6 +323,7 @@ export class Kitchen {
         if (it.over >= PROCESSES[proc].burn) {
           it.burned = true;
           this.float(st.x + 0.5, st.y, '¡Se quemó!', '#ff6b6b');
+          this.emit('burn');
           this.toast(`Se quemó ${INGREDIENTS[it.ing].n} en ${STATIONS[st.kind].n.toLowerCase()}.`, 'bad');
         }
       } else if (this.canProcess(it, proc)) {
@@ -325,6 +334,7 @@ export class Kitchen {
           it.hot = proc;
           it.over = 0;
           this.float(st.x + 0.5, st.y, '¡Listo!', '#ffe066');
+          this.emit('done');
         }
       }
     }

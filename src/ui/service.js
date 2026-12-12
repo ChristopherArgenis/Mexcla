@@ -9,6 +9,7 @@ import { MONTHS } from '../data/regions.js';
 import { loadSprites, stationSvg } from '../kitchen/sprites.js';
 import { VIEW, drawKitchen, paintBackdrop, screenToTile } from '../kitchen/render.js';
 import { ingSvg, dishArt } from './art.js';
+import { blip, kitchenLoops, stopKitchen, preloadKitchen, soundToggles } from './audio.js';
 
 const SVG = (inner, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 const COIN = `<svg width="64" height="64" viewBox="0 0 48 48" stroke="#0d1a40" stroke-width="3" stroke-linejoin="round"><circle cx="24" cy="24" r="20" fill="#f2c14e"/><circle cx="24" cy="24" r="14" fill="#ffd96b" stroke-width="2"/><path d="M29 18.5c-2-2.4-10-2.4-10 1.8s10 2.6 10 6.6c0 4.2-8 4.2-10 1.8M24 13v2.6M24 32.4V35" fill="none" stroke-linecap="round"/><path d="M14 16a14 14 0 0 1 8-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`;
@@ -52,7 +53,9 @@ export function serviceScreen(app, params) {
     rng: s.rng,
     group: E.GROUP,
     priceOf: (ing) => E.marketPrice(s, ing),
+    onEvent: (type) => blip(type),
   });
+  preloadKitchen();
   const sprites = loadSprites();
   kitchen.sprites = sprites;
   app.kitchen = kitchen; // depuración desde la consola: mexcla.kitchen
@@ -91,6 +94,7 @@ export function serviceScreen(app, params) {
         h('ol', {}, h('li', {}, 'Toma el insumo de su caja.'), h('li', {}, 'Llévalo a la estación que pide la comanda (tabla, molcajete, comal…).'),
           h('li', {}, 'Déjalo en el plato con su número.'), h('li', {}, 'Plato completo a la ventanilla verde.')),
         h('p', {}, h('kbd', {}, 'WASD'), ' mover ', h('kbd', {}, 'E'), ' acción ', h('kbd', {}, 'Esc'), ' pausa · o haz clic en una estación')),
+      soundToggles(),
       h('button.sec', { onclick: () => { togglePause(false); kitchen.finish(); } }, 'Cerrar el turno ahora (se cancelan las comandas pendientes)')));
 
   const input = { up: false, down: false, left: false, right: false, interact: false, click: null };
@@ -113,7 +117,27 @@ export function serviceScreen(app, params) {
 
   const touchBtn = ('ontouchstart' in window) ? h('button.touch-btn', { onpointerdown: (e) => { e.preventDefault(); input.interact = true; } }, 'ACCIÓN') : null;
 
-  let raf = 0, last = performance.now(), hudT = 0, done = false;
+  let raf = 0, last = performance.now(), hudT = 0, done = false, prevHeld = null;
+  // Sonido de cocina: cada estación trabajando sube el volumen del bucle de su proceso.
+  const soundFrame = () => {
+    const lv = {};
+    if (!kitchen.paused && !kitchen.ended) {
+      for (const st of kitchen.stations) {
+        const proc = kitchen.stationProc(st.kind);
+        const it = st.item;
+        if (!proc || !it || PROCESSES[proc].manual || it.burned) continue;
+        if (it.hot === proc || kitchen.canProcess(it, proc)) lv[proc] = (lv[proc] || 0) + 0.6;
+      }
+      for (const ag of kitchen.agents) {
+        const proc = ag.working && kitchen.stationProc(ag.working.kind);
+        if (proc) lv[proc] = (lv[proc] || 0) + 0.8;
+      }
+    }
+    kitchenLoops(lv);
+    const nowHeld = kitchen.player.held;
+    if (nowHeld !== prevHeld && !(prevHeld && prevHeld.plate && !nowHeld)) blip(nowHeld ? 'pick' : 'drop');
+    prevHeld = nowHeld;
+  };
   const frame = (now) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -121,10 +145,12 @@ export function serviceScreen(app, params) {
     input.interact = false;
     input.click = null;
     drawKitchen(kitchen, ctx, sprites, backdrop);
+    soundFrame();
     hudT -= dt;
     if (hudT <= 0) { hudT = 0.15; renderHud(); }
     if (kitchen.ended && !done) {
       done = true;
+      stopKitchen();
       const res = kitchen.results();
       res.replayMonth = replay;
       res.kind = replay ? 'festivo' : kind;
@@ -219,6 +245,7 @@ export function serviceScreen(app, params) {
     el,
     cleanup: () => {
       cancelAnimationFrame(raf);
+      stopKitchen();
       window.removeEventListener('keydown', kd);
       window.removeEventListener('keyup', ku);
       document.removeEventListener('visibilitychange', onVis);

@@ -669,3 +669,11 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .held2 .held-ico { border-radius: 50%; }
 .pause-card .howto { margin: 0; text-align: left; }
 .pause-card .howto p { margin: 6px 0 0; }
+
+/* Sonido: interruptores de música y efectos */
+.snd-row { display: flex; gap: 8px; justify-content: center; }
+.snd-btn { font: inherit; font-weight: 900; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 3px solid var(--azul-osc); background: #e9e4d8; color: var(--gris); box-shadow: 0 3px 0 var(--azul-osc); cursor: pointer; }
+.snd-btn.on { background: #fff; color: var(--azul-osc); }
+.snd-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--azul-osc); }
+.snd-row.compact .snd-btn { width: 42px; height: 42px; padding: 0; font-size: 18px; display: inline-grid; place-items: center; }
+.snd-row.compact .snd-btn:not(.on) { opacity: 0.55; text-decoration: line-through; }
