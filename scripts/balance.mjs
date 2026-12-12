@@ -18,7 +18,7 @@ const PROFILES = {
 
 function playService(s, prof, kind = 'festivo') {
   const k = new Kitchen({ region: E.region(s), prices: s.active.prices, inventory: s.active.inventory, upgrades: s.active.upgrades,
-    crew: s.crew, plan: E.planOrders(s, kind), shiftSeconds: kind === 'domingo' ? 360 : 480, rng: s.rng, group: E.GROUP, priceOf: (i) => E.marketPrice(s, i) });
+    crew: s.crew, plan: E.planOrders(s, kind), shiftSeconds: kind === 'domingo' ? 480 * E.SUNDAY_SHIFT : 480, rng: s.rng, group: E.GROUP, priceOf: (i) => E.marketPrice(s, i) });
   while (!k.ended) k.update(1 / 15, {});
   const res = k.results();
   // El chef humano rescata una fracción de las mesas que los bots no alcanzaron (si había insumos).

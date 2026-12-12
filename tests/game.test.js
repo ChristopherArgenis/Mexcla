@@ -184,6 +184,12 @@ test('domingos: servicio los días 7, 14 y 21; el festivo cierra el mes', () => 
   assert.equal(E.serviceToday(s), 'domingo');
   assert.throws(() => E.advanceDay(s), /domingo/);
   assert.ok(E.serviceOrders(s) < E.expectedOrders(s));
+  // Ritmo del domingo: 7-11 mesas, la primera llega pronto y no hay huecos muertos.
+  const plan = E.planOrders({ ...s, rng: { ...s.rng } }, 'domingo');
+  assert.ok(plan.length >= 7 && plan.length <= 11);
+  assert.ok(plan[0].t < 60);
+  plan.slice(1).forEach((p, i) => assert.ok(p.t - plan[i].t < 90));
+  assert.ok(plan.at(-1).t <= 390);
   const level = s.level;
   E.applyServiceResults(s, { kind: 'domingo', served: 6, cancelled: 1, revenue: 3000, tips: 120, cogs: 900, mermaValue: 0, outcomes: [{ di: 0, ok: true }] });
   assert.equal(E.serviceToday(s), null);

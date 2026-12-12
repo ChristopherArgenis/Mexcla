@@ -11,7 +11,8 @@ export const SERVICE_DAY = 30;
 // Domingos con servicio jugable (más corto que el festivo). El domingo 28 se descansa: se prepara la fiesta.
 export const SUNDAYS = [7, 14, 21];
 export const SUNDAY_XP = 0.5; // los domingos dan media experiencia a la cuadrilla
-export const SUNDAY_REP = 0.25; // y pesan un cuarto en la reputación
+export const SUNDAY_REP = 0.15; // y pesan poco en la reputación
+export const SUNDAY_SHIFT = 0.5; // el turno del domingo dura la mitad: una racha corta y constante
 export const START_CAPITAL = 60000;
 export const SALARY = 9000; // por bot, mensual (pagado en dos quincenas)
 export const DIRECT_SURCHARGE = 1.15;
@@ -252,7 +253,7 @@ export function serviceName(state, kind = serviceToday(state)) {
 // Mesas del servicio: el domingo es más corto que el festivo.
 export function serviceOrders(state, kind = serviceToday(state)) {
   const n = expectedOrders(state);
-  return kind === 'domingo' ? clamp(Math.round(n * 0.3), 4, 7) : n;
+  return kind === 'domingo' ? clamp(Math.round(n * 0.5), 7, 11) : n;
 }
 
 // ───────── Motor oculto de regresión logística (GDD §7.3) ─────────
@@ -665,7 +666,9 @@ export function planOrders(state, kind = serviceToday(state) || 'festivo') {
   for (let i = 0; i < n; i++) {
     let t;
     const u = rand(state.rng);
-    if (reg.rhythm === 'metro') t = u < 0.45 ? 90 + gauss(state.rng) * 28 : 320 + gauss(state.rng) * 40;
+    // Domingo: llegadas parejas desde el arranque (sin huecos muertos), con un poco de azar.
+    if (kind === 'domingo') t = 12 + (i + 0.15 + rand(state.rng) * 0.7) * (370 / n);
+    else if (reg.rhythm === 'metro') t = u < 0.45 ? 90 + gauss(state.rng) * 28 : 320 + gauss(state.rng) * 40;
     else if (reg.rhythm === 'mixto') t = u < 0.6 ? 290 + gauss(state.rng) * 60 : 15 + rand(state.rng) * 420;
     else t = 15 + rand(state.rng) * 420;
     t = clamp(t, 8, 440);

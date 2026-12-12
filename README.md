@@ -49,12 +49,12 @@ Las pruebas corren en Node sin navegador: economía, préstamos y strikes, techo
 
 | Perfil | Cómo compra | Utilidad/mes | Capital al cerrar el año | Quiebras |
 |---|---|---|---|---|
-| Experto | Central los días 1, 11 y 21; directa a media semana | ~$16k | ~$270k | 0/33 |
-| Promedio | Lo sugerido cada ~10 días y completa el servicio | ~$13k | ~$192k | 0/33 |
-| Irregular | Dos veces al mes, sin completar el servicio | ~−$5k | ~$30k | 3/33 (costas) |
-| Descuidado | Una vez al mes, ignora el desabasto | ~−$16k | quiebra o deuda | 22/33 |
+| Experto | Central los días 1, 11 y 21; directa a media semana | ~$18k | ~$300k | 0/33 |
+| Promedio | Lo sugerido cada ~10 días y completa el servicio | ~$13k | ~$210k | 0/33 |
+| Irregular | Dos veces al mes, sin completar el servicio | ~−$4k | ~$41k | 0/33 |
+| Descuidado | Una vez al mes, ignora el desabasto | ~−$17k | quiebra o deuda | 20/33 |
 
-Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y sobrecosto logístico); el tamaño del mercado crece con los costos fijos de la plaza; la compra sugerida cubre un horizonte según la perecibilidad; la reserva del servicio sólo se aparta en la última semana; los domingos de servicio son de 4 a 7 mesas, pesan un cuarto en la reputación, dan media experiencia y no suben de nivel; la siguiente plaza cuesta $60k + $45k por sucursal abierta. La prueba `balance` de `npm test` vigila que estos objetivos no se rompan.
+Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y sobrecosto logístico); el tamaño del mercado crece con los costos fijos de la plaza; la compra sugerida cubre un horizonte según la perecibilidad; la reserva del servicio sólo se aparta en la última semana; los domingos de servicio son una racha de 4 minutos con 7 a 11 mesas que llegan parejas desde el arranque (los bots solos sacan cerca de la mitad, así que jugar bien paga más que un día normal), pesan 15% en la reputación, dan media experiencia y no suben de nivel; la siguiente plaza cuesta $60k + $45k por sucursal abierta. La prueba `balance` de `npm test` vigila que estos objetivos no se rompan.
 
 ## Estructura
 

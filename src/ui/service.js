@@ -48,7 +48,7 @@ export function serviceScreen(app, params) {
     upgrades: a.upgrades,
     crew: s.crew,
     plan: E.planOrders(s, kind),
-    shiftSeconds: s.settings.shiftSeconds * (kind === 'domingo' ? 0.6 : 1),
+    shiftSeconds: s.settings.shiftSeconds * (kind === 'domingo' ? E.SUNDAY_SHIFT : 1),
     rng: s.rng,
     group: E.GROUP,
     priceOf: (ing) => E.marketPrice(s, ing),
