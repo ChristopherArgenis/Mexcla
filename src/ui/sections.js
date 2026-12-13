@@ -135,14 +135,30 @@ export function inventario(app) {
   const avgDays = rows.reduce((t, r) => t + Math.min(r.days, 30), 0) / rows.length;
   const ST = { OK: ['verde', 'var(--verde)'], Bajo: ['naranja', 'var(--naranja)'], Agotado: ['rojo', 'var(--rojo)'] };
 
-  const jars = rows.map((r) => h('div.jar-card', {},
-    h('span', { html: jarSvg(r.days / 18, { OK: r.info.color || '#5fd38a', Bajo: '#f28c28', Agotado: '#d62839' }[r.st], r.st === 'OK' ? '#1f3c88' : '#d62839', 50) }),
-    h('div.jar-info', {},
-      h('div.jar-name', {}, ingIco(r.ing, 18, 24), h('b', {}, r.info.n), chip(r.st, ST[r.st][0])),
+  // Bodega visual: cada insumo es un hueco del estante con tantas piezas como existencias (lleno = el doble del mínimo).
+  const PIECES = 6;
+  const COLD = ['carne', 'marisco', 'lacteo'];
+  const item = (r) => {
+    const full = r.stock ? Math.max(1, Math.round(Math.min(1, r.stock / (r.safety * 2)) * PIECES)) : 0;
+    return h(`div.bod-item.${ST[r.st][0]}`, { title: `${r.info.n}: ${r.stock} porciones` },
+      h('div.bod-stack', {}, Array.from({ length: PIECES }, (_, i) => (i < full
+        ? h('span.bod-u', { html: ingSvg(r.ing, 24), style: { background: CAT_BG[r.info.cat] } })
+        : h('span.bod-u.empty')))),
+      h('div.bod-name', {}, h('b', {}, r.info.n), chip(r.st, ST[r.st][0])),
       h('small', {}, `${r.stock} porciones · ${Math.floor(r.stock / E.GROUP)} mesas`),
-      h('span', {}, 'Dura ', h('b', { style: { color: ST[r.st][1] } }, `${r.days.toFixed(1)} días`)),
-      h('small.muted', {}, `Reserva ${a.reserve && reserve[r.ing] ? reserve[r.ing] : '—'} · merma ${pct(r.rate)}/día`),
-      a.centralQuality[r.ing] ? chip('Central', 'azul') : null)));
+      h('small', {}, 'Dura ', h('b', { style: { color: ST[r.st][1] } }, `${r.days.toFixed(1)} días`), ` · merma ${pct(r.rate)}/día`),
+      h('small.muted', {}, `Reserva ${a.reserve && reserve[r.ing] ? reserve[r.ing] : '—'}`, a.centralQuality[r.ing] ? [' ', chip('Central', 'azul')] : null));
+  };
+  const dry = rows.filter((r) => !COLD.includes(r.info.cat));
+  const cold = rows.filter((r) => COLD.includes(r.info.cat));
+  const bodega = h('div.bodega', {},
+    h('div.alacena', {},
+      h('div.bod-head', {}, h('b', {}, 'Alacena'), h('small', {}, `${dry.length} insumos`)),
+      h('div.bod-shelf', {}, dry.length ? dry.map(item) : h('p.muted', {}, 'Nada en la alacena.'))),
+    h('div.refri', {},
+      h('div.bod-head', {}, h('b', {}, 'Refri'), h('small', {}, `Refrigeración nivel ${E.upLevel(a, 'refri')}`)),
+      h('div.bod-shelf', {}, cold.length ? cold.map(item) : h('p.muted', {}, 'Este menú no usa insumos fríos.')),
+      h('i.refri-handle')));
 
   const resRows = Object.entries(reserve).filter(([, q]) => q > 0).sort((x, y) => (a.inventory[x[0]] || 0) / x[1] - (a.inventory[y[0]] || 0) / y[1]).slice(0, 6);
   const [lupe, beto] = cooks(s);
@@ -158,8 +174,8 @@ export function inventario(app) {
           statTile('Cobertura media', `${avgDays.toFixed(1)} días`, 'al ritmo de hoy'),
           statTile('Merma del mes', money(a.ledger.merma), 'insumos que se echaron a perder', 'warn')),
         h('section.panel.grow-panel', {},
-          h('div.panel-head', {}, h('h2', {}, 'Bodega'), h('small', {}, 'El frasco baja según los días que te dura cada insumo')),
-          h('div.jar-grid', {}, jars))),
+          h('div.panel-head', {}, h('h2', {}, 'Bodega'), h('small', {}, 'Más piezas en el estante, más existencias · lleno = el doble de tu mínimo')),
+          bodega)),
       h('aside.col', {},
         h('label.panel.switch-card', {},
           h('input', { type: 'checkbox', checked: a.reserve, onchange: (e) => { a.reserve = e.target.checked; app.refresh(); } }),
