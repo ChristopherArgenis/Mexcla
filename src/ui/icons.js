@@ -1,5 +1,8 @@
 // Íconos a dos tonos (relleno de color + contorno oscuro) para el menú y los paneles.
 import { h } from './dom.js';
+import { reliefFilter } from './art.js';
+
+let IID = 0;
 
 export const ICONS = {
   operacion: { f: 'M5 9l7-5 7 5v11H5z', d: 'M3 11l9-7 9 7M5 9v11h14V9M10 20v-6h4v6', c: '#ff5fa8' },
@@ -17,6 +20,6 @@ export function icon(name, size = 28, cls = 'ico') {
   const i = ICONS[name];
   return h(`span.${cls}`, {
     'aria-hidden': 'true',
-    html: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${i.f}" fill="${i.c}"/><path d="${i.d}"/></svg>`,
+    html: (() => { const f = `if${(++IID).toString(36)}`; return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs>${reliefFilter(f, 0.75)}</defs><g filter="url(#${f})"><path d="${i.f}" fill="${i.c}"/><path d="${i.d}"/></g></svg>`; })(),
   });
 }

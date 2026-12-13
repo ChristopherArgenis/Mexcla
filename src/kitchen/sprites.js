@@ -1,7 +1,8 @@
 // Sprites de la cocina: el arte SVG del juego convertido en imágenes para dibujarlo en el canvas.
 // Sólo se usa en el navegador (la simulación de kitchen.js no depende de esto).
-import { ingSvg } from '../ui/art.js';
+import { ingSvg, reliefFilter } from '../ui/art.js';
 import { INGREDIENTS } from '../data/ingredients.js';
+import { realDishSvg } from '../ui/dishes.js';
 
 const INK = '#0d1a40';
 const P = (d, f = 'none', extra = '') => `<path d="${d}" fill="${f}"${extra}/>`;
@@ -9,8 +10,11 @@ const C = (cx, cy, r, f = 'none', extra = '') => `<circle cx="${cx}" cy="${cy}" 
 const E = (cx, cy, rx, ry, f = 'none', extra = '') => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${f}"${extra}/>`;
 const R = (x, y, w, h, rx, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}"${extra}/>`;
 
-const wrap = (inner, sw = 2) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48" fill="none" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
+let SID = 0;
+const wrap = (inner, sw = 2) => {
+  const f = `sf${(++SID).toString(36)}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48" fill="none" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"><defs>${reliefFilter(f, 1.3)}</defs><g filter="url(#${f})">${inner}</g></svg>`;
+};
 
 // Base de barra de madera y base de estufa (sobre ellas va cada estación).
 const wood = R(1.5, 1.5, 45, 45, 5, '#d9a066') + P('M2 16h44M2 32h44', 'none', ' stroke="#b98048" stroke-width="1.4"') + R(1.5, 1.5, 45, 45, 5, 'none');
@@ -55,8 +59,9 @@ function toImg(svg) {
   return img;
 }
 
-export function loadSprites() {
-  const out = { st: {}, ing: {} };
+export function loadSprites(dishes = []) {
+  const out = { st: {}, ing: {}, dish: {} };
+  for (const n of dishes) out.dish[n] = toImg(realDishSvg(n, 160));
   for (const [k, v] of Object.entries(ART)) out.st[k] = toImg(wrap(v));
   for (const id of Object.keys(INGREDIENTS)) {
     out.ing[id] = toImg(ingSvg(id, 64).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'));

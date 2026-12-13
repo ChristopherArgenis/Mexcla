@@ -9,6 +9,7 @@ import { INGREDIENTS, PROCESSES } from '../data/ingredients.js';
 import { MONTHS } from '../data/regions.js';
 import { loadSprites, stationSvg } from '../kitchen/sprites.js';
 import { VIEW, drawKitchen, paintBackdrop, screenToTile } from '../kitchen/render.js';
+import { KitchenFx } from '../kitchen/fx.js';
 import { ingSvg, dishArt } from './art.js';
 import { blip, kitchenLoops, stopKitchen, preloadKitchen, soundToggles } from './audio.js';
 
@@ -57,12 +58,13 @@ export function serviceScreen(app, params) {
     rng: s.rng,
     group: E.GROUP,
     priceOf: (ing) => E.marketPrice(s, ing),
-    onEvent: (type, data) => { blip(SOUND_OF[type] || type); chatter?.event(type, data); },
+    onEvent: (type, data) => { blip(SOUND_OF[type] || type); chatter?.event(type, data); kitchen?.visual?.event(type, data, kitchen); },
   });
   const chatter = new Chatter(kitchen);
   app.chatter = chatter; // depuración
   preloadKitchen();
-  const sprites = loadSprites();
+  const sprites = loadSprites(reg.dishes.map((d) => d.n));
+  kitchen.visual = new KitchenFx();
   kitchen.sprites = sprites;
   app.kitchen = kitchen; // depuración desde la consola: mexcla.kitchen
 
@@ -176,6 +178,7 @@ export function serviceScreen(app, params) {
     kitchen.update(dt, input);
     input.interact = false;
     input.click = null;
+    kitchen.visual.update(kitchen, dt);
     drawKitchen(kitchen, ctx, sprites, backdrop);
     soundFrame();
     chatter.update(dt);

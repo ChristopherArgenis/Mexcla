@@ -1,5 +1,7 @@
 // Arte vectorial del juego: íconos de ingredientes, ilustraciones de mejoras y platillos.
 // Todo se dibuja con trazo de tinta y rellenos planos; las funciones devuelven texto SVG.
+import { realDishSvg } from './dishes.js';
+
 const INK = '#0d1a40';
 
 const P = (d, f = 'none', extra = '') => `<path d="${d}" fill="${f}"${extra}/>`;
@@ -90,9 +92,20 @@ export const ING_ICONS = {
 // Color de fondo de la ficha según la categoría.
 export const CAT_BG = { masa: '#fff3c4', grano: '#f3e6cf', marisco: '#dff1ff', carne: '#ffe3dc', lacteo: '#fffbe8', verdura: '#e3f6d8', fruta: '#f1f6d0', citrico: '#f4f8c8', especia: '#ffe1d6', dulce: '#f3e1d6' };
 
+// Relieve para íconos: sombra interna abajo a la derecha, brillo arriba a la izquierda y sombra al piso.
+let FID = 0;
+export function reliefFilter(id, k = 1) {
+  return `<filter id="${id}" x="-25%" y="-25%" width="150%" height="160%" color-interpolation-filters="sRGB">` +
+    `<feOffset in="SourceAlpha" dx="${-2.2 * k}" dy="${-2.6 * k}" result="a"/><feComposite in="SourceAlpha" in2="a" operator="out" result="b"/><feGaussianBlur in="b" stdDeviation="${0.9 * k}" result="b2"/>` +
+    `<feFlood flood-color="#0d1a40" flood-opacity=".32"/><feComposite in2="b2" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="shade"/>` +
+    `<feOffset in="SourceAlpha" dx="${1.6 * k}" dy="${1.9 * k}" result="c"/><feComposite in="SourceAlpha" in2="c" operator="out" result="d"/><feGaussianBlur in="d" stdDeviation="${0.7 * k}" result="d2"/>` +
+    `<feFlood flood-color="#ffffff" flood-opacity=".7"/><feComposite in2="d2" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="hi"/>` +
+    `<feGaussianBlur in="SourceAlpha" stdDeviation="${0.9 * k}"/><feOffset dy="${1.4 * k}"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/><feMergeNode in="hi"/></feMerge></filter>`;
+}
 export function ingSvg(id, size = 28) {
   const inner = ING_ICONS[id] || C(16, 16, 10, '#ddd');
-  return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
+  const f = `rf${(++FID).toString(36)}`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><defs>${reliefFilter(f)}</defs><g filter="url(#${f})">${inner}</g></svg>`;
 }
 
 // ───────────── Mejoras (lienzo 80 × 80) ─────────────
@@ -128,54 +141,8 @@ export function upgradeSvg(key, size = 80) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 80 80" aria-hidden="true" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${UPGRADE_ART[key] || ''}</svg>`;
 }
 
-// ───────────── Platillos (lienzo 160 × 110, vista desde arriba) ─────────────
-const plato = (fill = '#ffffff', rim = '#e9f0ff') => E(80, 58, 72, 46, fill) + E(80, 56, 56, 34, rim, ' stroke-width="2"') + P('M22 40c4-8 12-14 20-17', 'none', ' stroke="#4f7bd9" stroke-width="3" opacity=".5"');
-const sesame = (pts) => pts.map(([x, y], i) => E(x, y, 1.8, 1, '#fff7e0', ` transform="rotate(${i * 40} ${x} ${y})" stroke-width=".8"`)).join('');
-const strands = (x, y, n, len, col, ang = 0) => Array.from({ length: n }, (_, i) => P(`M${x + i * 4} ${y + (i % 2) * 3}q${len / 2} ${-4 + (i % 3) * 3} ${len} ${(i % 2) * 4}`, 'none', ` stroke="${col}" stroke-width="2.6" transform="rotate(${ang} ${x} ${y})"`)).join('');
-
-export const DISH_ART = {
-  'Mole negro tradicional':
-    plato() + P('M36 60c0-16 20-26 44-26s44 10 44 26-20 22-44 22-44-6-44-22z', '#3a1f17') +
-    P('M54 54c2-10 14-14 24-12 6-4 16-2 18 4 6 2 8 10 2 14-4 6-14 8-22 6-10 2-20-2-22-8z', '#5a2e1f') + P('M62 50c6-3 12-3 16 0M80 46c4-1 8 0 10 3', 'none', ' stroke="#7a4a30" stroke-width="2"') +
-    sesame([[64, 52], [72, 48], [80, 55], [70, 60], [88, 52], [76, 63], [60, 62], [92, 62], [50, 54]]) +
-    E(112, 44, 18, 10, '#e8743a') + [[106, 42], [112, 46], [118, 42], [110, 40], [116, 48]].map(([x, y]) => E(x, y, 2, 1, '#ffd9a0', ' stroke-width=".8"')).join('') + C(118, 44, 1.6, '#4fae4a', ' stroke-width=".8"'),
-  'Tlayuda con tasajo':
-    P('M8 92h144v10H8z', '#b98a5a') + E(80, 56, 66, 42, '#e9c27a') + E(80, 54, 66, 42, '#f3d79c') + [[40, 40], [120, 70], [60, 80], [110, 34], [30, 62], [130, 52]].map(([x, y]) => C(x, y, 2.6, '#c08a3a', NS)).join('') +
-    E(80, 54, 52, 32, '#3a2230', ' stroke-width="1.5"') +
-    P('M44 46c10-6 20 4 30-2s20 4 32-2', 'none', ' stroke="#fff7dc" stroke-width="5"') + P('M48 62c10-4 18 4 28 0s18 2 28-2', 'none', ' stroke="#fff7dc" stroke-width="5"') +
-    P('M56 36l22 6M84 64l22-4M52 54l20 4', 'none', ' stroke="#b33a24" stroke-width="6"') +
-    strands(46, 70, 6, 10, '#a9e08a', -10) + strands(94, 40, 5, 10, '#a9e08a', 10) +
-    P('M96 56c6-4 14-2 16 2-6 2-12 2-16-2z', '#c7e27a') + P('M100 62c6-3 13-1 14 3-6 1-11 1-14-3z', '#c7e27a'),
-  'Chiles de agua rellenos':
-    plato() + P('M30 58c0-14 22-24 50-24s50 10 50 24-22 20-50 20-50-6-50-20z', '#e0402e') +
-    P('M38 46c18-8 50-6 70 4 4 3 2 8-4 8-24 2-48 0-62-4-6-2-8-6-4-8z', '#a9d86e') + P('M108 50c6-2 10 0 12 4', 'none', ' stroke="#4f9a3a" stroke-width="4"') +
-    P('M40 64c18-6 46-4 66 4 4 2 2 7-4 7-22 1-46-1-60-5-6-2-6-5-2-6z', '#9fd060') + P('M106 68c6-1 10 1 11 5', 'none', ' stroke="#4f9a3a" stroke-width="4"') +
-    [[50, 48], [70, 47], [90, 50], [56, 66], [78, 66], [96, 70]].map(([x, y]) => E(x, y, 4, 2, '#3f5a2a', ' stroke="none" opacity=".35"')).join('') +
-    P('M48 54c10 2 24 2 40 0M52 71c10 2 24 2 38 0', 'none', ' stroke="#fff7dc" stroke-width="3"'),
-  'Cochinita pibil':
-    P('M10 60c10-30 50-46 90-40 30 4 50 20 50 40-10 26-60 40-100 32-26-6-44-18-40-32z', '#3f8a3a') + P('M20 60c20-10 60-16 120-6', 'none', ' stroke="#2a6a2a" stroke-width="2"') +
-    P('M36 58c4-16 26-24 46-22s34 10 32 22c-2 12-20 18-40 16-22-2-40-6-38-16z', '#d9662a') +
-    strands(44, 46, 9, 14, '#b8461a', 8) + strands(52, 62, 8, 14, '#b8461a', -6) +
-    [[70, 50], [86, 56], [64, 62], [94, 48]].map(([x, y]) => E(x, y, 6, 4, 'none', ` stroke="#e05aa8" stroke-width="2.4"`)).join('') +
-    E(124, 70, 16, 8, '#f3d79c') + E(124, 66, 16, 8, '#fbe7b9'),
-  'Panuchos de pavo':
-    plato() + [[52, 50], [92, 44], [80, 72]].map(([x, y]) =>
-      E(x, y + 2, 22, 13, '#d9a85a') + E(x, y, 22, 13, '#e9c27a') + E(x, y, 18, 10, '#3a2230', ' stroke-width="1"') +
-      strands(x - 14, y - 4, 6, 8, '#c98a4a', 0) + strands(x - 12, y + 2, 5, 6, '#a9e08a', 0) + C(x + 6, y - 2, 4, '#e8453c', ' stroke-width="1.5"') +
-      E(x - 6, y + 4, 4, 2.4, 'none', ' stroke="#e05aa8" stroke-width="2"') + E(x + 10, y + 5, 5, 2.4, '#b8d86a', ' stroke-width="1.2"')).join(''),
-  'Sopa de lima':
-    E(80, 60, 66, 42, '#ffffff') + E(80, 56, 56, 34, '#f2c14e') + E(80, 56, 48, 28, '#f7d877', NS) +
-    strands(52, 46, 6, 14, '#fff3df', 0) + strands(70, 62, 5, 12, '#fff3df', 0) +
-    P('M58 64l14-6M86 40l16 4M96 62l14-8M48 52l10 6', 'none', ' stroke="#d9a04a" stroke-width="5"') +
-    C(104, 46, 11, '#d6e86a') + C(104, 46, 8, '#f4f8c8', ' stroke-width="1"') + P('M104 38v16M96 46h16M98 40l12 12M110 40l-12 12', 'none', ' stroke="#d6e86a" stroke-width="1.2"') +
-    C(62, 50, 2, '#4fae4a', ' stroke-width="1"') + C(90, 66, 2, '#4fae4a', ' stroke-width="1"') + C(74, 44, 1.6, '#4fae4a', ' stroke-width="1"'),
-};
-
-export function dishSvg(name, w = 160) {
-  const inner = DISH_ART[name];
-  if (!inner) return '';
-  return `<svg width="${w}" height="${Math.round(w * 110 / 160)}" viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
-}
+// ───────────── Platillos (lienzo 160 × 110): arte realista en dishes.js ─────────────
+export function dishSvg(name, w = 160) { return realDishSvg(name, w); }
 
 // ───────────── Escenas pequeñas para las secciones ─────────────
 const svg = (w, h, vb, inner, sw = 3, cls = '') =>
@@ -214,8 +181,8 @@ export function platePlaceholder(ings, w = 200) {
   return `<svg width="${w}" height="${Math.round(w * 110 / 160)}" viewBox="0 0 160 110" aria-hidden="true" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
 }
 
-// Platillo con su ilustración, o el plato genérico con sus insumos.
-export const dishArt = (d, w = 160) => (DISH_ART[d.n] ? dishSvg(d.n, w) : platePlaceholder(d.c.map((c) => c.ing), w));
+// Platillo con su ilustración realista.
+export const dishArt = (d, w = 160) => realDishSvg(d.n, w);
 
 // Comensal que camina hacia la fonda (lienzo 40 × 70).
 export function customerSvg(shirt, skin, hat, w = 40) {

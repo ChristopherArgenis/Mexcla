@@ -16,6 +16,8 @@ Abre <http://localhost:8080>. La partida se guarda sola en el navegador.
 
 Flujo de un platillo: caja de insumo → estación(es) de proceso → plato con comanda en la isla central → plato completo → 🛎️ ventanilla.
 
+**Arte:** cada uno de los 99 platillos tiene ilustración propia con aspecto real (`src/ui/dishes.js`), y la cocina tiene efectos vivos (`src/kitchen/fx.js`): flamas, aceite que salpica, vapor y burbujas, cuchillo picando, humo al quemarse, el platillo que rebota al completarse, monedas al servir y rachas.
+
 ## Pruebas
 
 ```bash

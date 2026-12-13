@@ -230,6 +230,8 @@ export function drawKitchen(k, ctx, S, backdrop) {
     }
   }
   k.drawOffset = off;
+  const V = k.visual;
+  if (V) V.setGeometry({ px, py, T, TY, BH });
   for (let y = 1; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const st = L.stationAt(x, y);
@@ -239,6 +241,7 @@ export function drawKitchen(k, ctx, S, backdrop) {
     for (const a of agents.filter((g) => Math.floor(g.y) === y).sort((p, q) => p.y - q.y)) drawAgent(k, ctx, a, S);
   }
   drawCustomers(k, ctx);
+  if (V) V.draw(ctx);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `900 15px Nunito, system-ui, sans-serif`;
@@ -256,8 +259,12 @@ export function drawKitchen(k, ctx, S, backdrop) {
 }
 
 function drawStation(k, ctx, st, S, focused) {
+  const V = k.visual;
+  const sh = V ? V.shake(st) : 0;
+  if (sh) { ctx.save(); ctx.translate(sh, 0); }
   block(ctx, st.x, st.y, st.kind, S && (S.st[st.kind] || S.st.counter));
   const X = px(st.x), Y = py(st.y) - BH;
+  if (V) V.under(ctx, k, st, X, Y, T, TY);
   const cx = X + T / 2, cy = Y + TY / 2;
   if (focused) {
     ctx.strokeStyle = '#f2c14e';
@@ -296,6 +303,7 @@ function drawStation(k, ctx, st, S, focused) {
     }
   }
   if (st.item) drawItem(k, ctx, st.item, cx, cy - 2, 30, S);
+  if (V) V.over(ctx, k, st, X, Y, T, TY);
   if (st.item && !st.item.plate) {
     const proc = k.stationProc(st.kind);
     if (proc && (k.canProcess(st.item, proc) || st.item.hot === proc)) {
@@ -308,6 +316,7 @@ function drawStation(k, ctx, st, S, focused) {
       }
     }
   }
+  if (sh) ctx.restore();
 }
 
 function drawPlate(k, ctx, st, S, cx, cy) {
@@ -323,7 +332,14 @@ function drawPlate(k, ctx, st, S, cx, cy) {
   const frac = Math.max(0, o.left / o.patience);
   bar(ctx, cx - 20, cy - 32, 40, 8, frac, frac > 0.5 ? '#2fa84f' : frac > 0.25 ? '#f28c28' : '#d62839');
   if (st.carried) return;
-  const n = o.comps.length;
+  const full = o.comps.every((c) => c.filled);
+  const pic = S && S.dish && S.dish[o.dish.n];
+  if (full && pic && pic.complete && pic.naturalWidth) {
+    const sc = k.visual ? k.visual.pop(o) : 1;
+    const w = 54 * sc, hh = w * 110 / 160;
+    ctx.drawImage(pic, cx - w / 2, cy - hh / 2 - 3, w, hh);
+  }
+  const n = full && pic ? 0 : o.comps.length;
   o.comps.forEach((c, i) => {
     const ang = (i / n) * Math.PI * 2 - Math.PI / 2;
     ctx.globalAlpha = c.filled ? 1 : 0.3;
@@ -345,6 +361,12 @@ function drawPlate(k, ctx, st, S, cx, cy) {
 }
 
 function drawItem(k, ctx, it, cx, cy, size, S) {
+  const pic = it.plate && S && S.dish && S.dish[it.order.dish.n];
+  if (it.plate && pic && pic.complete && pic.naturalWidth && it.order.comps.every((c) => c.filled)) {
+    const w = size * 1.7, hh = w * 110 / 160;
+    ctx.drawImage(pic, cx - w / 2, cy - hh / 2, w, hh);
+    return;
+  }
   if (it.plate) {
     ctx.fillStyle = '#fff';
     ctx.strokeStyle = INK;

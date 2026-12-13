@@ -2,7 +2,7 @@
 import { h, modal, pct, sign } from './dom.js';
 import { icon } from './icons.js';
 import { cookTip } from './shell.js';
-import { ingSvg, CAT_BG, dishSvg, DISH_ART, truckSvg, basketSvg, jarSvg, cookSvg, platePlaceholder } from './art.js';
+import { ingSvg, CAT_BG, dishArt, truckSvg, basketSvg, jarSvg, cookSvg } from './art.js';
 import { networkMapSvg, NET_COLORS } from './map.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
@@ -190,7 +190,7 @@ export function cartas(app) {
     const dem = E.dailyDemand(s, i);
     const top = E.baseDaily(reg, d) * 2;
     const y = last?.byDish?.[i];
-    const art = DISH_ART[d.n] ? dishSvg(d.n, 220) : platePlaceholder(d.c.map((c) => c.ing), 220);
+    const art = dishArt(d, 220);
     const setP = (p) => { E.setPrice(s, i, p); app.refresh(); };
     return h('div.dish-board', {},
       h('div.dish-top', {},
