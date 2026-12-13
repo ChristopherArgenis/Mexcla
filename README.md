@@ -33,7 +33,7 @@ Las pruebas corren en Node sin navegador: economía, préstamos y strikes, techo
 | §2.1 Mapa | Mapa real de México (siluetas de los estados) con 33 regiones (31 estados, CDMX y zona especial insular/fronteriza), 3 platillos regionales cada una, 12 meses = 396 niveles. Selección inicial libre. |
 | §2.2 Expediente de viabilidad | Complejidad de recetas, red de proveedores, ritmo de comensales, volatilidad y renta por región. |
 | §3.1 Fase macro | Calendario de 30 días (días administrativos, domingos 7, 14 y 21 con servicio jugable más corto, y día 30 festivo; el domingo 28 se descansa para preparar la fiesta), renta el día 1, quincenas los días 15 y 29, compra directa (+15%) vs. central de abasto (−10%, consume el día), cartas y precios, siete mejoras marginales (refrigeración, cuchillería, comales, comandero, letrero, convenio con proveedores y capacitación). El tiempo avanza un solo día por clic. |
-| §3.2 Fase micro | Turno 8:00 AM–4:00 PM en 5, 8 o 10 minutos reales, ~12–22 comandas (cada una es una mesa de 4), ritmos metropolitano / turístico / mixto. |
+| §3.2 Fase micro | Turno 8:00 AM–4:00 PM en 5, 8 o 10 minutos reales, ~12–22 comandas (cada una es una mesa de 4), ritmos metropolitano / turístico / mixto. Ley de la casa: cada cliente llega al comandero y sólo el chef le toma la orden (si nadie lo atiende en ~30 s, se va), y sólo el chef entrega en la ventanilla. Los bots cocinan al 70% de ritmo: sin la ayuda del chef sacan cerca del 40% de las mesas. Durante el turno la cuadrilla platica entre sí, bromea y avisa al chef (clientes esperando, platos listos, cocina saturada). |
 | §4.1 Tutorial | Niveles 1–4 con insumos bonificados y subsidio contra la quiebra. |
 | §4.3 Bancarrota | Préstamo de emergencia a 3 meses, strike por pagaré vencido, refinanciamiento, repetición correctiva de servicios mientras haya deuda, quiebra al tercer strike. |
 | §5 Franquicias | Al cerrar 12 meses la sucursal pasa a gerente con ingreso residual; regla 1 + 2 (alertas de desabasto/huelga en las dos últimas, dividendos cada 3 semanas en las automatizadas); cuotas de expansión crecientes. |
@@ -45,16 +45,16 @@ Las pruebas corren en Node sin navegador: economía, préstamos y strikes, techo
 
 ## Balance
 
-`npm run balance` simula un año en las 33 regiones con cuatro perfiles de jugador. Los domingos de servicio y el festivo los juega la simulación real de la cocina con los bots, y un chef humano rescata una fracción de las mesas. Objetivos actuales (medianas de los meses 5 a 12):
+`npm run balance` simula un año en las 33 regiones con cuatro perfiles de jugador. Los domingos de servicio y el festivo los juega la simulación real de la cocina con los bots y un chef automático que atiende el comandero y la ventanilla; además, el chef rescata cocinando una fracción de las mesas. Objetivos actuales (medianas de los meses 5 a 12):
 
 | Perfil | Cómo compra | Utilidad/mes | Capital al cerrar el año | Quiebras |
 |---|---|---|---|---|
-| Experto | Central los días 1, 11 y 21; directa a media semana | ~$18k | ~$300k | 0/33 |
-| Promedio | Lo sugerido cada ~10 días y completa el servicio | ~$13k | ~$210k | 0/33 |
-| Irregular | Dos veces al mes, sin completar el servicio | ~−$4k | ~$41k | 0/33 |
-| Descuidado | Una vez al mes, ignora el desabasto | ~−$17k | quiebra o deuda | 20/33 |
+| Experto | Central los días 1, 11 y 21; directa a media semana | ~$17k | ~$275k | 0/33 |
+| Promedio | Lo sugerido cada ~10 días y completa el servicio | ~$11k | ~$177k | 0/33 |
+| Irregular | Dos veces al mes, sin completar el servicio | ~−$4k | ~$35k | 0/33 |
+| Descuidado | Una vez al mes, ignora el desabasto | ~−$16k | quiebra o deuda | 22/33 |
 
-Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y sobrecosto logístico); el tamaño del mercado crece con los costos fijos de la plaza; la compra sugerida cubre un horizonte según la perecibilidad; la reserva del servicio sólo se aparta en la última semana; los domingos de servicio son una racha de 4 minutos con 7 a 11 mesas que llegan parejas desde el arranque (los bots solos sacan cerca de la mitad, así que jugar bien paga más que un día normal), pesan 15% en la reputación, dan media experiencia y no suben de nivel; la siguiente plaza cuesta $60k + $45k por sucursal abierta. La prueba `balance` de `npm test` vigila que estos objetivos no se rompan.
+Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y sobrecosto logístico); el tamaño del mercado crece con los costos fijos de la plaza; la compra sugerida cubre un horizonte según la perecibilidad; la reserva del servicio sólo se aparta en la última semana; los domingos de servicio son una racha de 4 minutos con 7 a 11 mesas que llegan parejas desde el arranque (jugar bien paga más que un día normal), pesan 15% en la reputación, dan media experiencia y no suben de nivel; la siguiente plaza cuesta $60k + $45k por sucursal abierta. La prueba `balance` de `npm test` vigila que estos objetivos no se rompan.
 
 ## Estructura
 
@@ -62,7 +62,7 @@ Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y
 index.html, styles.css
 src/data/        insumos, procesos, estaciones y las 33 regiones con sus recetas
 src/core/        economía (sin DOM), cuadrilla y aprendizaje, aleatoriedad determinista
-src/kitchen/     distribución generada por receta, simulación del servicio y bots
+src/kitchen/     distribución generada por receta, simulación del servicio, bots, dibujo 3/4 y pláticas de la cuadrilla
 src/ui/          pantallas: título, mapa, oficina (sidebar + HUD + tienda animada), servicio, evaluación y cierres; audio.js (música y sonido)
 assets/audio/    música de oficina y de servicio, y un bucle por proceso de cocina (cortar, moler, asar, cocer, freír, hornear)
 tests/           pruebas con node:test

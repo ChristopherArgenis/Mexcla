@@ -4,6 +4,7 @@ import { rand } from '../core/rng.js';
 import { TIERS, memoryBonus } from '../core/crew.js';
 import { PROCESSES, INGREDIENTS } from '../data/ingredients.js';
 import { adjacentFloor, findPath } from './layout.js';
+import { BOT_PACE } from './pace.js';
 
 const STATION_PROC = Object.fromEntries(Object.entries(PROCESSES).map(([k, p]) => [p.station, k]));
 
@@ -21,8 +22,8 @@ export class Bot {
     this.held = null;
     this.working = null;
     this.tier = TIERS[def.tier] || TIERS[1];
-    this.speed = 3.3 * this.tier.speed * (1 + Math.min(def.xp, 1200) / 5000);
-    this.skill = this.tier.speed;
+    this.speed = 3.3 * this.tier.speed * (1 + Math.min(def.xp, 1200) / 5000) * BOT_PACE;
+    this.skill = this.tier.speed * BOT_PACE;
     this.path = [];
     this.goal = null;
     this.task = null;
@@ -95,11 +96,7 @@ export class Bot {
       const o = pl.order;
       if (!o || pl.carried) continue;
       const urg = 1 - o.left / o.patience;
-      if (o.comps.every((c) => c.filled)) {
-        const key = `d:${o.id}`;
-        if (!this.held && !this.claimedByOther(key)) out.push({ type: 'deliver', key, order: o, slot: pl, phi: [urg, dist(pl), 1, 0, 1, 0] });
-        continue;
-      }
+      if (o.comps.every((c) => c.filled)) continue; // entregar es trabajo del chef
       o.comps.forEach((c, i) => {
         if (c.filled) return;
         const key = `c:${o.id}:${i}`;

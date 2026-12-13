@@ -677,3 +677,23 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .snd-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--azul-osc); }
 .snd-row.compact .snd-btn { width: 42px; height: 42px; padding: 0; font-size: 18px; display: inline-grid; place-items: center; }
 .snd-row.compact .snd-btn:not(.on) { opacity: 0.55; text-decoration: line-through; }
+
+/* Comandero: tarjeta de clientes esperando a ordenar */
+.tk.call { width: 220px; background: #fff4fa; border-color: var(--rosa); box-shadow: 0 4px 0 #a3005a; animation: tk-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.tk.call.hurry { animation: urge 0.8s ease-in-out infinite; }
+.tk.call .tk-bar { border-bottom-color: var(--rosa); }
+.call-in { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; }
+.call-in b { display: block; font-size: 13px; line-height: 1.15; color: #a3005a; }
+.call-in small { display: block; font-weight: 800; color: var(--gris); font-size: 11px; line-height: 1.2; margin-top: 2px; }
+.call-bell { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #f2c14e; border: 2.5px solid var(--azul-osc); display: grid; place-items: center; animation: ring 1s ease-in-out infinite; }
+.call-bell svg { width: 20px; height: 20px; }
+@keyframes ring { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
+
+/* Globos de diálogo de la cuadrilla */
+.ov-talk { position: absolute; inset: 0; pointer-events: none; }
+.talk { position: absolute; transform: translate(-22px, -100%); max-width: 230px; width: max-content; background: #fff; border: 2.5px solid var(--azul-osc); border-radius: 12px; padding: 5px 9px; font-size: 12.5px; font-weight: 700; line-height: 1.25; color: var(--azul-osc); box-shadow: 0 3px 0 var(--azul-osc); animation: talk-in 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.talk::after { content: ''; position: absolute; left: 16px; bottom: -9px; width: 12px; height: 12px; background: #fff; border-right: 2.5px solid var(--azul-osc); border-bottom: 2.5px solid var(--azul-osc); transform: rotate(45deg); }
+.talk.flip { transform: translate(calc(-100% + 22px), -100%); }
+.talk.flip::after { left: auto; right: 16px; }
+.talk b { font-weight: 900; }
+@keyframes talk-in { from { opacity: 0; margin-top: 8px; } to { opacity: 1; margin-top: 0; } }

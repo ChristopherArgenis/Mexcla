@@ -174,7 +174,7 @@ export function paintBackdrop(ctx, layout) {
 }
 
 // ───────── Bloques con volumen ─────────
-const FRONT = { counter: '#b77a45', plate: '#b77a45', crate: '#9c6233', window: '#1f7a3a', trash: '#5b6278',
+const FRONT = { register: '#a3005a', counter: '#b77a45', plate: '#b77a45', crate: '#9c6233', window: '#1f7a3a', trash: '#5b6278',
   tabla: '#b77a45', molcajete: '#b77a45', comal: '#23262f', olla: '#23262f', freidora: '#8d97ab', horno: '#7a3a20', wall: '#b9693f' };
 
 function block(ctx, x, y, kind, top) {
@@ -215,6 +215,21 @@ export function drawKitchen(k, ctx, S, backdrop) {
   if (backdrop) ctx.drawImage(backdrop, 0, 0, CW, CH);
   const focus = k.focusStation();
   const agents = [...k.agents];
+  // Si dos cocineros pisan casi el mismo lugar, se dibujan un poco separados para que no se encimen.
+  const off = new Map(agents.map((a) => [a, 0]));
+  for (let i = 0; i < agents.length; i++) {
+    for (let j = i + 1; j < agents.length; j++) {
+      const a = agents[i], b = agents[j];
+      const d = Math.hypot(a.x - b.x, (a.y - b.y) * 1.3);
+      if (d < 0.75) {
+        const push = (0.75 - d) * 26;
+        const s = a.x < b.x || (a.x === b.x && i < j) ? -1 : 1;
+        off.set(a, off.get(a) + s * push);
+        off.set(b, off.get(b) - s * push);
+      }
+    }
+  }
+  k.drawOffset = off;
   for (let y = 1; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const st = L.stationAt(x, y);
@@ -264,6 +279,21 @@ function drawStation(k, ctx, st, S, focused) {
     ctx.fillText(txt, cx, Y + TY + 3);
   } else if (st.kind === 'plate') {
     drawPlate(k, ctx, st, S, cx, cy);
+  } else if (st.kind === 'register') {
+    const n = k.callingOrders().length;
+    if (n) {
+      const pulse = 1 + Math.sin(k.time * 8) * 0.12;
+      ctx.strokeStyle = '#f2c14e';
+      ctx.lineWidth = 4;
+      rr(ctx, X - 2 * pulse, Y - 2 * pulse, T + 4 * pulse, TY + 4 * pulse, 8); ctx.stroke();
+      ctx.fillStyle = '#d62839';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(X + T - 4, Y + 2, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = '900 12px Nunito, system-ui, sans-serif';
+      ctx.fillText(String(n), X + T - 4, Y + 3);
+    }
   }
   if (st.item) drawItem(k, ctx, st.item, cx, cy - 2, 30, S);
   if (st.item && !st.item.plate) {
@@ -344,7 +374,7 @@ function drawItem(k, ctx, it, cx, cy, size, S) {
 
 const SKINS = { Lupita: '#c98a5c', Beto: '#a8704a' };
 function drawAgent(k, ctx, a, S) {
-  const sx = px(a.x), sy = py(a.y);
+  const sx = px(a.x) + (k.drawOffset?.get(a) || 0), sy = py(a.y);
   const moving = a.path && a.path.length;
   const bob = a.working ? Math.abs(Math.sin(k.time * 16)) * 2 : moving ? Math.abs(Math.sin(k.time * 12)) * 2.5 : Math.sin(k.time * 3 + sx) * 0.6;
   // Aro de color en el piso
@@ -431,14 +461,18 @@ function drawBubble(ctx, kind, x, y, S) {
 const SHIRTS = ['#2fa84f', '#7fb2ff', '#f28c28', '#9b5de5', '#e4007c', '#f2c14e', '#d62839'];
 const HAIR = ['#3a2418', '#1c1c1c', '#6b3e1f', '#3a2418', '#2b2b2b'];
 function drawCustomers(k, ctx) {
-  const act = k.activeOrders().slice(0, 8);
   const win = k.stations.find((s) => s.kind === 'window');
-  const cx0 = px((win ? win.x : 8) + 0.5);
+  const reg = k.stations.find((s) => s.kind === 'register');
   const y = py(H) + 52;
-  act.forEach((o, i) => {
-    const x = cx0 + [0, 58, -58, 116, -116, 174, -174, 232][i];
+  // Los que quieren ordenar hacen fila frente al comandero (hacia la izquierda);
+  // los que ya pidieron esperan su plato frente a la ventanilla (hacia la derecha).
+  const people = [
+    ...k.callingOrders().slice(0, 6).map((o, i) => ({ o, x: px((reg ? reg.x : 7) + 0.5) - i * 52, calling: true })),
+    ...k.activeOrders().slice(0, 6).map((o, i) => ({ o, x: px((win ? win.x : 8) + 0.5) + 30 + i * 54, calling: false })),
+  ];
+  people.forEach(({ o, x, calling }, i) => {
     const bob = Math.sin(k.time * 3 + i * 1.7) * 1.5;
-    const frac = Math.max(0, o.left / o.patience);
+    const frac = calling ? Math.max(0, o.callLeft / o.callPatience) : Math.max(0, o.left / o.patience);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.5;
     ctx.fillStyle = 'rgba(13,26,64,0.2)';
@@ -452,14 +486,25 @@ function drawCustomers(k, ctx) {
       ctx.beginPath(); ctx.ellipse(x, y - 14 + bob, 19, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.ellipse(x, y - 18 + bob, 9, 7, 0, Math.PI, 0); ctx.fill(); ctx.stroke();
     }
-    // Número de comanda y paciencia
-    ctx.fillStyle = frac < 0.3 ? '#d62839' : '#e4007c';
-    rr(ctx, x - 14, y - 42 + bob, 28, 15, 7); ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#fff';
-    ctx.font = '900 10px Nunito, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`#${o.id}`, x, y - 34 + bob);
+    if (calling) {
+      // Globo con campana: quiere ordenar. La barra es su paciencia en la fila.
+      ctx.fillStyle = '#fff';
+      ctx.lineWidth = 2;
+      rr(ctx, x - 16, y - 52 + bob, 32, 24, 8); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 4, y - 28 + bob); ctx.lineTo(x, y - 22 + bob); ctx.lineTo(x + 4, y - 28 + bob); ctx.fill();
+      ctx.fillStyle = '#f2c14e';
+      ctx.beginPath(); ctx.arc(x, y - 38 + bob, 7, Math.PI, 0); ctx.lineTo(x + 8, y - 37 + bob); ctx.lineTo(x - 8, y - 37 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+      bar(ctx, x - 14, y - 32 + bob, 28, 5, frac, frac > 0.5 ? '#2fa84f' : frac > 0.25 ? '#f28c28' : '#d62839');
+    } else {
+      // Número de comanda y paciencia
+      ctx.fillStyle = frac < 0.3 ? '#d62839' : '#e4007c';
+      rr(ctx, x - 14, y - 42 + bob, 28, 15, 7); ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = '900 10px Nunito, system-ui, sans-serif';
+      ctx.fillText(`#${o.id}`, x, y - 34 + bob);
+    }
     if (frac < 0.3 && Math.sin(k.time * 10) > 0) {
       ctx.fillStyle = '#d62839'; ctx.font = '900 16px Nunito, sans-serif'; ctx.fillText('!', x + 20, y - 34 + bob);
     }

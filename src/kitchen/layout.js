@@ -51,6 +51,7 @@ export function buildLayout(region) {
   const rest = [...slots.left, ...slots.right, ...slots.bottom];
   for (const kind of overflow) { const s = rest.shift(); if (s) add(kind, s[0], s[1]); }
 
+  add('register', 7, 9); // comandero: aquí el chef recibe a cada cliente
   add('window', 8, 9);
   add('trash', 14, 9);
 

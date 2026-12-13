@@ -7,6 +7,9 @@ import { TIERS } from '../core/crew.js';
 
 export const SHIFT_MINUTES = 480;
 const PLAYER_SPEED = 4.6;
+import { CALL_PATIENCE, BOT_PACE } from './pace.js';
+
+export { CALL_PATIENCE, BOT_PACE };
 const STATION_PROC = Object.fromEntries(Object.entries(PROCESSES).map(([k, p]) => [p.station, k]));
 
 let ITEM_ID = 1;
@@ -33,7 +36,7 @@ export class Kitchen {
     this.time = 0;
     this.ended = false;
     this.paused = false;
-    this.onEvent = opts.onEvent || null; // sonidos: 'order' | 'serve' | 'cancel' | 'burn' | 'done'
+    this.onEvent = opts.onEvent || null; // 'order' | 'take' | 'ready' | 'serve' | 'cancel' | 'burn' | 'done'
     this.orders = [];
     this.planIdx = 0;
     this.nextOrderId = 1;
@@ -100,7 +103,7 @@ export class Kitchen {
     this.res.mermaValue += this.priceOf(ing);
   }
 
-  emit(type) { if (this.onEvent) this.onEvent(type); }
+  emit(type, data) { if (this.onEvent) this.onEvent(type, data); }
 
   toast(text, tone = 'info') {
     this.toasts.push({ text, tone, t: this.time });
@@ -122,14 +125,33 @@ export class Kitchen {
     return Math.max(0, need - inFlight);
   }
 
+  // Llega un cliente: espera en el comandero a que el chef le tome la orden.
   spawnOrder(di) {
     const dish = this.dishes[di];
     const steps = dish.c.reduce((s, c) => s + c.steps.length, 0);
     const patience = (55 + 11 * steps) * this.patienceMult;
+    const callPatience = CALL_PATIENCE * this.patienceMult;
     const order = { id: this.nextOrderId++, di, dish, comps: dish.c.map((c) => ({ ing: c.ing, steps: c.steps, filled: false })),
-      patience, left: patience, slot: null, status: 'waiting', price: this.o.prices[di] * this.group, arrivedAt: this.time };
+      patience, left: patience, callPatience, callLeft: callPatience, slot: null, status: 'calling',
+      price: this.o.prices[di] * this.group, arrivedAt: this.time };
+    this.orders.push(order);
+    this.toast(`Llegó un cliente (#${order.id}): tómale la orden en el comandero`);
+    this.emit('order', order);
+    return order;
+  }
+
+  callingOrders() { return this.orders.filter((o) => o.status === 'calling'); }
+
+  // El chef toma la orden del cliente que más lleva esperando.
+  takeOrder(o = this.callingOrders()[0]) {
+    if (!o) return null;
+    const dish = o.dish;
+    const di = o.di;
+    const order = o;
     // Desabasto: si no alcanza el inventario, la comanda se cancela de inmediato.
     const short = dish.c.filter((c) => this.portions(c.ing) < this.pendingNeed(c.ing) + dish.c.filter((x) => x.ing === c.ing).length);
+    order.status = 'waiting';
+    order.left = order.patience;
     if (short.length) {
       order.status = 'cancelled';
       order.reason = `Desabasto de ${short.map((c) => INGREDIENTS[c.ing].n).join(', ')}`;
@@ -137,12 +159,11 @@ export class Kitchen {
       this.res.cancelled++;
       this.res.outcomes.push({ di, ok: false });
       this.toast(`Comanda cancelada: ${dish.n}. ${order.reason}.`, 'bad');
-      this.emit('cancel');
+      this.emit('cancel', order);
     } else {
-      this.toast(`Nueva comanda: ${dish.n}`);
-      this.emit('order');
+      this.toast(`Nueva comanda #${order.id}: ${dish.n}`);
+      this.emit('take', order);
     }
-    this.orders.push(order);
     return order;
   }
 
@@ -159,6 +180,7 @@ export class Kitchen {
   }
 
   cancelOrder(o, reason) {
+    const wasCalling = o.status === 'calling';
     o.status = 'cancelled';
     o.reason = reason;
     this.res.cancelled++;
@@ -170,8 +192,8 @@ export class Kitchen {
       o.slot.carried = false;
       o.slot = null;
     }
-    this.toast(`${o.dish.n}: ${reason}.`, 'bad');
-    if (!this.ended) this.emit('cancel');
+    this.toast(`${wasCalling ? `Cliente #${o.id}` : o.dish.n}: ${reason}.`, 'bad');
+    if (!this.ended) this.emit('cancel', o);
   }
 
   deliver(o) {
@@ -187,7 +209,7 @@ export class Kitchen {
     o.slot.carried = false;
     o.slot = null;
     this.toast(`¡Servido! ${o.dish.n} · $${o.price}${tip ? ` + $${tip} de propina` : ''}`, 'good');
-    this.emit('serve');
+    this.emit('serve', o);
   }
 
   activeOrders() { return this.orders.filter((o) => o.status === 'active' || o.status === 'waiting'); }
@@ -254,6 +276,7 @@ export class Kitchen {
         if (idx < 0) return { ok: false, msg: held.burned ? 'Está quemado: a la basura' : 'No corresponde a este plato' };
         o.comps[idx].filled = true;
         agent.held = null;
+        if (o.comps.every((c) => c.filled)) this.emit('ready', { order: o, by: agent });
         return { ok: true, filled: idx };
       }
       if (!held && !st.carried && o.comps.every((c) => c.filled)) {
@@ -263,7 +286,14 @@ export class Kitchen {
       }
       return { ok: false, msg: o.comps.every((c) => c.filled) ? 'Manos ocupadas' : 'El plato aún no está completo' };
     }
+    if (k === 'register') {
+      if (agent.isBot) return { ok: false, msg: 'Sólo el chef toma órdenes' };
+      const o = this.takeOrder();
+      if (!o) return { ok: false, msg: 'No hay clientes esperando' };
+      return { ok: true, msg: o.status === 'cancelled' ? 'No alcanza el insumo' : `Orden #${o.id}: ${o.dish.n}` };
+    }
     if (k === 'window') {
+      if (agent.isBot) return { ok: false, msg: 'Sólo el chef entrega' };
       if (held && held.plate) { this.deliver(held.order); agent.held = null; return { ok: true }; }
       return { ok: false, msg: 'Trae un plato completo' };
     }
@@ -307,6 +337,11 @@ export class Kitchen {
     }
     this.assignSlots();
     for (const o of this.orders) {
+      if (o.status === 'calling') {
+        o.callLeft -= dt;
+        if (o.callLeft <= 0) this.cancelOrder(o, 'Se fue porque nadie le tomó la orden');
+        continue;
+      }
       if (o.status !== 'active' && o.status !== 'waiting') continue;
       o.left -= dt;
       if (o.left <= 0) this.cancelOrder(o, 'El cliente se fue sin comer');
@@ -351,7 +386,7 @@ export class Kitchen {
   finish() {
     if (this.ended) return;
     this.ended = true;
-    for (const o of this.orders) if (o.status === 'active' || o.status === 'waiting') this.cancelOrder(o, 'Cierre de turno');
+    for (const o of this.orders) if (o.status === 'active' || o.status === 'waiting' || o.status === 'calling') this.cancelOrder(o, 'Cierre de turno');
     const leftovers = [...this.stations.filter((s) => s.item).map((s) => s.item), ...this.agents.filter((a) => a.held).map((a) => a.held)];
     for (const it of leftovers) {
       if (it.plate) continue;
@@ -466,6 +501,22 @@ export class Kitchen {
       for (const o of [nudge, -nudge]) if (!blocked(a.x + o, a.y + dy)) { a.x += Math.sign(o) * Math.abs(dy); break; }
     }
   }
+}
+
+// Chef automático para simulaciones y pruebas: atiende el comandero y la ventanilla (no cocina),
+// con un pequeño tiempo de reacción. Es el mínimo que un jugador hace en cada servicio.
+export function autoChef(k, dt, react = 0.6) {
+  const p = k.player;
+  if (k.ended || k.paused || p.path.length) return;
+  p.think = (p.think || 0) - dt;
+  if (p.think > 0) return;
+  p.think = react;
+  const go = (st) => k.handleClick({ x: st.x + 0.5, y: st.y + 0.5 });
+  if (p.held && p.held.plate) return go(k.stations.find((s) => s.kind === 'window'));
+  if (p.held) return go(k.stations.find((s) => s.kind === 'trash'));
+  if (k.callingOrders().length) return go(k.stations.find((s) => s.kind === 'register'));
+  const ready = k.plates.find((pl) => pl.order && !pl.carried && pl.order.comps.every((c) => c.filled));
+  if (ready) return go(ready);
 }
 
 export { TIERS };

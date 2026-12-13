@@ -4,6 +4,7 @@ import { h } from './dom.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { Kitchen } from '../kitchen/kitchen.js';
+import { Chatter } from '../kitchen/chatter.js';
 import { INGREDIENTS, PROCESSES } from '../data/ingredients.js';
 import { MONTHS } from '../data/regions.js';
 import { loadSprites, stationSvg } from '../kitchen/sprites.js';
@@ -33,6 +34,9 @@ const KEYMAP = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
 };
 
+// Sonido de cada evento de la cocina.
+const SOUND_OF = { take: 'done', ready: 'done' };
+
 export function serviceScreen(app, params) {
   const s = app.state;
   const a = s.active;
@@ -53,8 +57,10 @@ export function serviceScreen(app, params) {
     rng: s.rng,
     group: E.GROUP,
     priceOf: (ing) => E.marketPrice(s, ing),
-    onEvent: (type) => blip(type),
+    onEvent: (type, data) => { blip(SOUND_OF[type] || type); chatter?.event(type, data); },
   });
+  const chatter = new Chatter(kitchen);
+  app.chatter = chatter; // depuración
   preloadKitchen();
   const sprites = loadSprites();
   kitchen.sprites = sprites;
@@ -73,8 +79,33 @@ export function serviceScreen(app, params) {
   if (document.fonts?.ready) document.fonts.ready.then(paintBg); // repinta el letrero con la fuente ya cargada
 
   const dishPics = Object.fromEntries(reg.dishes.map((d) => [d.n, dishArt(d, 74)]));
-  const emptyTk = h('div.tk.empty', {}, h('b', {}, title), h('small', {}, 'Sin comandas por ahora. Adelanta insumos: corta, muele o asa lo que más se pide.'));
-  const tickets = h('div.tk-row', {}, emptyTk);
+  const emptyTk = h('div.tk.empty', {}, h('b', {}, title), h('small', {}, 'Sin comandas por ahora. Cuando llegue un cliente, recíbelo en el comandero (la barra rosa con campana).'));
+  const callBar = h('i', {});
+  const callTxt = h('b', {});
+  const callTk = h('div.tk.call', { style: { display: 'none' } }, h('div.tk-bar', {}, callBar),
+    h('div.call-in', {}, h('span.call-bell', { html: ICONS.bell }), h('div', {}, callTxt, h('small', {}, 'Recíbelos en el comandero'))));
+  const tickets = h('div.tk-row', {}, callTk, emptyTk);
+  // Globos de diálogo de la cuadrilla (encima de cada cocinero).
+  const talk = h('div.ov-talk', {});
+  const talkEls = new Map();
+  const renderTalk = () => {
+    const live = new Set(chatter.lines.map((l) => l.id));
+    for (const [id, node] of talkEls) if (!live.has(id)) { node.remove(); talkEls.delete(id); }
+    for (const l of chatter.lines) {
+      let node = talkEls.get(l.id);
+      if (!node) {
+        node = h('div.talk', {}, h('b', { style: { color: l.agent.color } }, `${l.agent.name}: `), l.text);
+        talkEls.set(l.id, node);
+        talk.append(node);
+      }
+      const a = l.agent;
+      const x = VIEW.MX + a.x * VIEW.T + (kitchen.drawOffset?.get(a) || 0);
+      const y = VIEW.MT + a.y * VIEW.TY - 84;
+      node.style.left = `${(x / VIEW.CW) * 100}%`;
+      node.style.top = `${(y / VIEW.CH) * 100}%`;
+      node.classList.toggle('flip', x > VIEW.CW * 0.72);
+    }
+  };
   const ticketEls = new Map();
   const toastEls = new Map();
   const coinVal = h('b', {});
@@ -92,7 +123,8 @@ export function serviceScreen(app, params) {
       h('div.howto', {},
         h('b', {}, 'Cómo se arma un platillo'),
         h('ol', {}, h('li', {}, 'Toma el insumo de su caja.'), h('li', {}, 'Llévalo a la estación que pide la comanda (tabla, molcajete, comal…).'),
-          h('li', {}, 'Déjalo en el plato con su número.'), h('li', {}, 'Plato completo a la ventanilla verde.')),
+          h('li', {}, 'Déjalo en el plato con su número.'), h('li', {}, 'Plato completo a la ventanilla verde: sólo tú entregas.')),
+        h('p', {}, h('b', {}, 'Ley de la casa: '), 'cada cliente llega al comandero (barra rosa con campana) y sólo tú le tomas la orden. Si nadie lo atiende, se va. Tus cocineros cocinan, pero sin tu ayuda no se dan abasto.'),
         h('p', {}, h('kbd', {}, 'WASD'), ' mover ', h('kbd', {}, 'E'), ' acción ', h('kbd', {}, 'Esc'), ' pausa · o haz clic en una estación')),
       soundToggles(),
       h('button.sec', { onclick: () => { togglePause(false); kitchen.finish(); } }, 'Cerrar el turno ahora (se cancelan las comandas pendientes)')));
@@ -146,6 +178,8 @@ export function serviceScreen(app, params) {
     input.click = null;
     drawKitchen(kitchen, ctx, sprites, backdrop);
     soundFrame();
+    chatter.update(dt);
+    renderTalk();
     hudT -= dt;
     if (hudT <= 0) { hudT = 0.15; renderHud(); }
     if (kitchen.ended && !done) {
@@ -182,7 +216,16 @@ export function serviceScreen(app, params) {
     const act = kitchen.activeOrders().slice(0, 6);
     const ids = new Set(act.map((o) => o.id));
     for (const [id, node] of ticketEls) if (!ids.has(id)) { node.el.remove(); ticketEls.delete(id); }
-    emptyTk.style.display = act.length ? 'none' : '';
+    const calling = kitchen.callingOrders();
+    emptyTk.style.display = act.length || calling.length ? 'none' : '';
+    callTk.style.display = calling.length ? '' : 'none';
+    if (calling.length) {
+      const worst = Math.min(...calling.map((o) => o.callLeft / o.callPatience));
+      callTxt.textContent = calling.length === 1 ? `¡Cliente #${calling[0].id} quiere ordenar!` : `¡${calling.length} clientes quieren ordenar!`;
+      callBar.style.width = `${Math.max(0, worst) * 100}%`;
+      callBar.style.background = worst < 0.3 ? '#d62839' : worst < 0.55 ? '#f28c28' : '#2fa84f';
+      callTk.classList.toggle('hurry', worst < 0.3);
+    }
     for (const o of act) {
       let node = ticketEls.get(o.id);
       if (!node) {
@@ -233,6 +276,7 @@ export function serviceScreen(app, params) {
   const el = h('div.svc2', {},
     h('div.svc-wrap', {},
       canvas,
+      talk,
       h('div.ov-tickets', {}, tickets),
       h('div.ov-top-right', {},
         h('button.pause-btn', { onclick: () => togglePause(), title: 'Pausa (Esc)', html: ICONS.pause }),

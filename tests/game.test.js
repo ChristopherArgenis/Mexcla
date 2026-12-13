@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../src/core/economy.js';
 import { REGIONS, REGION_BY_ID } from '../src/data/regions.js';
-import { Kitchen } from '../src/kitchen/kitchen.js';
+import { Kitchen, autoChef } from '../src/kitchen/kitchen.js';
 import { applyRating, createCrew, tierFor } from '../src/core/crew.js';
 
 const kitchenFor = (s, extra = {}) => new Kitchen({
@@ -80,6 +80,9 @@ test('cocina: el chef prepara, emplata y entrega una mesa completa', () => {
   for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 40;
   const k = kitchenFor(s);
   const order = k.spawnOrder(2);
+  assert.equal(order.status, 'calling');
+  assert.equal(k.act(k.bots[0] || { isBot: true }, k.stations.find((x) => x.kind === 'register')).ok, false); // sólo el chef toma órdenes
+  assert.ok(k.act(k.player, k.stations.find((x) => x.kind === 'register')).ok);
   k.assignSlots();
   const p = k.player;
   const tabla = k.stations.find((x) => x.kind === 'tabla');
@@ -102,7 +105,7 @@ test('cocina: sin insumos la comanda se cancela de inmediato por desabasto', () 
   E.openBranch(s, 'BC');
   for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 0;
   const k = kitchenFor(s);
-  const o = k.spawnOrder(0);
+  const o = k.takeOrder(k.spawnOrder(0));
   assert.equal(o.status, 'cancelled');
   assert.match(o.reason, /Desabasto/);
 });
@@ -126,10 +129,20 @@ test('bots: el nivel Super Hard sirve más mesas que el nivel Fácil', () => {
     for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 200;
     s.crew.forEach((b) => { b.tier = tier; });
     const k = kitchenFor(s, { crew: s.crew, plan: E.planOrders(s) });
-    while (!k.ended) k.update(1 / 20, {});
+    while (!k.ended) { autoChef(k, 1 / 20); k.update(1 / 20, {}); }
     return k.res.served;
   };
   assert.ok(run(4) > run(1));
+});
+
+test('comandero: sin chef no entra ninguna comanda y los clientes se van', () => {
+  const s = E.newGame(12);
+  E.openBranch(s, 'PUE');
+  for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 200;
+  const k = kitchenFor(s, { crew: s.crew, plan: E.planOrders(s) });
+  while (!k.ended) k.update(1 / 20, {});
+  assert.equal(k.res.served, 0);
+  assert.ok(k.res.cancelled > 0);
 });
 
 test('calificaciones: suben experiencia, nivel y memoria táctica', () => {

@@ -38,6 +38,9 @@ const ART = {
     P('M15 42v-8a9 8 0 0 1 18 0v8z', '#22252e') + flames(42),
   window: R(1.5, 1.5, 45, 45, 5, '#2fa84f') + P('M2 40h44', 'none', ' stroke="#1f7a3a" stroke-width="2"') +
     P('M10 32a14 14 0 0 1 28 0z', '#f2c14e') + R(7, 32, 34, 4, 2, '#e0a92e') + C(24, 16, 2.6, '#f2c14e') + P('M17 24c1-3 3-5 6-5', 'none', ' stroke="#fff" stroke-width="1.8"'),
+  // Comandero: atril con libreta de comandas y campana.
+  register: R(1.5, 1.5, 45, 45, 5, '#e4007c') + R(7, 7, 22, 30, 3, '#fffdf7') + P('M11 14h14M11 19h14M11 24h10M11 29h12', 'none', ' stroke="#9fb4e0" stroke-width="1.6"') +
+    R(14, 4, 8, 5, 2, '#f2c14e') + P('M31 34a7 7 0 0 1 14 0z', '#f2c14e') + R(30, 34, 16, 3, 1.5, '#e0a92e') + C(38, 25, 1.8, '#f2c14e'),
   trash: R(1.5, 1.5, 45, 45, 5, '#7a8199') + P('M13 14h22l-2 28H15z', '#aab2c8') + R(10, 10, 28, 5, 2, '#8d97ab') + P('M20 10V7h8v3M19 20l1 16M24 20v16M29 20l-1 16', 'none'),
   wall: R(0, 0, 48, 48, 0, '#fbf6ea', ' stroke="none"') + R(1, 1, 46, 46, 2, 'none', ' stroke="#9fb4e0" stroke-width="1.2"') +
     P('M24 8c4 6 4 10 0 16-4-6-4-10 0-16zM24 40c4-6 4-10 0-16-4 6-4 10 0 16zM8 24c6-4 10-4 16 0-6 4-10 4-16 0zM40 24c-6-4-10-4-16 0 6 4 10 4 16 0z', '#1f3c88', ' stroke="none"') +
