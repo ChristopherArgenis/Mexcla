@@ -4,6 +4,7 @@ import * as E from './core/economy.js';
 import { money } from './core/rng.js';
 import { titleScreen } from './ui/title.js';
 import { music } from './ui/audio.js';
+import { ensureLook } from './data/outfits.js';
 import { mapScreen } from './ui/map.js';
 import { officeScreen } from './ui/office.js';
 import { serviceScreen } from './ui/service.js';
@@ -25,7 +26,11 @@ export const app = {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); } catch { /* almacenamiento lleno o bloqueado */ }
   },
   load() {
-    try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; }
+    try {
+      const st = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (st) ensureLook(st);
+      return st;
+    } catch { return null; }
   },
   hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } },
   clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch { /* sin almacenamiento */ } },

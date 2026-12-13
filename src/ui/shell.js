@@ -8,7 +8,7 @@ import { regionIngredients } from '../data/regions.js';
 
 export const SECTIONS = [
   { group: 'Negocio', items: [['operacion', 'Operación'], ['abasto', 'Abastecimiento'], ['inventario', 'Inventario']] },
-  { group: 'Cocina', items: [['cartas', 'Cartas'], ['mejoras', 'Mejoras'], ['cuadrilla', 'Cuadrilla']] },
+  { group: 'Cocina', items: [['cartas', 'Cartas'], ['mejoras', 'Mejoras'], ['cuadrilla', 'Cuadrilla'], ['chef', 'Mi chef']] },
   { group: 'Expansión', items: [['red', 'Sucursales'], ['analitica', 'Analítica']] },
 ];
 

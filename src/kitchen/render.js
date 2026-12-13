@@ -408,41 +408,52 @@ function drawAgent(k, ctx, a, S) {
   ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.ellipse(sx, sy, 22.5, 14.5, 0, 0, Math.PI * 2); ctx.stroke();
   const by = sy - 16 - bob;
-  ctx.lineWidth = 2.5;
-  // Cuerpo con mandil
-  ctx.fillStyle = a.color;
-  ctx.beginPath(); ctx.ellipse(sx, by, 14, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  if (a.fy >= 0) {
-    ctx.fillStyle = '#fff';
-    rr(ctx, sx - 7, by - 6, 14, 18, 4); ctx.fill(); ctx.stroke();
-  }
-  // Brazos hacia donde mira
-  ctx.fillStyle = SKINS[a.name] || '#e0ac7e';
-  for (const s of [-1, 1]) {
-    ctx.beginPath(); ctx.arc(sx + s * 13 + a.fx * 4, by + 2 + a.fy * 3, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  }
-  // Cabeza
-  const hy = by - 20;
-  ctx.fillStyle = SKINS[a.name] || '#e0ac7e';
-  ctx.beginPath(); ctx.arc(sx, hy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  if (a.fy < 0) {
-    ctx.fillStyle = '#3a2418';
-    ctx.beginPath(); ctx.arc(sx, hy + 1, 9, 0, Math.PI * 2); ctx.fill();
+  const img = k.chefImgs?.get(a);
+  if (img && img.complete && img.naturalWidth) {
+    // Chef con su atuendo (SVG): pies sobre el aro; se voltea hacia donde camina.
+    const H = 68, W = H * 120 / 170;
+    const top = sy + 3 - H * 162 / 170 - bob;
+    ctx.save();
+    if (a.fx < 0) { ctx.translate(sx, 0); ctx.scale(-1, 1); ctx.translate(-sx, 0); }
+    ctx.drawImage(img, sx - W / 2, top, W, H);
+    ctx.restore();
   } else {
-    ctx.fillStyle = INK;
+    ctx.lineWidth = 2.5;
+    // Cuerpo con mandil
+    ctx.fillStyle = a.color;
+    ctx.beginPath(); ctx.ellipse(sx, by, 14, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (a.fy >= 0) {
+      ctx.fillStyle = '#fff';
+      rr(ctx, sx - 7, by - 6, 14, 18, 4); ctx.fill(); ctx.stroke();
+    }
+    // Brazos hacia donde mira
+    ctx.fillStyle = SKINS[a.name] || '#e0ac7e';
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(sx + s * 13 + a.fx * 4, by + 2 + a.fy * 3, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    // Cabeza
+    const hy = by - 20;
+    ctx.fillStyle = SKINS[a.name] || '#e0ac7e';
+    ctx.beginPath(); ctx.arc(sx, hy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (a.fy < 0) {
+      ctx.fillStyle = '#3a2418';
+      ctx.beginPath(); ctx.arc(sx, hy + 1, 9, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(sx + a.fx * 4 - 4, hy + 1 + a.fy * 2, 1.9, 0, Math.PI * 2);
+      ctx.arc(sx + a.fx * 4 + 4, hy + 1 + a.fy * 2, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Gorro de chef
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = INK;
     ctx.beginPath();
-    ctx.arc(sx + a.fx * 4 - 4, hy + 1 + a.fy * 2, 1.9, 0, Math.PI * 2);
-    ctx.arc(sx + a.fx * 4 + 4, hy + 1 + a.fy * 2, 1.9, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(sx - 9, hy - 6);
+    ctx.bezierCurveTo(sx - 17, hy - 24, sx - 2, hy - 28, sx, hy - 20);
+    ctx.bezierCurveTo(sx + 2, hy - 28, sx + 17, hy - 24, sx + 9, hy - 6);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   }
-  // Gorro de chef
-  ctx.fillStyle = '#fff';
-  ctx.strokeStyle = INK;
-  ctx.beginPath();
-  ctx.moveTo(sx - 9, hy - 6);
-  ctx.bezierCurveTo(sx - 17, hy - 24, sx - 2, hy - 28, sx, hy - 20);
-  ctx.bezierCurveTo(sx + 2, hy - 28, sx + 17, hy - 24, sx + 9, hy - 6);
-  ctx.closePath(); ctx.fill(); ctx.stroke();
   // Lo que carga, frente a él
   if (a.held) drawItem(k, ctx, a.held, sx + a.fx * 16, by - 2 + Math.max(0, a.fy) * 6, 24, S);
   // Nombre

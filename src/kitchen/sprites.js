@@ -53,7 +53,7 @@ const ART = {
   phone: R(16, 8, 16, 30, 4, '#22252e') + R(19, 12, 10, 20, 1, '#7fb2ff', ' stroke="none"'),
 };
 
-function toImg(svg) {
+export function toImg(svg) {
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   return img;

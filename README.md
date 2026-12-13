@@ -18,6 +18,8 @@ Flujo de un platillo: caja de insumo → estación(es) de proceso → plato con 
 
 **Arte:** cada uno de los 99 platillos tiene ilustración propia con aspecto real (`src/ui/dishes.js`), y la cocina tiene efectos vivos (`src/kitchen/fx.js`): flamas, aceite que salpica, vapor y burbujas, cuchillo picando, humo al quemarse, el platillo que rebota al completarse, monedas al servir y rachas.
 
+**Mi chef:** en la oficina (Cocina → Mi chef) eliges tono de piel, cabello y atuendo; así sales a la cocina. Hay 13 atuendos (`src/data/outfits.js`): los trajes típicos se ganan abriendo fonda en su estado (charro, china poblana, tehuana, jarocha, jarocho, huipil, rarámuri), la guayabera y el traje de gala se compran, el smoking y el vestido de noche piden 80 de reputación y el chef ejecutivo llega con la primera franquicia.
+
 ## Pruebas
 
 ```bash

@@ -7,7 +7,9 @@ import { Kitchen } from '../kitchen/kitchen.js';
 import { Chatter } from '../kitchen/chatter.js';
 import { INGREDIENTS, PROCESSES } from '../data/ingredients.js';
 import { MONTHS } from '../data/regions.js';
-import { loadSprites, stationSvg } from '../kitchen/sprites.js';
+import { loadSprites, stationSvg, toImg } from '../kitchen/sprites.js';
+import { chefSvg } from './chefArt.js';
+import { ensureLook } from '../data/outfits.js';
 import { VIEW, drawKitchen, paintBackdrop, screenToTile } from '../kitchen/render.js';
 import { KitchenFx } from '../kitchen/fx.js';
 import { ingSvg, dishArt } from './art.js';
@@ -66,6 +68,12 @@ export function serviceScreen(app, params) {
   const sprites = loadSprites(reg.dishes.map((d) => d.n));
   kitchen.visual = new KitchenFx();
   kitchen.sprites = sprites;
+  // Cada quien con su ropa: el jugador con su look; los cocineros con filipina y mandil de su color.
+  const look = ensureLook(s);
+  const BOT_LOOK = [{ skin: 'canela', hair: 'negro' }, { skin: 'morena', hair: 'castano' }];
+  kitchen.chefImgs = new Map(kitchen.agents.map((ag, i) => [ag, toImg(chefSvg(ag.isBot
+    ? { outfit: 'chef', apron: ag.color, ...BOT_LOOK[(i - 1) % 2] }
+    : { ...look, apron: ag.color }, 170))]));
   app.kitchen = kitchen; // depuración desde la consola: mexcla.kitchen
 
   // Lienzo nítido en pantallas densas; el escenario fijo se pinta una vez en otro lienzo.

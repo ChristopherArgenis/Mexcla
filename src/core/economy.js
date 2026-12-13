@@ -4,6 +4,7 @@ import { INGREDIENTS } from '../data/ingredients.js';
 import { REGION_BY_ID, regionIngredients, MONTHS, FESTIVE } from '../data/regions.js';
 import { SUPPLIERS } from '../data/regions.js';
 import { createCrew } from './crew.js';
+import { defaultLook } from '../data/outfits.js';
 import { hash01, rand, clamp, round5, money } from './rng.js';
 
 export const DAYS = 30; // días 1-29 administrativos, día 30 = servicio festivo
@@ -52,6 +53,7 @@ export function newGame(seed = Math.floor(Math.random() * 1e9), settings = {}) {
     globalMonth: 1,
     level: 1,
     crew: createCrew(),
+    look: defaultLook(),
     branches: [],
     active: null,
     loan: null,

@@ -11,7 +11,7 @@ import { MONTHS, regionIngredients, REGION_BY_ID } from '../data/regions.js';
 import { TIERS, TIER_XP, FEATURES, RANKS } from '../core/crew.js';
 
 const SKINS = ['#c98a5c', '#a8704a'];
-const ICON_KEY = { abasto: 'abasto', inventario: 'inventario', cartas: 'cartas', mejoras: 'mejoras', cuadrilla: 'cuadrilla', red: 'red', analitica: 'analitica' };
+const ICON_KEY = { abasto: 'abasto', inventario: 'inventario', cartas: 'cartas', mejoras: 'mejoras', cuadrilla: 'cuadrilla', chef: 'chef', red: 'red', analitica: 'analitica' };
 
 // ───────── Piezas comunes ─────────
 export function secHead(tab, group, title, ...right) {
