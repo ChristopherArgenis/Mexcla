@@ -72,6 +72,17 @@ export function music(name) {
   if (name && ready()) startTrack(name);
 }
 
+// Baja la música mientras habla el narrador del video de bienvenida.
+let ducked = false;
+export function duckMusic(on) {
+  ducked = on;
+  if (!ensure()) return;
+  const now = ctx.currentTime;
+  musicBus.gain.cancelScheduledValues(now);
+  musicBus.gain.setValueAtTime(musicBus.gain.value, now);
+  musicBus.gain.linearRampToValueAtTime(prefs.music ? (on ? 0.1 : 0.42) : 0, now + 0.6);
+}
+
 function stopTrack() {
   if (!track) return;
   const t = track;
@@ -197,7 +208,7 @@ export function setPref(key, on) {
   savePrefs();
   if (ensure()) {
     const bus = key === 'music' ? musicBus : sfxBus;
-    bus.gain.setTargetAtTime(on ? (key === 'music' ? 0.42 : 0.9) : 0, ctx.currentTime, 0.08);
+    bus.gain.setTargetAtTime(on ? (key === 'music' ? (ducked ? 0.1 : 0.42) : 0.9) : 0, ctx.currentTime, 0.08);
   }
   listeners.forEach((fn) => fn(prefs));
 }

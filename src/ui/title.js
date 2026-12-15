@@ -1,22 +1,52 @@
+// Menú de inicio en papel recortado: papel picado, logo de letras recortadas y la fonda con su gente.
 import { h, modal } from './dom.js';
+import { picado, star, sun } from './intro.js';
+import { chefSvg } from './chefArt.js';
+import { realDishSvg } from './dishes.js';
+import { money } from '../core/rng.js';
+import { REGION_BY_ID, MONTHS } from '../data/regions.js';
 
 const DURATIONS = [
-  { s: 300, n: 'Corto · 5 min' },
-  { s: 480, n: 'Normal · 8 min' },
-  { s: 600, n: 'Largo · 10 min' },
+  { s: 300, n: 'Corto', t: '5 min' },
+  { s: 480, n: 'Normal', t: '8 min' },
+  { s: 600, n: 'Largo', t: '10 min' },
 ];
+const LETTERS = [['M', '#e4007c'], ['E', '#f2c14e'], ['X', '#2fa84f'], ['C', '#f28c28'], ['L', '#9b5de5'], ['A', '#1fb5c9']];
+
+// La fachada de la fonda, recortada en capas (sin contorno, con sombra de papel).
+const facade = () => `<svg viewBox="0 0 560 420" width="560" height="420" class="tt-facade">
+  <rect x="30" y="120" width="500" height="300" fill="#fff6e6"/>
+  <rect x="30" y="380" width="500" height="40" fill="#c65d3b"/>
+  ${Array.from({ length: 10 }, (_, i) => `<path d="M${30 + i * 50} 120h50v34a25 25 0 0 1-50 0z" fill="${i % 2 ? '#fff6e6' : '#e4007c'}"/>`).join('')}
+  <rect x="10" y="96" width="540" height="30" fill="#e4007c"/>
+  <rect x="120" y="20" width="320" height="70" rx="8" fill="#2fa84f"/>
+  <text x="280" y="68" text-anchor="middle" font-family="Lilita One" font-size="34" fill="#fff6e6">FONDA MEXCLA</text>
+  <rect x="64" y="200" width="120" height="110" fill="#1fb5c9"/><path d="M64 255h120M124 200v110" stroke="#fff6e6" stroke-width="8"/>
+  <rect x="376" y="200" width="120" height="110" fill="#1fb5c9"/><path d="M376 255h120M436 200v110" stroke="#fff6e6" stroke-width="8"/>
+  <path d="M220 420V230a60 60 0 0 1 120 0v190z" fill="#1f3c88"/>
+  ${[90, 150, 410, 470].map((x) => `<circle cx="${x}" cy="326" r="13" fill="#f28c28"/><path d="M${x - 16} 340h32l-5 22h-22z" fill="#c65d3b"/>`).join('')}
+</svg>`;
+
+function saveInfo(app) {
+  const st = app.hasSave() ? app.load() : null;
+  const a = st?.active;
+  if (!st) return null;
+  const where = a ? `${REGION_BY_ID[a.regionId]?.n || a.regionId} · ${MONTHS[(a.month || 1) - 1]}, día ${a.day}` : 'En el mapa';
+  return { where, cash: money(st.capital || 0), look: st.look };
+}
 
 export function titleScreen(app) {
   let shift = 480;
-  const durButtons = DURATIONS.map((d) => {
-    const b = h('button.small' + (d.s === shift ? '' : '.sec'), {
-      onclick: () => {
-        shift = d.s;
-        durButtons.forEach((x, i) => { x.className = 'small' + (DURATIONS[i].s === shift ? '' : ' sec'); });
-      },
-    }, d.n);
-    return b;
-  });
+  const info = saveInfo(app);
+  const look = info?.look || {};
+
+  const durButtons = DURATIONS.map((d) => h(`button.tt-chip${d.s === shift ? '.on' : ''}`, {
+    onclick: (e) => {
+      shift = d.s;
+      durButtons.forEach((x, i) => x.classList.toggle('on', DURATIONS[i].s === shift));
+      e.currentTarget.blur();
+    },
+  }, h('b', {}, d.n), h('small', {}, d.t)));
 
   const start = () => {
     if (app.hasSave()) {
@@ -30,21 +60,35 @@ export function titleScreen(app) {
     } else app.newGame({ shiftSeconds: shift });
   };
 
-  return h('div.screen.title-screen', {},
-    h('div.logo-big', {}, 'Mex', h('span', {}, 'cla')),
-    h('div.tag', {}, 'De una fonda regional a una red de franquicias interestatales. Aquí los cajones no son infinitos: si no compraste jitomate, no hay salsa.'),
-    h('div.row', { style: { justifyContent: 'center' } },
-      h('button.big.rosa', { onclick: start }, 'Nueva partida'),
-      app.hasSave() ? h('button.big.sec', { onclick: () => app.continueGame() }, 'Continuar') : null),
-    h('div.card', { style: { maxWidth: '640px', textAlign: 'left' } },
-      h('h3', {}, 'Duración del día de servicio (8:00 AM – 4:00 PM)'),
-      h('div.row', {}, durButtons),
-      h('h3', { style: { marginTop: '14px' } }, 'Controles en cocina'),
-      h('div.keys', { style: { opacity: 1, fontSize: '14px' } },
-        h('div', {}, h('kbd', {}, 'W A S D'), ' / ', h('kbd', {}, 'flechas'), ' mover al chef'),
-        h('div', {}, h('kbd', {}, 'E'), ' / ', h('kbd', {}, 'Espacio'), ' tomar, dejar, cortar y moler'),
-        h('div', {}, 'Clic o toque en una estación: el chef camina hasta ella y actúa'),
-        h('div', {}, h('kbd', {}, 'Esc'), ' pausa'))),
-    h('p.muted', { style: { fontSize: '12px' } }, 'Vertical slice v0.1 · 33 regiones · Guardado automático en este navegador'),
+  const scene = h('div.tt-scene', {
+    html: `${facade()}
+      <span class="tt-p tt-me">${chefSvg({ ...look }, 250)}</span>
+      <span class="tt-p tt-lupe">${chefSvg({ outfit: 'chef', apron: '#e4007c', skin: 'canela', hair: 'negro' }, 190)}</span>
+      <span class="tt-p tt-beto">${chefSvg({ outfit: 'chef', apron: '#1d6fb8', skin: 'morena', hair: 'castano' }, 190)}</span>
+      <span class="tt-p tt-dish">${realDishSvg('Pozole rojo', 190)}</span>
+      <i class="tt-steam"></i><i class="tt-steam" style="animation-delay:.5s;margin-left:34px"></i>`,
+  });
+
+  return h('div.screen.title-screen.tt', {},
+    h('div.tt-bg', { html: sun('#2a4fa8', '#22469a') + picado(11, 1920, 0) }),
+    h('div.tt-grid', {},
+      h('div.tt-left', {},
+        h('div.tt-logo', {}, LETTERS.map(([c, col], i) => h('span', { style: { color: col, animationDelay: `${i * 0.08}s` } }, c))),
+        h('div.tt-strip', {}, 'De una fonda de pueblo a franquicias por todo México'),
+        h('div.tt-actions', {},
+          h('button.tt-btn.rosa', { onclick: start }, h('span', { html: `<svg viewBox="0 0 60 60" width="34" height="34">${star(30, 30, 28, '#f2c14e')}</svg>` }), 'Nueva partida'),
+          info ? h('button.tt-btn.verde', { onclick: () => app.continueGame() },
+            h('span.tt-btn-txt', {}, 'Continuar', h('small', {}, `${info.where} · ${info.cash}`))) : null),
+        h('div.tt-card', {},
+          h('div.tt-row', {}, h('b', {}, 'Día de servicio'), h('small', {}, '8:00 AM – 4:00 PM, en tiempo real')),
+          h('div.tt-chips', {}, durButtons),
+          h('b.tt-sub', {}, 'En la cocina'),
+          h('div.tt-keys', {},
+            h('span', {}, h('kbd', {}, 'WASD'), h('kbd', {}, 'Flechas'), ' moverte'),
+            h('span', {}, h('kbd', {}, 'E'), h('kbd', {}, 'Espacio'), ' tomar, dejar, cortar'),
+            h('span', {}, h('kbd', {}, 'Clic'), ' ir a una estación'),
+            h('span', {}, h('kbd', {}, 'Esc'), ' pausa')))),
+      scene),
+    h('p.tt-foot', {}, '33 regiones · 99 platillos · Se guarda solo en este navegador'),
   );
 }

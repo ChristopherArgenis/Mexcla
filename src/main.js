@@ -7,11 +7,12 @@ import { music } from './ui/audio.js';
 import { ensureLook } from './data/outfits.js';
 import { mapScreen } from './ui/map.js';
 import { officeScreen } from './ui/office.js';
+import { introScreen } from './ui/intro.js';
 import { serviceScreen } from './ui/service.js';
 import { evaluationScreen, monthEndScreen, yearEndScreen, bankruptScreen } from './ui/evaluation.js';
 
 const SAVE_KEY = 'mexcla.save.v1';
-const SCREENS = { title: titleScreen, map: mapScreen, office: officeScreen, service: serviceScreen,
+const SCREENS = { title: titleScreen, intro: introScreen, map: mapScreen, office: officeScreen, service: serviceScreen,
   evaluation: evaluationScreen, monthEnd: monthEndScreen, yearEnd: yearEndScreen, bankrupt: bankruptScreen };
 
 export const app = {
@@ -82,7 +83,7 @@ export const app = {
 
   newGame(settings) {
     this.state = E.newGame(undefined, settings);
-    this.go('map');
+    this.go('intro'); // video de bienvenida en cada partida nueva; al terminar pasa al mapa
   },
   continueGame() {
     this.state = this.load();

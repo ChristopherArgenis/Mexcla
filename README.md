@@ -20,6 +20,8 @@ Flujo de un platillo: caja de insumo → estación(es) de proceso → plato con 
 
 **Mi chef:** en la oficina (Cocina → Mi chef) eliges tono de piel, cabello y atuendo; así sales a la cocina. Hay 13 atuendos (`src/data/outfits.js`): los trajes típicos se ganan abriendo fonda en su estado (charro, china poblana, tehuana, jarocha, jarocho, huipil, rarámuri), la guayabera y el traje de gala se compran, el smoking y el vestido de noche piden 80 de reputación y el chef ejecutivo llega con la primera franquicia.
 
+**Bienvenida:** cada partida nueva abre con un video de 31 s en papel recortado (`src/ui/intro.js`): voz mexicana generada con ElevenLabs (`assets/audio/intro-voz.mp3`), subtítulos sincronizados palabra por palabra y escenas que explican el juego. Cubre toda la pantalla y no se puede saltar. El menú de inicio usa el mismo estilo: papel picado, logo recortado y la fonda con tu chef.
+
 ## Pruebas
 
 ```bash
