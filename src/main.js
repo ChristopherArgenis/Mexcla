@@ -5,6 +5,7 @@ import { money } from './core/rng.js';
 import { titleScreen } from './ui/title.js';
 import { music } from './ui/audio.js';
 import { ensureLook } from './data/outfits.js';
+import { ensureTraining } from './core/crew.js';
 import { mapScreen } from './ui/map.js';
 import { officeScreen } from './ui/office.js';
 import { introScreen } from './ui/intro.js';
@@ -29,7 +30,7 @@ export const app = {
   load() {
     try {
       const st = JSON.parse(localStorage.getItem(SAVE_KEY));
-      if (st) ensureLook(st);
+      if (st) { ensureLook(st); ensureTraining(st.crew); }
       return st;
     } catch { return null; }
   },

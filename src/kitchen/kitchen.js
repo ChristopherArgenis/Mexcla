@@ -46,6 +46,8 @@ export class Kitchen {
     this.manualSpeed = 1.1 ** (opts.upgrades.cuchillos || 0);
     this.autoSpeed = 1.05 ** (opts.upgrades.estufa || 0);
     this.patienceMult = 1.05 ** (opts.upgrades.servicio || 0);
+    // Tope de comandas en marcha (aceptadas y sin servir): más de esto sería un caos en una fonda chica.
+    this.maxOrders = opts.maxOrders || Infinity;
     this.res = { served: 0, cancelled: 0, revenue: 0, tips: 0, cogs: 0, mermaValue: 0, mermaUnits: 0,
       outcomes: [], stockouts: new Set(), used: {}, log: [] };
 
@@ -141,6 +143,17 @@ export class Kitchen {
   }
 
   callingOrders() { return this.orders.filter((o) => o.status === 'calling'); }
+  // La estación de ese tipo más cercana al agente (hay dos espacios de ventanilla).
+  nearest(agent, kind) {
+    let best = null, bd = Infinity;
+    for (const st of this.stations) {
+      if (st.kind !== kind) continue;
+      const d = Math.hypot(st.x + 0.5 - agent.x, st.y + 0.5 - agent.y);
+      if (d < bd) { bd = d; best = st; }
+    }
+    return best;
+  }
+  kitchenFull() { return this.activeOrders().length >= this.maxOrders; }
 
   // El chef toma la orden del cliente que más lleva esperando.
   takeOrder(o = this.callingOrders()[0]) {
@@ -288,6 +301,7 @@ export class Kitchen {
     }
     if (k === 'register') {
       if (agent.isBot) return { ok: false, msg: 'Sólo el chef toma órdenes' };
+      if (this.callingOrders().length && this.kitchenFull()) return { ok: false, msg: `Cocina llena: ${this.maxOrders} comandas en marcha. Entrega una primero` };
       const o = this.takeOrder();
       if (!o) return { ok: false, msg: 'No hay clientes esperando' };
       return { ok: true, msg: o.status === 'cancelled' ? 'No alcanza el insumo' : `Orden #${o.id}: ${o.dish.n}` };
@@ -512,9 +526,9 @@ export function autoChef(k, dt, react = 0.6) {
   if (p.think > 0) return;
   p.think = react;
   const go = (st) => k.handleClick({ x: st.x + 0.5, y: st.y + 0.5 });
-  if (p.held && p.held.plate) return go(k.stations.find((s) => s.kind === 'window'));
+  if (p.held && p.held.plate) return go(k.nearest(p, 'window'));
   if (p.held) return go(k.stations.find((s) => s.kind === 'trash'));
-  if (k.callingOrders().length) return go(k.stations.find((s) => s.kind === 'register'));
+  if (k.callingOrders().length && !k.kitchenFull()) return go(k.stations.find((s) => s.kind === 'register'));
   const ready = k.plates.find((pl) => pl.order && !pl.carried && pl.order.comps.every((c) => c.filled));
   if (ready) return go(ready);
 }

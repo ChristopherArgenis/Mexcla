@@ -914,3 +914,35 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .bd-handle { position: absolute; right: 9px; top: 50%; width: 10px; height: 90px; margin-top: -45px; border-radius: 8px; background: linear-gradient(90deg, #8d97ab, #c9d2e3); border: 2.5px solid var(--azul-osc); }
 .bd-empty { margin: 12px; font-weight: 800; color: var(--gris); }
 @media (max-width: 1100px) { .bd { grid-template-columns: 1fr; } }
+.tk.call.full { background: #fff7e6; border-color: var(--naranja); box-shadow: 0 4px 0 #a35a00; }
+.tk.call.full small { color: #a35a00; font-weight: 900; }
+.hud-cap { margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #f2c14e; color: var(--azul-osc); font-weight: 900; }
+
+/* ───────── Mejoras: pestañas y entrenamiento de la cuadrilla ───────── */
+.up-tabs { display: flex; gap: 12px; margin: 0 0 16px; }
+.up-tab { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 10px 22px; background: #fff; color: var(--azul-osc); border-radius: 14px; }
+.up-tab b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 22px; }
+.up-tab small { font-weight: 800; color: var(--gris); }
+.up-tab.on { background: var(--azul); color: #fff; } .up-tab.on small { color: #c8d6ff; }
+.tr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 18px; }
+.tr-card { display: grid; grid-template-columns: 170px minmax(0, 1fr); background: var(--papel); border: 3px solid var(--azul-osc); border-radius: 20px; box-shadow: 0 6px 0 var(--azul-osc); overflow: hidden; }
+.tr-who { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 12px 6px; text-align: center; border-right: 3px solid var(--azul-osc);
+  background: radial-gradient(circle at 50% 35%, #fff 0, color-mix(in srgb, var(--c) 22%, #fff) 70%); }
+.tr-who b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 24px; color: var(--c); }
+.tr-who small { font-weight: 800; color: var(--gris); font-size: 12px; }
+.tr-face { animation: boil .7s steps(2) infinite; }
+.tr-rows { display: flex; flex-direction: column; }
+.tr-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 112px; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 2px dashed var(--linea); }
+.tr-row:last-child { border-bottom: 0; }
+.tr-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #fff6e6; border: 2px solid var(--azul-osc); }
+.tr-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tr-info b { font-size: 15px; font-weight: 900; }
+.tr-info small.muted { font-size: 12px; line-height: 1.2; }
+.tr-eff { font-weight: 900; color: var(--verde-osc); white-space: nowrap; }
+.tr-info .pips span { width: 20px; height: 10px; }
+.tr-info .pips span.on { background: var(--c); }
+.tr-buy { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 6px 8px; min-height: 50px; line-height: 1.1; background: var(--verde); color: #fff; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 15px; }
+.tr-buy small { font: 900 12px Nunito, sans-serif; }
+.tr-buy.max { background: var(--oro); color: var(--azul-osc); }
+.tr-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.tr-team { margin: 28px 0 12px; font-family: "Lilita One", sans-serif; font-weight: 400; color: var(--azul); }

@@ -1,7 +1,7 @@
 // Bots de cocina: eligen tareas con una política softmax sobre rasgos lineales (pesos aprendidos
 // con las calificaciones del chef) y las ejecutan como una pequeña máquina de estados.
 import { rand } from '../core/rng.js';
-import { TIERS, memoryBonus } from '../core/crew.js';
+import { trainedTier, memoryBonus } from '../core/crew.js';
 import { PROCESSES, INGREDIENTS } from '../data/ingredients.js';
 import { adjacentFloor, findPath } from './layout.js';
 import { BOT_PACE } from './pace.js';
@@ -21,9 +21,9 @@ export class Bot {
     this.fy = 1;
     this.held = null;
     this.working = null;
-    this.tier = TIERS[def.tier] || TIERS[1];
-    this.speed = 3.3 * this.tier.speed * (1 + Math.min(def.xp, 1200) / 5000) * BOT_PACE;
-    this.skill = this.tier.speed * BOT_PACE;
+    this.tier = trainedTier(def); // nivel técnico + entrenamiento comprado
+    this.speed = 3.3 * this.tier.speed * this.tier.walk * (1 + Math.min(def.xp, 1200) / 5000) * BOT_PACE;
+    this.skill = this.tier.speed * this.tier.hands * BOT_PACE;
     this.path = [];
     this.goal = null;
     this.task = null;
@@ -210,7 +210,7 @@ export class Bot {
       return;
     }
     if (!this.held.plate) return this.abandon();
-    const win = k.stations.find((s) => s.kind === 'window');
+    const win = this.goal && this.goal.kind === 'window' ? this.goal : k.nearest(this, 'window');
     if (!this.goTo(win)) return;
     k.act(this, win);
     this.stats.deliveries++;

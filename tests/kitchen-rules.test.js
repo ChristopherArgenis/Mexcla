@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../src/core/economy.js';
+import { Kitchen } from '../src/kitchen/kitchen.js';
+import { Bot } from '../src/kitchen/bots.js';
+import { TRAINING, trainCost, ensureTraining } from '../src/core/crew.js';
+
+const kitchenFor = (s, extra = {}) => new Kitchen({
+  region: E.region(s), prices: s.active.prices, inventory: s.active.inventory, upgrades: s.active.upgrades,
+  crew: s.crew, plan: [], shiftSeconds: 480, rng: s.rng, group: E.GROUP, priceOf: (i) => E.marketPrice(s, i), ...extra,
+});
+
+test('tope de comandas: 4 en marcha los primeros meses, 5 después', () => {
+  const s = E.newGame(21);
+  E.openBranch(s, 'JAL');
+  for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 300;
+  assert.equal(E.maxOrders(s), 4);
+  const k = kitchenFor(s, { maxOrders: E.maxOrders(s) });
+  const reg = k.stations.find((st) => st.kind === 'register');
+  for (let i = 0; i < 7; i++) k.spawnOrder(i % k.dishes.length);
+  for (let i = 0; i < 7; i++) k.act(k.player, reg);
+  assert.equal(k.activeOrders().length, 4);
+  assert.equal(k.callingOrders().length, 3);
+  assert.match(k.act(k.player, reg).msg, /Cocina llena/);
+  s.active.month = 4;
+  assert.equal(E.maxOrders(s), 5);
+});
+
+test('comandero y ventanilla separados; la ventanilla tiene dos espacios', () => {
+  const s = E.newGame(22);
+  E.openBranch(s, 'OAX');
+  const k = kitchenFor(s);
+  const reg = k.stations.find((st) => st.kind === 'register');
+  const wins = k.stations.filter((st) => st.kind === 'window');
+  assert.equal(wins.length, 2);
+  assert.ok(Math.min(...wins.map((w) => Math.abs(w.x - reg.x))) >= 3, 'al menos dos barras entre recibir y entregar');
+  assert.equal(Math.abs(wins[0].x - wins[1].x), 1);
+});
+
+test('entrenar a un cocinero cobra, sube su nivel y lo hace más rápido', () => {
+  const s = E.newGame(23);
+  E.openBranch(s, 'PUE');
+  const lupe = s.crew[0];
+  const before = new Bot(lupe, kitchenFor(s), [4.5, 7.5]);
+  const cap = s.capital;
+  const cost = trainCost(lupe, 'piernas');
+  E.trainBot(s, 'b1', 'piernas');
+  E.trainBot(s, 'b1', 'manos');
+  E.trainBot(s, 'b1', 'foco');
+  assert.equal(lupe.train.piernas, 1);
+  assert.ok(s.capital < cap - cost);
+  const after = new Bot(lupe, kitchenFor(s), [4.5, 7.5]);
+  assert.ok(after.speed > before.speed);
+  assert.ok(after.skill > before.skill);
+  assert.ok(after.tier.mistake < before.tier.mistake);
+  for (let i = 1; i < TRAINING.piernas.max; i++) E.trainBot(s, 'b1', 'piernas');
+  assert.throws(() => E.trainBot(s, 'b1', 'piernas'), /máximo/);
+  const old = [{ id: 'x', name: 'Viejo' }];
+  ensureTraining(old);
+  assert.deepEqual(old[0].train, { piernas: 0, manos: 0, cabeza: 0, foco: 0 });
+});

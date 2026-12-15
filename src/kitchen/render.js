@@ -496,7 +496,8 @@ function drawBubble(ctx, kind, x, y, S) {
 const SHIRTS = ['#2fa84f', '#7fb2ff', '#f28c28', '#9b5de5', '#e4007c', '#f2c14e', '#d62839'];
 const HAIR = ['#3a2418', '#1c1c1c', '#6b3e1f', '#3a2418', '#2b2b2b'];
 function drawCustomers(k, ctx) {
-  const win = k.stations.find((s) => s.kind === 'window');
+  const wins = k.stations.filter((s) => s.kind === 'window');
+  const win = wins[wins.length - 1];
   const reg = k.stations.find((s) => s.kind === 'register');
   const y = py(H) + 52;
   // Los que quieren ordenar hacen fila frente al comandero (hacia la izquierda);

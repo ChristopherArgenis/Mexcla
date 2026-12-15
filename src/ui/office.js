@@ -10,7 +10,8 @@ import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
 import { MONTHS, regionIngredients, REGION_BY_ID } from '../data/regions.js';
-import { TIERS, TIER_XP, FEATURES, RANKS } from '../core/crew.js';
+import { TIERS, TIER_XP, FEATURES, RANKS, TRAINING, trainLevel, trainCost, ensureTraining } from '../core/crew.js';
+import { chefSvg } from './chefArt.js';
 
 
 export function officeScreen(app, params) {
@@ -255,26 +256,81 @@ function upEffect(s, key, lvl) {
   }
 }
 
-function mejoras(app) {
+// Íconos de entrenamiento (SVG, se ven igual en cualquier equipo).
+const TRAIN_ICON = {
+  piernas: '<path d="M8 6c4 0 6 3 6 8v10h12c4 0 6 2 6 5v3H8z" fill="#f28c28" stroke="#0d1a40" stroke-width="2.5" stroke-linejoin="round"/><path d="M8 26h24M14 18h5M14 22h5" stroke="#0d1a40" stroke-width="2.5"/><path d="M2 12h4M0 18h6M2 24h4" stroke="#5fd38a" stroke-width="3" stroke-linecap="round"/>',
+  manos: '<path d="M6 30L24 12l4 4-18 18z" fill="#c9d2e3" stroke="#0d1a40" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 12l6-6 4 4-6 6z" fill="#8a5a2e" stroke="#0d1a40" stroke-width="2.5" stroke-linejoin="round"/><circle cx="12" cy="28" r="1.5" fill="#0d1a40"/>',
+  cabeza: '<path d="M18 4c-8 0-13 5-13 12 0 4 2 7 5 9v7h14v-5h4l2-6-3-3c0-8-4-14-9-14z" fill="#ff9fc8" stroke="#0d1a40" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 12c2-2 5-2 6 0M16 18c2-2 5-2 6 0" stroke="#0d1a40" stroke-width="2" stroke-linecap="round"/>',
+  foco: '<circle cx="18" cy="18" r="14" fill="#fff" stroke="#0d1a40" stroke-width="2.5"/><circle cx="18" cy="18" r="9" fill="#e4007c" stroke="#0d1a40" stroke-width="2"/><circle cx="18" cy="18" r="4" fill="#fff" stroke="#0d1a40" stroke-width="2"/><path d="M18 18L32 4" stroke="#0d1a40" stroke-width="2.5"/><path d="M28 4h4v4" stroke="#0d1a40" stroke-width="2.5" fill="none"/>',
+};
+const TRAIN_EFFECT = {
+  piernas: (l) => `Camina ${(1.07 ** l).toFixed(2)}x`,
+  manos: (l) => `Trabaja ${(1.07 ** l).toFixed(2)}x`,
+  cabeza: (l) => `Dudas ${Math.round((1 - 0.75 ** l) * 100)}% menos`,
+  foco: (l) => `Errores ${Math.round((1 - 0.78 ** l) * 100)}% menos`,
+};
+const BOT_LOOK = { b1: { skin: 'canela', hair: 'negro' }, b2: { skin: 'morena', hair: 'castano' } };
+
+function upCard(app, key) {
   const s = app.state;
   const a = s.active;
+  const u = E.UPGRADES[key];
+  const lvl = E.upLevel(a, key);
+  const cost = E.upgradeCost(s, key);
+  const maxed = lvl >= u.max;
+  const [eff, note] = upEffect(s, key, lvl);
+  return h('div.up-card', {},
+    h('div.up-art', { style: { background: UP_BG[key] } }, h('span.flota-y', { html: upgradeSvg(key, 84) }), h('b', {}, `Nivel ${lvl}/${u.max}`)),
+    h('div.up-body', {},
+      h('h3', {}, u.n),
+      h('p.muted', {}, u.desc),
+      h('div.pips', {}, Array.from({ length: u.max }, (_, i) => h(`span${i < lvl ? '.on' : ''}`))),
+      h('div.up-eff', {}, h('b', {}, eff), h('small', {}, note)),
+      h('div.grow'),
+      h(`button.up-buy${maxed ? '.max' : ''}`, { disabled: maxed || s.capital < cost, onclick: () => { E.buyUpgrade(s, key); app.refresh(); } },
+        maxed ? 'AL MÁXIMO ★' : `INSTALAR · ${money(cost)}`)));
+}
+
+function trainCard(app, bot) {
+  const s = app.state;
+  ensureTraining(s.crew);
+  const spent = Object.keys(TRAINING).reduce((t, k) => t + trainLevel(bot, k), 0);
+  return h('div.tr-card', { style: { '--c': bot.color } },
+    h('div.tr-who', {},
+      h('span.tr-face', { html: chefSvg({ outfit: 'chef', apron: bot.color, ...(BOT_LOOK[bot.id] || {}) }, 150) }),
+      h('b', {}, bot.name), h('small', {}, `${RANKS[bot.tier]} · ${spent}/20 entrenamientos`)),
+    h('div.tr-rows', {}, Object.entries(TRAINING).map(([key, t]) => {
+      const lvl = trainLevel(bot, key);
+      const maxed = lvl >= t.max;
+      const cost = trainCost(bot, key);
+      return h('div.tr-row', {},
+        h('span.tr-ico', { html: `<svg viewBox="0 0 36 36" width="40" height="40">${TRAIN_ICON[key]}</svg>` }),
+        h('div.tr-info', {},
+          h('b', {}, t.n),
+          h('small.muted', {}, t.desc),
+          h('div.tr-line', {}, h('div.pips', {}, Array.from({ length: t.max }, (_, i) => h(`span${i < lvl ? '.on' : ''}`))),
+            h('small.tr-eff', {}, maxed ? TRAIN_EFFECT[key](lvl) : `${TRAIN_EFFECT[key](lvl)} → ${TRAIN_EFFECT[key](lvl + 1).replace(/^\S+ /, '')}`))),
+        h(`button.tr-buy${maxed ? '.max' : ''}`, {
+          disabled: maxed || s.capital < cost,
+          onclick: () => { try { E.trainBot(s, bot.id, key); } catch (e) { return; } app.refresh(); },
+        }, maxed ? '★ MÁX' : [h('span', {}, 'ENTRENAR'), h('small', {}, money(cost))]));
+    })));
+}
+
+function mejoras(app, params = {}) {
+  const s = app.state;
+  const sub = params.sub === 'fonda' ? 'fonda' : 'cuadrilla';
+  const fondaKeys = Object.keys(E.UPGRADES).filter((k) => k !== 'capacitacion');
+  const tabs = h('div.up-tabs', {},
+    [['cuadrilla', 'Cuadrilla', 'Entrena a cada cocinero'], ['fonda', 'Fonda', 'Equipo y local']].map(([id, n, d]) =>
+      h(`button.up-tab${sub === id ? '.on' : ''}`, { onclick: () => app.go('office', { tab: 'mejoras', sub: id }) }, h('b', {}, n), h('small', {}, d))));
+  const body = sub === 'cuadrilla'
+    ? h('div.tr-wrap', {},
+      h('div.tr-grid', {}, s.crew.map((b) => trainCard(app, b))),
+      h('h2.tr-team', {}, 'Para toda la cuadrilla'),
+      h('div.up-grid', {}, upCard(app, 'capacitacion')))
+    : h('div.up-grid', {}, fondaKeys.map((k) => upCard(app, k)));
   return h('div.sec', {},
-    secHead('mejoras', 'Cocina', 'Mejoras', chip(`${Object.keys(E.UPGRADES).length} mejoras reales, sin multiplicadores mágicos`, 'line')),
-    h('div.up-grid', {}, Object.entries(E.UPGRADES).map(([key, u]) => {
-      const lvl = E.upLevel(a, key);
-      const cost = E.upgradeCost(s, key);
-      const maxed = lvl >= u.max;
-      const [eff, note] = upEffect(s, key, lvl);
-      return h('div.up-card', {},
-        h('div.up-art', { style: { background: UP_BG[key] } }, h('span.flota-y', { html: upgradeSvg(key, 84) }), h('b', {}, `Nivel ${lvl}/${u.max}`)),
-        h('div.up-body', {},
-          h('h3', {}, u.n),
-          h('p.muted', {}, u.desc),
-          h('div.pips', {}, Array.from({ length: u.max }, (_, i) => h(`span${i < lvl ? '.on' : ''}`))),
-          h('div.up-eff', {}, h('b', {}, eff), h('small', {}, note)),
-          h('div.grow'),
-          h(`button.up-buy${maxed ? '.max' : ''}`, { disabled: maxed || s.capital < cost, onclick: () => { E.buyUpgrade(s, key); app.refresh(); } },
-            maxed ? 'AL MÁXIMO ★' : `INSTALAR · ${money(cost)}`)));
-    })),
-  );
+    secHead('mejoras', 'Cocina', 'Mejoras', chip(sub === 'cuadrilla' ? 'Lo entrenado se queda con ellos en todas tus fondas' : `${fondaKeys.length} mejoras reales, sin multiplicadores mágicos`, 'line')),
+    tabs, body);
 }

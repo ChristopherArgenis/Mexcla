@@ -21,10 +21,41 @@ export const TIER_XP = [0, 0, 160, 420, 850];
 // Rangos que ve el jugador para cada nivel técnico.
 export const RANKS = ['', 'Novato', 'Ayudante', 'Cocinero', 'Chef'];
 
+// Entrenamiento de cada cocinero (se compra en Mejoras → Cuadrilla). Nivel 0 a 5 por rasgo.
+export const TRAINING = {
+  piernas: { n: 'Rapidez', desc: 'Camina más rápido entre estaciones.', base: 2500, max: 5, mult: 1.07 },
+  manos: { n: 'Destreza', desc: 'Corta, muele y emplata más rápido.', base: 3000, max: 5, mult: 1.07 },
+  cabeza: { n: 'Inteligencia', desc: 'Elige mejor qué hacer y duda menos.', base: 3500, max: 5, mult: 0.85 },
+  foco: { n: 'Concentración', desc: 'Menos derrames y menos distracciones con el celular.', base: 3000, max: 5, mult: 0.78 },
+};
+export const trainLevel = (bot, key) => (bot.train && bot.train[key]) || 0;
+export const trainCost = (bot, key) => Math.round(TRAINING[key].base * 1.6 ** trainLevel(bot, key) / 100) * 100;
+// Partidas viejas: la cuadrilla sin entrenamiento arranca en cero.
+export function ensureTraining(crew) {
+  for (const b of crew || []) {
+    b.train = b.train || {};
+    for (const k of Object.keys(TRAINING)) b.train[k] = b.train[k] || 0;
+  }
+  return crew;
+}
+// Rasgos efectivos de un cocinero: su nivel técnico ajustado por lo entrenado.
+export function trainedTier(def) {
+  const base = TIERS[def.tier] || TIERS[1];
+  const lv = (k) => trainLevel(def, k);
+  return {
+    ...base,
+    walk: TRAINING.piernas.mult ** lv('piernas'),
+    hands: TRAINING.manos.mult ** lv('manos'),
+    temp: base.temp * TRAINING.cabeza.mult ** lv('cabeza'),
+    hesitate: base.hesitate * 0.75 ** lv('cabeza'),
+    mistake: base.mistake * TRAINING.foco.mult ** lv('foco'),
+  };
+}
+
 export function createCrew() {
   return [
-    { id: 'b1', name: 'Lupita', color: '#e4007c', w: [...DEFAULT_W], xp: 0, tier: 1, memory: [], ratings: [] },
-    { id: 'b2', name: 'Beto', color: '#1d6fb8', w: [...DEFAULT_W], xp: 0, tier: 1, memory: [], ratings: [] },
+    { id: 'b1', name: 'Lupita', color: '#e4007c', w: [...DEFAULT_W], xp: 0, tier: 1, memory: [], ratings: [], train: { piernas: 0, manos: 0, cabeza: 0, foco: 0 } },
+    { id: 'b2', name: 'Beto', color: '#1d6fb8', w: [...DEFAULT_W], xp: 0, tier: 1, memory: [], ratings: [], train: { piernas: 0, manos: 0, cabeza: 0, foco: 0 } },
   ];
 }
 

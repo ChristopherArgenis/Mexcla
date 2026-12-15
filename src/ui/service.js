@@ -56,6 +56,7 @@ export function serviceScreen(app, params) {
     upgrades: a.upgrades,
     crew: s.crew,
     plan: E.planOrders(s, kind),
+    maxOrders: E.maxOrders(s),
     shiftSeconds: s.settings.shiftSeconds * (kind === 'domingo' ? E.SUNDAY_SHIFT : 1),
     rng: s.rng,
     group: E.GROUP,
@@ -92,8 +93,9 @@ export function serviceScreen(app, params) {
   const emptyTk = h('div.tk.empty', {}, h('b', {}, title), h('small', {}, 'Sin comandas por ahora. Cuando llegue un cliente, recíbelo en el comandero (la barra rosa con campana).'));
   const callBar = h('i', {});
   const callTxt = h('b', {});
+  const callSub = h('small', {}, 'Recíbelos en el comandero');
   const callTk = h('div.tk.call', { style: { display: 'none' } }, h('div.tk-bar', {}, callBar),
-    h('div.call-in', {}, h('span.call-bell', { html: ICONS.bell }), h('div', {}, callTxt, h('small', {}, 'Recíbelos en el comandero'))));
+    h('div.call-in', {}, h('span.call-bell', { html: ICONS.bell }), h('div', {}, callTxt, callSub)));
   const tickets = h('div.tk-row', {}, callTk, emptyTk);
   // Globos de diálogo de la cuadrilla (encima de cada cocinero).
   const talk = h('div.ov-talk', {});
@@ -227,7 +229,8 @@ export function serviceScreen(app, params) {
     coinVal.textContent = money(r.revenue + r.tips);
     coinSub.innerHTML = '';
     coinSub.append(h('span', { html: ICONS.ok }), h('b', {}, r.served), h('span', { html: ICONS.no }), h('b', {}, r.cancelled),
-      h('span', { html: ICONS.bell }), h('b', {}, kitchen.o.plan.length - kitchen.planIdx), h('small', {}, 'por llegar'));
+      h('span', { html: ICONS.bell }), h('b', {}, kitchen.o.plan.length - kitchen.planIdx), h('small', {}, 'por llegar'),
+      h('span.hud-cap', {}, `${kitchen.activeOrders().length}/${kitchen.maxOrders}`), h('small', {}, 'en marcha'));
 
     // Comandas: se crean una vez por número y luego sólo se actualizan (así no parpadean).
     const act = kitchen.activeOrders().slice(0, 6);
@@ -242,6 +245,9 @@ export function serviceScreen(app, params) {
       callBar.style.width = `${Math.max(0, worst) * 100}%`;
       callBar.style.background = worst < 0.3 ? '#d62839' : worst < 0.55 ? '#f28c28' : '#2fa84f';
       callTk.classList.toggle('hurry', worst < 0.3);
+      const full = kitchen.kitchenFull();
+      callSub.textContent = full ? `Cocina llena (${kitchen.maxOrders} en marcha): entrega una y recíbelos` : 'Recíbelos en el comandero';
+      callTk.classList.toggle('full', full);
     }
     for (const o of act) {
       let node = ticketEls.get(o.id);

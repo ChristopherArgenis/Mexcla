@@ -22,6 +22,10 @@ Flujo de un platillo: caja de insumo → estación(es) de proceso → plato con 
 
 **Bienvenida:** cada partida nueva abre con un video de 31 s en papel recortado (`src/ui/intro.js`): voz mexicana generada con ElevenLabs (`assets/audio/intro-voz.mp3`), subtítulos sincronizados palabra por palabra y escenas que explican el juego. Cubre toda la pantalla y no se puede saltar. El menú de inicio usa el mismo estilo: papel picado, logo recortado y la fonda con tu chef.
 
+**Mejoras en dos pestañas:** en *Cuadrilla* entrenas a Lupita y Beto por separado en rapidez, destreza, inteligencia y concentración (5 niveles cada una; lo entrenado se queda con ellos en todas tus fondas); en *Fonda* siguen el equipo y el local.
+
+**Ritmo de la cocina:** máximo 4 comandas en marcha a la vez los primeros tres meses (5 después); si la cocina está llena, el comandero no deja recibir más. El comandero y la ventanilla están separados por dos barras, y la ventanilla tiene dos espacios para entregar.
+
 ## Pruebas
 
 ```bash

@@ -3,7 +3,7 @@
 import { INGREDIENTS } from '../data/ingredients.js';
 import { REGION_BY_ID, regionIngredients, MONTHS, FESTIVE } from '../data/regions.js';
 import { SUPPLIERS } from '../data/regions.js';
-import { createCrew } from './crew.js';
+import { createCrew, TRAINING, trainLevel, trainCost, ensureTraining } from './crew.js';
 import { defaultLook } from '../data/outfits.js';
 import { hash01, rand, clamp, round5, money } from './rng.js';
 
@@ -38,6 +38,11 @@ export const UPGRADES = {
   capacitacion: { n: 'Capacitación de la cuadrilla', desc: 'La cuadrilla gana 1.10x de experiencia por servicio.', base: 3500, max: 3 },
 };
 export const upLevel = (a, key) => a.upgrades[key] || 0;
+
+// Comandas en marcha a la vez (aceptadas y sin entregar): 4 los primeros tres meses de la fonda,
+// 5 cuando la cuadrilla ya se conoce la cocina.
+export const MAX_ORDERS_START = 4;
+export const maxOrders = (state) => (state.active && state.active.month > 3 ? MAX_ORDERS_START + 1 : MAX_ORDERS_START);
 
 const CAT_VOL = { marisco: 1.3, verdura: 1.3, citrico: 1.4, fruta: 1.2, carne: 1.0, lacteo: 0.8, masa: 0.6, grano: 0.5, especia: 0.5, dulce: 0.5 };
 
@@ -340,6 +345,18 @@ export function openBranch(state, regionId) {
 
 export function upgradeCost(state, key) {
   return Math.round(UPGRADES[key].base * 1.6 ** upLevel(state.active, key) / 100) * 100;
+}
+
+// Entrena a un cocinero en un rasgo (Mejoras → Cuadrilla). Se queda con él en todas las sucursales.
+export function trainBot(state, botId, key) {
+  const bot = ensureTraining(state.crew).find((b) => b.id === botId);
+  if (!bot || !TRAINING[key]) throw new Error('No existe ese entrenamiento.');
+  if (trainLevel(bot, key) >= TRAINING[key].max) throw new Error('Entrenamiento al máximo.');
+  const cost = trainCost(bot, key);
+  if (state.capital < cost) throw new Error('Capital insuficiente.');
+  spend(state, 'mejoras', cost);
+  bot.train[key] += 1;
+  news(state, `${bot.name} entrenó ${TRAINING[key].n.toLowerCase()}: nivel ${bot.train[key]}.`);
 }
 
 export function buyUpgrade(state, key) {

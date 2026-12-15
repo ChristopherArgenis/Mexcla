@@ -39,7 +39,7 @@ export class KitchenFx {
         this.add({ kind: 'spark', x, y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 70 - 20, life: 0.7, r: 5 + (i % 3), col: i % 2 ? '#f2c14e' : '#fff3c4', vr: 6 });
       }
     } else if (type === 'serve') {
-      const win = k.stations.find((s) => s.kind === 'window');
+      const win = k.nearest ? k.nearest(k.player, 'window') : k.stations.find((s) => s.kind === 'window');
       if (!win) return;
       const [x, y] = this.top(win);
       for (let i = 0; i < 10; i++) {
