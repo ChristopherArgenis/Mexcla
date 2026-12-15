@@ -69,9 +69,35 @@ export function loadSprites(dishes = []) {
   return out;
 }
 
+// Los SVG (con relieve, degradados y filtros) son caros: el navegador los vuelve a
+// rasterizar cada vez que cambia su tamaño en pantalla. Cada imagen se pasa una sola vez
+// a un mapa de bits por tamaño (redondeado) y en cada cuadro sólo se copia ese mapa.
+const RASTER = new WeakMap();
+const STEP = 4; // px de pantalla: los tamaños que rebotan comparten mapa
+function raster(img, w, h, scale) {
+  const pw = Math.max(STEP, Math.ceil((w * scale) / STEP) * STEP);
+  const ph = Math.max(STEP, Math.ceil((h * scale) / STEP) * STEP);
+  let bySize = RASTER.get(img);
+  if (!bySize) RASTER.set(img, (bySize = new Map()));
+  const key = `${pw}x${ph}`;
+  let c = bySize.get(key);
+  if (!c) {
+    if (bySize.size > 24) bySize.clear();
+    c = document.createElement('canvas');
+    c.width = pw;
+    c.height = ph;
+    c.getContext('2d').drawImage(img, 0, 0, pw, ph);
+    bySize.set(key, c);
+  }
+  return c;
+}
+
 // Dibuja una imagen sólo si ya terminó de cargar (los data URI cargan casi al instante).
 export function blit(ctx, img, x, y, w, h = w) {
-  if (img && img.complete && img.naturalWidth) ctx.drawImage(img, x, y, w, h);
+  if (!img || !img.complete || !img.naturalWidth || w <= 0 || h <= 0) return;
+  const t = ctx.getTransform();
+  const scale = Math.hypot(t.a, t.b) || 1;
+  ctx.drawImage(raster(img, w, h, scale), x, y, w, h);
 }
 
 // Estación en SVG para la interfaz HTML (comandas).

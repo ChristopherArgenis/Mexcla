@@ -337,7 +337,7 @@ function drawPlate(k, ctx, st, S, cx, cy) {
   if (full && pic && pic.complete && pic.naturalWidth) {
     const sc = k.visual ? k.visual.pop(o) : 1;
     const w = 54 * sc, hh = w * 110 / 160;
-    ctx.drawImage(pic, cx - w / 2, cy - hh / 2 - 3, w, hh);
+    blit(ctx, pic, cx - w / 2, cy - hh / 2 - 3, w, hh);
   }
   const n = full && pic ? 0 : o.comps.length;
   o.comps.forEach((c, i) => {
@@ -364,7 +364,7 @@ function drawItem(k, ctx, it, cx, cy, size, S) {
   const pic = it.plate && S && S.dish && S.dish[it.order.dish.n];
   if (it.plate && pic && pic.complete && pic.naturalWidth && it.order.comps.every((c) => c.filled)) {
     const w = size * 1.7, hh = w * 110 / 160;
-    ctx.drawImage(pic, cx - w / 2, cy - hh / 2, w, hh);
+    blit(ctx, pic, cx - w / 2, cy - hh / 2, w, hh);
     return;
   }
   if (it.plate) {
@@ -417,7 +417,7 @@ function drawAgent(k, ctx, a, S) {
     const top = sy + 3 - H * 162 / 170 - bob;
     ctx.save();
     if (a.fx < 0) { ctx.translate(sx, 0); ctx.scale(-1, 1); ctx.translate(-sx, 0); }
-    ctx.drawImage(img, sx - W / 2, top, W, H);
+    blit(ctx, img, sx - W / 2, top, W, H);
     ctx.restore();
   } else {
     ctx.lineWidth = 2.5;
