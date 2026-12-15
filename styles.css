@@ -760,15 +760,15 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 @keyframes spin { to { transform: rotate(360deg); } }
 /* Entradas: solo corren con la escena encendida; --d es el retraso dentro de la escena */
 .sc.on .drop { animation: drop .55s var(--d, 0s) cubic-bezier(.3,1.6,.5,1) both; }
-.sc.on .pop { animation: pop .5s var(--d, 0s) cubic-bezier(.3,1.7,.5,1) both; }
+.sc.on .pop { animation: ipop .5s var(--d, 0s) cubic-bezier(.3,1.7,.5,1) both; }
 .sc.on .rise { animation: rise .6s var(--d, 0s) cubic-bezier(.3,1.4,.5,1) both, boil .5s calc(var(--d, 0s) + .6s) steps(2) infinite; }
 .sc.on .slide-r { animation: slideR .5s var(--d, 0s) cubic-bezier(.3,1.4,.5,1) both; }
 .sc.on .stamp { animation: stamp .35s var(--d, 0s) cubic-bezier(.3,1.8,.5,1) both; }
-.sc.on .edo { transform-box: fill-box; transform-origin: center; animation: pop .4s var(--d, 0s) cubic-bezier(.3,1.6,.5,1) both; }
+.sc.on .edo { transform-box: fill-box; transform-origin: center; animation: ipop .4s var(--d, 0s) cubic-bezier(.3,1.6,.5,1) both; }
 .sc.on .pin { animation: pinDrop .45s var(--d, 0s) cubic-bezier(.3,1.6,.5,1) both; }
 .sc.on .tape { stroke-dasharray: 460; animation: tape .3s var(--d, 0s) ease-out both; }
 @keyframes drop { from { transform: translateY(-420px) rotate(-14deg); opacity: 0; } 60% { opacity: 1; } }
-@keyframes pop { from { transform: scale(0) rotate(-12deg); opacity: 0; } }
+@keyframes ipop { from { transform: scale(0) rotate(-12deg); opacity: 0; } }
 @keyframes rise { from { transform: translateY(260px) scale(.8); opacity: 0; } }
 @keyframes boil { 50% { transform: rotate(-1.2deg) translateY(-2px); } }
 @keyframes slideR { from { transform: translateX(700px) rotate(10deg); opacity: 0; } }
@@ -790,8 +790,8 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .intro .cross { position: absolute; }
 .intro .comandero { left: 420px; top: 150px; width: 960px; height: 110px; display: flex; align-items: center; gap: 20px; padding: 0 30px; font-size: 64px; color: #fff6e6; background: #1f3c88; border-radius: 8px; }
 .intro .bell { display: inline-block; transform-origin: 50% 10%; }
-.sc.on .bell { animation: ring .25s .3s 8 ease-in-out alternate both; }
-@keyframes ring { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+.sc.on .bell { animation: iring .25s .3s 8 ease-in-out alternate both; }
+@keyframes iring { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
 .intro .ticket { width: 260px; padding: 20px 22px; background: #fff6e6; border-radius: 4px; display: flex; flex-direction: column; gap: 10px; color: #1f3c88; transform: rotate(-2deg); }
 .intro .ticket b { font-size: 32px; color: #e4007c; }
 .intro .ticket span { font-family: Nunito, sans-serif; font-weight: 900; font-size: 28px; }

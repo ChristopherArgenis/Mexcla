@@ -408,6 +408,8 @@ function drawAgent(k, ctx, a, S) {
   ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.ellipse(sx, sy, 22.5, 14.5, 0, 0, Math.PI * 2); ctx.stroke();
   const by = sy - 16 - bob;
+  // Altura de la cabeza: la usan el indicador de trabajo y el globito de los cocineros.
+  let hy = by - 26;
   const img = k.chefImgs?.get(a);
   if (img && img.complete && img.naturalWidth) {
     // Chef con su atuendo (SVG): pies sobre el aro; se voltea hacia donde camina.
@@ -432,7 +434,7 @@ function drawAgent(k, ctx, a, S) {
       ctx.beginPath(); ctx.arc(sx + s * 13 + a.fx * 4, by + 2 + a.fy * 3, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     // Cabeza
-    const hy = by - 20;
+    hy = by - 20;
     ctx.fillStyle = SKINS[a.name] || '#e0ac7e';
     ctx.beginPath(); ctx.arc(sx, hy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     if (a.fy < 0) {

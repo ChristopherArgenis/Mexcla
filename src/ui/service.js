@@ -180,14 +180,20 @@ export function serviceScreen(app, params) {
     if (nowHeld !== prevHeld && !(prevHeld && prevHeld.plate && !nowHeld)) blip(nowHeld ? 'pick' : 'drop');
     prevHeld = nowHeld;
   };
+  let drawErr = false;
   const frame = (now) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     kitchen.update(dt, input);
     input.interact = false;
     input.click = null;
-    kitchen.visual.update(kitchen, dt);
-    drawKitchen(kitchen, ctx, sprites, backdrop);
+    // Un error de dibujo pierde ese cuadro, pero no congela la cocina.
+    try {
+      kitchen.visual.update(kitchen, dt);
+      drawKitchen(kitchen, ctx, sprites, backdrop);
+    } catch (err) {
+      if (!drawErr) { drawErr = true; console.error('Error al dibujar la cocina:', err); }
+    }
     soundFrame();
     chatter.update(dt);
     renderTalk();
