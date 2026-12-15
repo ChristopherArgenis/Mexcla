@@ -10,10 +10,11 @@ import { mapScreen } from './ui/map.js';
 import { officeScreen } from './ui/office.js';
 import { introScreen } from './ui/intro.js';
 import { serviceScreen } from './ui/service.js';
+import { turnoScreen } from './ui/turno.js';
 import { evaluationScreen, monthEndScreen, yearEndScreen, bankruptScreen } from './ui/evaluation.js';
 
 const SAVE_KEY = 'mexcla.save.v1';
-const SCREENS = { title: titleScreen, intro: introScreen, map: mapScreen, office: officeScreen, service: serviceScreen,
+const SCREENS = { title: titleScreen, intro: introScreen, map: mapScreen, office: officeScreen, service: serviceScreen, turno: turnoScreen,
   evaluation: evaluationScreen, monthEnd: monthEndScreen, yearEnd: yearEndScreen, bankrupt: bankruptScreen };
 
 export const app = {

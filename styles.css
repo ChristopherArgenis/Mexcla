@@ -946,3 +946,24 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .tr-buy.max { background: var(--oro); color: var(--azul-osc); }
 .tr-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .tr-team { margin: 28px 0 12px; font-family: "Lilita One", sans-serif; font-weight: 400; color: var(--azul); }
+
+/* ───────── Turno del Chef (primera persona, prueba) ───────── */
+.tt-btn.naranja { background: #f28c28; }
+.turno { position: fixed; inset: 0; background: #0d1a40; overflow: hidden; user-select: none; }
+.turno-cv { display: block; touch-action: none; }
+.turno-exit { position: absolute; top: 12px; right: 12px; padding: 8px 14px; background: rgba(13, 26, 64, .85); color: #fff; border: 2px solid rgba(255, 255, 255, .35); border-radius: 999px; font-weight: 900; }
+.turno-over { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.turno-over:empty { display: none; }
+.turno-card { pointer-events: auto; background: #fff6e6; color: #0d1a40; border: 4px solid #0d1a40; border-radius: 14px; box-shadow: 10px 12px 0 rgba(0, 0, 0, .35); padding: 26px 36px; text-align: center; max-width: 620px; }
+.turno-card small { display: block; font-weight: 900; letter-spacing: .08em; color: #e4007c; }
+.turno-count { display: block; font: 400 96px "Lilita One", sans-serif; color: #1f3c88; line-height: 1.1; margin: 6px 0; }
+.turno-keys { display: grid; gap: 8px; text-align: left; font-weight: 800; font-size: 15px; }
+.turno-keys kbd { display: inline-block; min-width: 26px; padding: 2px 7px; margin-right: 3px; background: #1f3c88; color: #fff; border-radius: 5px; font: 800 13px Nunito, sans-serif; text-align: center; }
+.turno-stars { font-size: 64px; letter-spacing: 6px; color: #d8cfc0; margin: 6px 0; }
+.turno-stars .on { color: #f2c14e; text-shadow: 0 3px 0 #b07d00; }
+.turno-money { display: block; font: 400 56px "Lilita One", sans-serif; color: #2fa84f; }
+.turno-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 14px 0 18px; }
+.turno-stats span { display: flex; flex-direction: column; font-size: 12px; font-weight: 800; color: #5a6380; }
+.turno-stats em { font: 400 30px "Lilita One", sans-serif; font-style: normal; color: #0d1a40; }
+.turno-btns { display: flex; gap: 12px; justify-content: center; }
+.turno-btns button { flex: 1; padding: 12px 18px; }
