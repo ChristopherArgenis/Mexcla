@@ -4,14 +4,14 @@
 // para cocineros, insumos y clientes. La simulación sigue siendo la de kitchen.js.
 import { W, H } from './layout.js';
 import { INGREDIENTS, PROCESSES, STATIONS } from '../data/ingredients.js';
-import { blit } from './sprites.js';
+import { blit, rasterOf } from './sprites.js';
 import { VIEW } from './render.js';
 
 const INK = '#0d1a40';
 const { CW, CH } = VIEW;
 const F = 560; // distancia focal en px lógicos (≈ 85° de campo horizontal)
 const CX = CW / 2, CY = CH * 0.47;
-const EYE = 1.58, PITCH = 0.2, NEAR = 0.06;
+const EYE = 1.6, PITCH = 0.27, NEAR = 0.15, BACK = 0.2;
 const TOP = 0.95; // altura de las barras
 const WALL = 3.1;
 const YB = H - 1; // cara interior del muro sur (el del ventanal)
@@ -42,7 +42,8 @@ function shade(hex, k) {
 function makeCam(a, t) {
   const bob = a.walking || (a.path && a.path.length) ? Math.sin(t * 11) * 0.035 : 0;
   const yaw = a.yaw ?? Math.atan2(a.fy, a.fx);
-  return { x: a.x, y: a.y, z: EYE + bob, yaw, cos: Math.cos(yaw), sin: Math.sin(yaw), cp: Math.cos(PITCH), sp: Math.sin(PITCH) };
+  const cos = Math.cos(yaw), sin = Math.sin(yaw);
+  return { x: a.x - cos * BACK, y: a.y - sin * BACK, z: EYE + bob, yaw, cos, sin, cp: Math.cos(PITCH), sp: Math.sin(PITCH) };
 }
 // Mundo (x, y en casillas; z hacia arriba) → espacio de cámara [derecha, fondo, arriba].
 function toCam(c, wx, wy, wz) {
@@ -112,15 +113,56 @@ function tag(ctx, text, x, y, bg, size = 13) {
   ctx.fillText(text, x, y + 1);
 }
 
-// Imagen pegada a una cara plana (transformación afín con tres esquinas ya proyectadas).
-function decal(ctx, img, p0, p1, p3, clip) {
-  if (!img || !img.complete || !img.naturalWidth) return;
-  const S = 96;
+// Triángulo de textura: transformación afín exacta de 3 puntos (u,v en px de la imagen R×R).
+function texTri(ctx, tex, R, s0, s1, s2, t0, t1, t2, clip = true) {
+  const du1 = t1[0] - t0[0], dv1 = t1[1] - t0[1], du2 = t2[0] - t0[0], dv2 = t2[1] - t0[1];
+  const det = du1 * dv2 - du2 * dv1;
+  if (!det) return;
+  const dx1 = s1[0] - s0[0], dy1 = s1[1] - s0[1], dx2 = s2[0] - s0[0], dy2 = s2[1] - s0[1];
+  const a = (dx1 * dv2 - dx2 * dv1) / det, b = (dy1 * dv2 - dy2 * dv1) / det;
+  const c = (dx2 * du1 - dx1 * du2) / det, d = (dy2 * du1 - dy1 * du2) / det;
+  const e = s0[0] - a * t0[0] - c * t0[1], f = s0[1] - b * t0[0] - d * t0[1];
+  // Se agranda medio píxel para que no se vean costuras entre triángulos.
+  const gx = (s0[0] + s1[0] + s2[0]) / 3, gy = (s0[1] + s1[1] + s2[1]) / 3;
+  const grow = (p) => { const dx = p[0] - gx, dy = p[1] - gy, l = Math.hypot(dx, dy) || 1; return [p[0] + (dx / l) * 0.7, p[1] + (dy / l) * 0.7]; };
+  const [q0, q1, q2] = [grow(s0), grow(s1), grow(s2)];
   ctx.save();
-  ctx.beginPath(); ctx.moveTo(clip[0][0], clip[0][1]); for (const q of clip.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.clip();
-  ctx.transform((p1[0] - p0[0]) / S, (p1[1] - p0[1]) / S, (p3[0] - p0[0]) / S, (p3[1] - p0[1]) / S, p0[0], p0[1]);
-  blit(ctx, img, 0, 0, S, S);
+  if (clip) { ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.lineTo(q2[0], q2[1]); ctx.closePath(); ctx.clip(); }
+  ctx.transform(a, b, c, d, e, f);
+  // Sólo el pedazo de textura que cae en este triángulo (pintar la imagen entera y recortar es muy lento).
+  const u0 = Math.max(0, Math.floor(Math.min(t0[0], t1[0], t2[0]) - 1)), v0 = Math.max(0, Math.floor(Math.min(t0[1], t1[1], t2[1]) - 1));
+  const u1 = Math.min(R, Math.ceil(Math.max(t0[0], t1[0], t2[0]) + 1)), v1 = Math.min(R, Math.ceil(Math.max(t0[1], t1[1], t2[1]) + 1));
+  ctx.drawImage(tex, u0, v0, u1 - u0, v1 - v0, u0, v0, u1 - u0, v1 - v0);
   ctx.restore();
+}
+
+// Imagen sobre una cara plana: corner(u, v) da el punto del mundo de la coordenada (u, v) ∈ [0,1]².
+// Se subdivide más cuanto más cerca está, y se usa una copia más grande de la imagen para que se vea nítida.
+function texQuad(ctx, c, img, corner) {
+  if (!img || !img.complete || !img.naturalWidth) return;
+  const cam = (u, v) => toCam(c, ...corner(u, v));
+  const cs = [cam(0, 0), cam(1, 0), cam(1, 1), cam(0, 1)];
+  if (cs.every((p) => p[1] < NEAR)) return;
+  const minD = Math.max(NEAR, Math.min(...cs.map((p) => p[1])));
+  const size = F / minD; // px aproximados de la cara en pantalla
+  const n = size > 520 ? 3 : size > 230 ? 2 : 1;
+  const R = size > 330 ? 384 : size > 160 ? 192 : 96;
+  const tex = rasterOf(img, R);
+  if (!tex) return;
+  const grid = [];
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+    const p = n === 1 ? cs[[0, 1, 3, 2][j * 2 + i]] : cam(i / n, j / n);
+    grid.push(p[1] >= NEAR * 1.5 ? toScreen(p) : null);
+  }
+  const at = (i, j) => grid[j * (n + 1) + i];
+  // De lejos basta una sola transformación (la cara ya viene recortada por quien llama).
+  if (n === 1) { if (at(0, 0) && at(1, 0) && at(0, 1)) texTri(ctx, tex, R, at(0, 0), at(1, 0), at(0, 1), [0, 0], [R, 0], [0, R], false); return; }
+  const uv = (i, j) => [(i / n) * R, (j / n) * R];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const a = at(i, j), b = at(i + 1, j), d = at(i, j + 1), e = at(i + 1, j + 1);
+    if (a && b && d) texTri(ctx, tex, R, a, b, d, uv(i, j), uv(i + 1, j), uv(i, j + 1));
+    if (b && e && d) texTri(ctx, tex, R, b, e, d, uv(i + 1, j), uv(i + 1, j + 1), uv(i, j + 1));
+  }
 }
 
 // ───────── Escena fija: techo, muros, ventanal a la calle y piso ─────────
@@ -177,6 +219,33 @@ function drawRoom(ctx, c, k) {
     }
   }
 
+  // Repisa con frascos sobre la barra de insumos (muro norte)
+  const shelf = projPoly(c, [[2, 1, 2.05], [W - 2, 1, 2.05], [W - 2, 1.28, 2.05], [2, 1.28, 2.05]]);
+  if (shelf) fillPoly(ctx, shelf, '#8a5a2e', INK, 1);
+  const edge = projPoly(c, [[2, 1.28, 1.97], [W - 2, 1.28, 1.97], [W - 2, 1.28, 2.05], [2, 1.28, 2.05]]);
+  if (edge) fillPoly(ctx, edge, '#6b3f1f');
+  const JARS = ['#c4221a', '#f2c14e', '#2fa84f', '#5a2e1a', '#e4007c', '#f28c28', '#a8611d'];
+  for (let x = 2.4, i = 0; x < W - 2; x += 0.75, i++) {
+    const bot = billboard(c, x, 1.14, 2.05), topb = billboard(c, x, 1.14, 2.38);
+    if (!bot || !topb) continue;
+    const hh = bot.y - topb.y, w = hh * 0.62;
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.strokeStyle = INK; ctx.lineWidth = 1;
+    rr(ctx, bot.x - w / 2, topb.y, w, hh, w * 0.2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = JARS[i % JARS.length]; rr(ctx, bot.x - w * 0.4, topb.y + hh * 0.4, w * 0.8, hh * 0.55, w * 0.15); ctx.fill();
+    ctx.fillStyle = '#e4007c'; ctx.fillRect(bot.x - w * 0.42, topb.y - hh * 0.08, w * 0.84, hh * 0.14);
+  }
+  for (const [wx, side] of [[1.25, 1], [W - 1.25, -1]]) {
+    for (let y = 3; y < YB - 1; y += 2.5) {
+      const top2 = billboard(c, wx, y, 2.9), pot = billboard(c, wx, y, 2.35);
+      if (!top2 || !pot) continue;
+      ctx.strokeStyle = '#5e3620'; ctx.lineWidth = Math.max(1, pot.s * 0.015);
+      ctx.beginPath(); ctx.moveTo(top2.x, top2.y); ctx.lineTo(pot.x, pot.y - pot.s * 0.12); ctx.stroke();
+      ctx.fillStyle = '#c65d3b'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(pot.x, pot.y, pot.s * 0.2, pot.s * 0.17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#8a3f24'; ctx.fillRect(pot.x - pot.s * 0.14, pot.y - pot.s * 0.19, pot.s * 0.28, pot.s * 0.06);
+    }
+  }
+
   // Piso de barro en damero
   for (let y = 1; y < H - 1; y++) {
     for (let x = 1; x < W - 1; x++) {
@@ -188,14 +257,47 @@ function drawRoom(ctx, c, k) {
 }
 
 // ───────── Estaciones ─────────
-function stationLabel(k, st) {
-  if (st.kind === 'crate') return INGREDIENTS[st.ing].n;
-  if (st.kind === 'plate') return st.order ? `Plato #${st.order.id} · ${st.order.dish.n}` : 'Plato sin comanda';
-  if (st.kind === 'register') return 'Comandero';
-  if (st.kind === 'window') return 'Ventanilla';
-  if (st.kind === 'trash') return 'Basura';
-  if (st.kind === 'counter') return 'Barra';
-  return STATIONS[st.kind]?.n || st.kind;
+// Lado del pasillo desde el que se trabaja una estación (sur primero, como la isla de platos).
+const SIDES = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+function facing(k, st) {
+  if (st.face) return st.face;
+  st.face = SIDES.find(([dx, dy]) => k.layout.isFloor(st.x + dx, st.y + dy)) || [0, 1];
+  return st.face;
+}
+
+// Qué pasaría al presionar E frente a esta estación.
+function actionLabel(k, a, st) {
+  const held = a.held;
+  const ingN = (it) => INGREDIENTS[it.ing].n.toLowerCase();
+  const proc = k.stationProc(st.kind);
+  if (st.kind === 'crate') {
+    const n = INGREDIENTS[st.ing].n;
+    if (held && !held.plate && held.ing === st.ing && !held.done.length && !held.burned) return `Regresar ${n.toLowerCase()} a su caja`;
+    if (held) return n;
+    return k.portions(st.ing) > 0 ? `Tomar ${n.toLowerCase()}` : `${n}: agotado`;
+  }
+  if (proc) {
+    const P = PROCESSES[proc];
+    if (held && !st.item) return held.plate ? STATIONS[st.kind].n : k.canProcess(held, proc) ? `Poner a ${P.n.toLowerCase()}` : `${INGREDIENTS[held.ing].n} no necesita ${P.n.toLowerCase()}`;
+    if (!held && st.item) return P.manual && k.canProcess(st.item, proc) ? (a.working === st ? `${P.n}…` : P.n) : `Tomar ${ingN(st.item)}`;
+    return STATIONS[st.kind].n;
+  }
+  if (st.kind === 'plate') {
+    const o = st.order;
+    if (!o) return 'Plato sin comanda';
+    if (held && !held.plate) return `Poner en el plato #${o.id}`;
+    if (!held && o.comps.every((cc) => cc.filled) && !st.carried) return a.isBot ? `Plato #${o.id} listo (lo lleva el chef)` : `Llevar plato #${o.id}`;
+    return `Plato #${o.id} · ${o.dish.n}`;
+  }
+  if (st.kind === 'register') {
+    if (a.isBot) return 'Comandero (sólo el chef)';
+    return k.callingOrders().length ? (k.kitchenFull() ? 'Cocina llena: entrega una primero' : 'Tomar la orden') : 'Comandero';
+  }
+  if (st.kind === 'window') return held && held.plate ? `Entregar #${held.order.id}` : 'Ventanilla';
+  if (st.kind === 'trash') return held && !held.plate ? `Tirar ${ingN(held)}` : 'Basura';
+  if (held && !st.item) return 'Dejar en la barra';
+  if (!held && st.item) return st.item.plate ? 'Tomar el plato' : `Tomar ${ingN(st.item)}`;
+  return 'Barra';
 }
 
 function drawStation(ctx, c, k, st, S, focused, picks) {
@@ -222,13 +324,14 @@ function drawStation(ctx, c, k, st, S, focused, picks) {
     faces.push(tp);
     const img = S && (S.st[st.kind] || null);
     if (img && st.kind !== 'counter') {
-      const q = Math.round(c.yaw / (Math.PI / 2));
-      const fx = Math.round(Math.cos(q * Math.PI / 2)), fy = Math.round(Math.sin(q * Math.PI / 2));
-      const rx = -fy, ry = fx;
+      // El dibujo mira siempre hacia el pasillo desde donde se trabaja: no gira cuando giras tú.
+      const [nx, ny] = facing(k, st);
+      const fx = -nx, fy = -ny, rx = -fy, ry = fx;
       const mx = st.x + 0.5, my = st.y + 0.5;
-      const corner = (u, v) => [mx + (u - 0.5) * rx * 0.96 + (0.5 - v) * fx * 0.96, my + (u - 0.5) * ry * 0.96 + (0.5 - v) * fy * 0.96, top + 0.002];
-      const pc = [corner(0, 0), corner(1, 0), corner(0, 1)].map((w) => toCam(c, ...w));
-      if (pc.every((p) => p[1] > NEAR * 2)) decal(ctx, img, toScreen(pc[0]), toScreen(pc[1]), toScreen(pc[2]), tp);
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(tp[0][0], tp[0][1]); for (const q of tp.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.clip();
+      texQuad(ctx, c, img, (u, v) => [mx + (u - 0.5) * rx * 0.96 + (0.5 - v) * fx * 0.96, my + (u - 0.5) * ry * 0.96 + (0.5 - v) * fy * 0.96, top + 0.002]);
+      ctx.restore();
     }
     if (focused) fillPoly(ctx, tp, 'rgba(242,193,78,.25)', '#f2c14e', 4);
   }
@@ -239,7 +342,7 @@ function drawStation(ctx, c, k, st, S, focused, picks) {
   if (st.kind === 'crate') {
     const b = billboard(c, mx, my, top + 0.3);
     if (b) {
-      const s = b.s * 0.5;
+      const s = Math.min(b.s * 0.5, 96);
       ctx.fillStyle = '#fff6e6'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(b.x, b.y, s * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       if (S) blit(ctx, S.ing[st.ing], b.x - s * 0.45, b.y - s * 0.45, s * 0.9, s * 0.9);
@@ -251,7 +354,7 @@ function drawStation(ctx, c, k, st, S, focused, picks) {
     const b = billboard(c, mx, my, top + 0.35);
     if (b) {
       const pulse = n ? 1 + Math.sin(k.time * 8) * 0.12 : 1;
-      const s = b.s * 0.34 * pulse;
+      const s = Math.min(b.s * 0.34, 70) * pulse;
       ctx.fillStyle = n ? '#f2c14e' : '#d8c27a'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(b.x, b.y, s * 0.6, Math.PI, 0); ctx.lineTo(b.x + s * 0.7, b.y + s * 0.1); ctx.lineTo(b.x - s * 0.7, b.y + s * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
       if (n) tag(ctx, `${n} esperando`, b.x, b.y - s * 1.1, '#d62839', Math.max(10, Math.min(16, b.s * 0.12)));
@@ -260,6 +363,7 @@ function drawStation(ctx, c, k, st, S, focused, picks) {
     drawPlate(ctx, c, k, st, S, mx, my, top);
   }
   if (st.item) drawItemAt(ctx, c, k, st.item, mx, my, top + 0.22, 0.42, S);
+  if (st.item && !st.item.plate) drawHeat(ctx, c, k, st, top);
   if (st.item && !st.item.plate) {
     const proc = k.stationProc(st.kind);
     if (proc && (k.canProcess(st.item, proc) || st.item.hot === proc)) {
@@ -268,12 +372,43 @@ function drawStation(ctx, c, k, st, S, focused, picks) {
       const frac = hot ? st.item.over / P.burn : st.item.prog / P.t;
       const b = billboard(c, mx, my, top + 0.62);
       if (b) {
-        const w = b.s * 0.6;
-        bar(ctx, b.x - w / 2, b.y, w, Math.max(5, b.s * 0.07), frac, hot ? (frac > 0.6 ? '#d62839' : '#f28c28') : '#2fa84f');
-        if (hot && Math.sin(k.time * 14) > 0) tag(ctx, '¡Sácalo!', b.x, b.y - b.s * 0.12, '#d62839', Math.max(10, Math.min(16, b.s * 0.12)));
+        const w = Math.min(b.s * 0.6, 130);
+        bar(ctx, b.x - w / 2, b.y, w, Math.max(5, Math.min(10, b.s * 0.07)), frac, hot ? (frac > 0.6 ? '#d62839' : '#f28c28') : '#2fa84f');
+        if (hot && Math.sin(k.time * 14) > 0) tag(ctx, '¡Sácalo!', b.x, b.y - Math.min(b.s * 0.12, 20), '#d62839', Math.max(10, Math.min(16, b.s * 0.12)));
       }
     }
   }
+}
+
+function drawHeat(ctx, c, k, st, top) {
+  const proc = k.stationProc(st.kind);
+  if (!proc || PROCESSES[proc].manual) return;
+  const it = st.item;
+  const cooking = it.burned || it.hot === proc || k.canProcess(it, proc);
+  if (!cooking) return;
+  const mx = st.x + 0.5, my = st.y + 0.5, t = k.time;
+  // Flamitas en la orilla de la estación
+  if (!it.burned && (st.kind === 'comal' || st.kind === 'olla' || st.kind === 'horno')) {
+    const [nx, ny] = facing(k, st);
+    for (let i = 0; i < 3; i++) {
+      const off = (i - 1) * 0.25;
+      const b = billboard(c, mx + nx * 0.47 + ny * off, my + ny * 0.47 - nx * off, top - 0.06);
+      if (!b) continue;
+      const hgt = b.s * (0.1 + 0.04 * Math.sin(t * 13 + i * 2));
+      ctx.fillStyle = i % 2 ? '#f28c28' : '#f2c14e';
+      ctx.beginPath(); ctx.moveTo(b.x - hgt * 0.45, b.y); ctx.quadraticCurveTo(b.x, b.y - hgt * 2, b.x + hgt * 0.45, b.y); ctx.fill();
+    }
+  }
+  // Vapor (o humo negro si se quemó) que sube y se desvanece
+  for (let i = 0; i < 4; i++) {
+    const ph = (t * 0.7 + i / 4) % 1;
+    const b = billboard(c, mx + Math.sin(t * 2 + i * 1.7) * 0.08, my, top + 0.35 + ph * 0.7);
+    if (!b) continue;
+    ctx.globalAlpha = (1 - ph) * (it.burned ? 0.55 : 0.4);
+    ctx.fillStyle = it.burned ? '#3a3a44' : '#ffffff';
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.s * (0.06 + ph * 0.1), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawPlate(ctx, c, k, st, S, mx, my, top) {
@@ -290,9 +425,9 @@ function drawPlate(ctx, c, k, st, S, mx, my, top) {
   const t = billboard(c, mx, my, top + 0.75);
   if (t) {
     const frac = Math.max(0, o.left / o.patience);
-    const w = t.s * 0.6;
-    bar(ctx, t.x - w / 2, t.y, w, Math.max(5, t.s * 0.07), frac, frac > 0.5 ? '#2fa84f' : frac > 0.25 ? '#f28c28' : '#d62839');
-    tag(ctx, `#${o.id}`, t.x, t.y - t.s * 0.1, '#e4007c', Math.max(10, Math.min(18, t.s * 0.14)));
+    const w = Math.min(t.s * 0.6, 130);
+    bar(ctx, t.x - w / 2, t.y, w, Math.max(5, Math.min(10, t.s * 0.07)), frac, frac > 0.5 ? '#2fa84f' : frac > 0.25 ? '#f28c28' : '#d62839');
+    tag(ctx, `#${o.id}`, t.x, t.y - Math.min(t.s * 0.1, 18), '#e4007c', Math.max(10, Math.min(18, t.s * 0.14)));
   }
   if (st.carried) return;
   const full = o.comps.every((cc) => cc.filled);
@@ -316,7 +451,7 @@ function drawPlate(ctx, c, k, st, S, mx, my, top) {
 function drawItemAt(ctx, c, k, it, x, y, z, size, S) {
   const b = billboard(c, x, y, z);
   if (!b) return;
-  drawItem2D(ctx, it, b.x, b.y, b.s * size, S);
+  drawItem2D(ctx, it, b.x, b.y, Math.min(b.s * size, 92), S);
 }
 
 function drawItem2D(ctx, it, cx, cy, size, S) {
@@ -431,6 +566,23 @@ function drawHands(ctx, k, a, S, look) {
     arm(CX - 118, CH - 110 + walk, 0.5);
     arm(CX + 118, CH - 110 - walk, -0.5);
     drawItem2D(ctx, a.held, CX, CH - 150 + walk * 0.5, 120, S);
+  } else if (a.working && a.working.kind === 'tabla') {
+    // Cuchillo picando
+    const y = CH - 120 - work;
+    ctx.save(); ctx.translate(CX + 170, y); ctx.rotate(-0.35);
+    ctx.fillStyle = '#d7dde8'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-14, -16); ctx.lineTo(-150, 6); ctx.lineTo(-150, 24); ctx.lineTo(-14, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#5e3620'; rr(ctx, -16, -20, 54, 34, 9); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    arm(CX - 220, CH - 60, 0.4);
+    arm(CX + 200, y + 20, -0.25);
+  } else if (a.working && a.working.kind === 'molcajete') {
+    // Tejolote moliendo en círculos
+    const tx = CX + 60 + Math.cos(k.time * 9) * 34, ty = CH - 150 + Math.sin(k.time * 9) * 14;
+    ctx.fillStyle = '#55555e'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(tx - 20, ty + 30, 26, 44, 0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    arm(CX - 230, CH - 60, 0.35);
+    arm(tx + 10, ty + 10, -0.2);
   } else {
     arm(CX - 250, CH - 70 + walk - work * 0.3, 0.3);
     arm(CX + 250, CH - 80 - walk - work, -0.35);
@@ -470,6 +622,15 @@ export function drawFirstPerson(k, ctx, S, opts = {}) {
   ctx.lineJoin = 'round';
   drawRoom(ctx, c, k);
 
+  for (const st of k.stations) {
+    for (const [dx, dy] of SIDES) {
+      if (!k.layout.isFloor(st.x + dx, st.y + dy)) continue;
+      const x0 = dx > 0 ? st.x + 1 : dx < 0 ? st.x - 0.22 : st.x, x1 = dx > 0 ? st.x + 1.22 : dx < 0 ? st.x : st.x + 1;
+      const y0 = dy > 0 ? st.y + 1 : dy < 0 ? st.y - 0.22 : st.y, y1 = dy > 0 ? st.y + 1.22 : dy < 0 ? st.y : st.y + 1;
+      const p = projPoly(c, [[x0, y0, 0.001], [x1, y0, 0.001], [x1, y1, 0.001], [x0, y1, 0.001]]);
+      if (p) fillPoly(ctx, p, 'rgba(70,30,10,.22)');
+    }
+  }
   const focus = k.focusStation(a);
   const picks = [];
   const proj = new Map();
@@ -500,6 +661,9 @@ export function drawFirstPerson(k, ctx, S, opts = {}) {
     ctx.globalAlpha = 1;
   }
 
+  const vig = ctx.createRadialGradient(CX, CH * 0.5, CH * 0.45, CX, CH * 0.5, CW * 0.72);
+  vig.addColorStop(0, 'rgba(13,26,64,0)'); vig.addColorStop(1, 'rgba(13,26,64,.28)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, CW, CH);
   drawHands(ctx, k, a, S, opts.look);
 
   // Mira y lo que tienes enfrente
@@ -508,11 +672,11 @@ export function drawFirstPerson(k, ctx, S, opts = {}) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (focus) {
     ctx.font = '900 16px Nunito, system-ui, sans-serif';
-    const txt = `E  ·  ${stationLabel(k, focus)}`;
+    const txt = `E  ·  ${actionLabel(k, a, focus)}`;
     const w = ctx.measureText(txt).width + 30;
     ctx.fillStyle = 'rgba(13,26,64,.88)';
-    rr(ctx, CX - w / 2, CY + 26, w, 32, 16); ctx.fill();
-    ctx.fillStyle = '#f2c14e'; ctx.fillText(txt, CX, CY + 43);
+    rr(ctx, CX - w / 2, CH - 78, w, 32, 16); ctx.fill();
+    ctx.fillStyle = '#f2c14e'; ctx.fillText(txt, CX, CH - 61);
   }
   if (opts.hint) {
     ctx.font = '800 12px Nunito, system-ui, sans-serif';

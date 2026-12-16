@@ -92,6 +92,12 @@ function raster(img, w, h, scale) {
   return c;
 }
 
+// Copia rasterizada a un tamaño fijo, para dibujarla con transformaciones arbitrarias (texturas 3D).
+export function rasterOf(img, size) {
+  if (!img || !img.complete || !img.naturalWidth) return null;
+  return raster(img, size, size, 1);
+}
+
 // Dibuja una imagen sólo si ya terminó de cargar (los data URI cargan casi al instante).
 export function blit(ctx, img, x, y, w, h = w) {
   if (!img || !img.complete || !img.naturalWidth || w <= 0 || h <= 0) return;
