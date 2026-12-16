@@ -94,30 +94,40 @@ export function serviceScreen(app, params) {
     const ag = kitchen.agents[Number(v.slice(2))];
     return ag === kitchen.player ? 'Tus ojos (chef)' : `Ojos de ${ag.name}`;
   };
-  const povBtns = [];
-  const viewLabel = h('b', {});
+  // Antes de arrancar se elige la vista; luego queda fija todo el nivel (no se cambia en la pausa).
+  let choosing = true;
   const setPov = (v) => {
     pov = v;
     s.settings.pov = v;
     kitchen.setControl(v === 'top' ? kitchen.player : kitchen.agents[Number(v.slice(2))]);
-    viewLabel.textContent = povName(v);
-    for (const b of povBtns) b.classList.toggle('on', b.dataset.pov === v);
     talk.classList.toggle('fp', v !== 'top');
-    viewMenu.style.display = 'none';
+    viewTag.textContent = povName(v);
   };
-  const povButton = (v) => {
-    const ag = v === 'top' ? null : kitchen.agents[Number(v.slice(2))];
-    const b = h('button.pov-btn', { onclick: () => { setPov(v); blip('click'); } },
-      h('span.pov-dot', { style: { background: ag ? ag.color : '#1f3c88' } }), povName(v),
-      ag && ag.isBot ? h('small', {}, 'cocinas tú; el chef atiende solo') : ag ? h('small', {}, 'recibes y entregas tú') : h('small', {}, 'toda la fonda a la vista'));
-    b.dataset.pov = v;
-    povBtns.push(b);
-    return b;
+  const viewTag = h('b', {});
+  const POV_ICON = (ag) => ag ? chefSvg(ag.isBot ? { outfit: 'chef', apron: ag.color, ...BOT_LOOK[(kitchen.agents.indexOf(ag) - 1) % 2] } : { ...look, apron: ag.color }, 64)
+    : '<svg width="64" height="64" viewBox="0 0 64 64"><rect x="6" y="10" width="52" height="44" rx="6" fill="#f3d9b1" stroke="#0d1a40" stroke-width="3"/><rect x="12" y="16" width="40" height="8" fill="#c98b4f"/><rect x="12" y="40" width="40" height="8" fill="#c98b4f"/><rect x="24" y="28" width="16" height="6" fill="#fff" stroke="#0d1a40" stroke-width="2"/><circle cx="20" cy="34" r="3" fill="#2fa84f"/><circle cx="44" cy="30" r="3" fill="#e4007c"/></svg>';
+  const startWith = (v) => {
+    setPov(v);
+    choosing = false;
+    chooser.remove();
+    kitchen.paused = false;
+    last = performance.now();
+    blip('click');
   };
-  const viewMenu = h('div.view-menu', { style: { display: 'none' } }, h('b', {}, '¿Desde dónde juegas?'), POVS().map(povButton));
-  const viewBtn = h('button.view-btn', { onclick: () => { viewMenu.style.display = viewMenu.style.display === 'none' ? '' : 'none'; }, title: 'Cambiar vista (V)' },
-    h('span', { html: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="2.2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="#fff"/><circle cx="12" cy="12" r="3.4" fill="#1fb5c9"/></svg>' }),
-    viewLabel);
+  const chooser = h('div.pov-pick', {},
+    h('div.pov-card', {},
+      h('small', {}, title.toUpperCase()),
+      h('h2', {}, '¿Desde dónde juegas este nivel?'),
+      h('p.muted', {}, 'La vista que elijas se queda así todo el nivel.'),
+      h('div.pov-opts', {}, POVS().map((v) => {
+        const ag = v === 'top' ? null : kitchen.agents[Number(v.slice(2))];
+        return h(`button.pov-opt${v === pov ? '.last' : ''}`, { onclick: () => startWith(v), style: { '--c': ag ? ag.color : '#1f3c88' } },
+          h('span.pov-pic', { html: POV_ICON(ag) }),
+          h('b', {}, povName(v)),
+          h('small', {}, !ag ? 'Toda la fonda a la vista, como siempre.' : ag.isBot ? `Cocinas con las manos de ${ag.name}. El chef recibe y entrega solo.` : 'Primera persona: recibes, cocinas y entregas tú.'),
+          v === pov ? h('em', {}, 'La última vez') : null);
+      })),
+      h('p.pov-keys', {}, h('kbd', {}, 'W'), h('kbd', {}, 'S'), ' avanzar · ', h('kbd', {}, 'A'), h('kbd', {}, 'D'), ' girar · arrastra para mirar · ', h('kbd', {}, 'E'), ' acción (en primera persona)')));
 
   // Lienzo nítido en pantallas densas; el escenario fijo se pinta una vez en otro lienzo.
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -173,6 +183,7 @@ export function serviceScreen(app, params) {
   const toastEls = new Map();
   const coinVal = h('b', {});
   const coinSub = h('div.coin-sub', {});
+  const balEl = h('div.coin-bal', {});
   const clockTxt = h('b', {});
   const clockBar = h('i', {});
   const sunEl = h('span.clock-ico', {});
@@ -189,8 +200,8 @@ export function serviceScreen(app, params) {
           h('li', {}, 'Déjalo en el plato con su número.'), h('li', {}, 'Plato completo a la ventanilla verde: sólo tú entregas.')),
         h('p', {}, h('b', {}, 'Ley de la casa: '), 'cada cliente llega al comandero (barra rosa con campana) y sólo tú le tomas la orden. Si nadie lo atiende, se va. Tus cocineros cocinan, pero sin tu ayuda no se dan abasto.'),
         h('p', {}, h('kbd', {}, 'WASD'), ' mover ', h('kbd', {}, 'E'), ' acción ', h('kbd', {}, 'Esc'), ' pausa · o haz clic en una estación'),
-        h('p', {}, h('b', {}, 'Primera persona: '), h('kbd', {}, 'W'), h('kbd', {}, 'S'), ' avanzar ', h('kbd', {}, 'A'), h('kbd', {}, 'D'), ' girar · arrastra para mirar · ', h('kbd', {}, 'V'), ' cambiar vista')),
-      h('div.pause-views', {}, h('b', {}, 'Vista'), POVS().map(povButton)),
+        h('p', {}, h('b', {}, 'Primera persona: '), h('kbd', {}, 'W'), h('kbd', {}, 'S'), ' avanzar ', h('kbd', {}, 'A'), h('kbd', {}, 'D'), ' girar · arrastra para mirar')),
+      h('p.muted', {}, 'Vista de este nivel: ', viewTag),
       soundToggles(),
       h('button.sec', { onclick: () => { togglePause(false); kitchen.finish(); } }, 'Cerrar el turno ahora (se cancelan las comandas pendientes)')));
 
@@ -200,19 +211,19 @@ export function serviceScreen(app, params) {
   const onKey = (down) => (e) => {
     if (KEYMAP[e.code]) { input[KEYMAP[e.code]] = down; e.preventDefault(); }
     if ((e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') && down && !e.repeat) { input.interact = true; e.preventDefault(); }
+    if (choosing) return;
     if (e.code === 'Escape' && down) togglePause();
-    if (e.code === 'KeyV' && down && !e.repeat) { const all = POVS(); setPov(all[(all.indexOf(pov) + 1) % all.length]); }
   };
   const kd = onKey(true), ku = onKey(false);
   window.addEventListener('keydown', kd);
   window.addEventListener('keyup', ku);
-  const onVis = () => { if (document.hidden) togglePause(true); };
+  const onVis = () => { if (document.hidden && !choosing) togglePause(true); };
   document.addEventListener('visibilitychange', onVis);
   // En primera persona: arrastrar gira la vista; un toque sin arrastrar va a la estación tocada.
   let drag = null;
   const logical = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * VIEW.CW, ((e.clientY - r.top) / r.height) * VIEW.CH]; };
   canvas.addEventListener('pointerdown', (e) => {
-    viewMenu.style.display = 'none';
+    if (choosing) return;
     const [lx, ly] = logical(e);
     if (pov === 'top') { input.click = screenToTile(kitchen, lx, ly); return; }
     drag = { x: e.clientX, moved: 0, lx, ly };
@@ -271,12 +282,12 @@ export function serviceScreen(app, params) {
     try {
       kitchen.visual.update(kitchen, dt);
       if (pov === 'top') drawKitchen(kitchen, ctx, sprites, backdrop);
-      else fpView = drawFirstPerson(kitchen, ctx, sprites, { look: handLook.get(kitchen.ctrl), hint: 'W avanzar · A/D girar · arrastra para mirar · V cambia la vista' });
+      else fpView = drawFirstPerson(kitchen, ctx, sprites, { look: handLook.get(kitchen.ctrl), hint: 'W avanzar · A/D girar · arrastra para mirar · E acción' });
     } catch (err) {
       if (!drawErr) { drawErr = true; console.error('Error al dibujar la cocina:', err); }
     }
     soundFrame();
-    chatter.update(dt);
+    if (!choosing) chatter.update(dt);
     renderTalk();
     hudT -= dt;
     if (hudT <= 0) { hudT = 0.15; renderHud(); }
@@ -305,7 +316,12 @@ export function serviceScreen(app, params) {
     clockBar.style.width = `${(1 - frac) * 100}%`;
     clockBar.style.background = frac > 0.85 ? '#d62839' : frac > 0.6 ? '#f28c28' : '#2fa84f';
     sunEl.innerHTML = SUN(frac);
-    coinVal.textContent = money(r.revenue + r.tips);
+    const gain = r.revenue + r.tips - r.cogs - r.mermaValue;
+    coinVal.textContent = money(gain);
+    coinVal.classList.toggle('neg', gain < 0);
+    balEl.innerHTML = '';
+    balEl.append(h('span', {}, 'Ventas ', h('b', {}, money(r.revenue))), h('span', {}, 'Propinas ', h('b', {}, money(r.tips))),
+      h('span.out', {}, 'Insumos ', h('b', {}, r.cogs ? `−${money(r.cogs)}` : money(0))), r.mermaValue ? h('span.out', {}, 'Merma ', h('b', {}, `−${money(r.mermaValue)}`)) : null);
     coinSub.innerHTML = '';
     coinSub.append(h('span', { html: ICONS.ok }), h('b', {}, r.served), h('span', { html: ICONS.no }), h('b', {}, r.cancelled),
       h('span', { html: ICONS.bell }), h('b', {}, kitchen.o.plan.length - kitchen.planIdx), h('small', {}, 'por llegar'),
@@ -337,7 +353,8 @@ export function serviceScreen(app, params) {
         const el = h('div.tk', {},
           h('div.tk-bar', {}, barI),
           h('div.tk-top', {}, h('span.tk-no', {}, `#${o.id}`), h('span.tk-art', { html: dishPics[o.dish.n] || '' })),
-          h('b.tk-name', {}, o.dish.n), comps, note);
+          h('b.tk-name', {}, o.dish.n),
+          h('small.tk-price', {}, `${kitchen.group} × ${money(o.price / kitchen.group)} = ${money(o.price)}`), comps, note);
         node = { el, barI, comps, note, sig: '' };
         ticketEls.set(o.id, node);
         tickets.append(el);
@@ -376,6 +393,9 @@ export function serviceScreen(app, params) {
   }
 
   setPov(pov);
+  kitchen.setControl(kitchen.player); // mientras eliges se ve la fonda desde arriba, con el reloj detenido
+  pov = 'top';
+  kitchen.paused = true;
   raf = requestAnimationFrame(frame);
 
   const el = h('div.svc2', {},
@@ -384,13 +404,12 @@ export function serviceScreen(app, params) {
       talk,
       h('div.ov-tickets', {}, tickets),
       h('div.ov-top-right', {},
-        h('div.view-wrap', {}, viewBtn, viewMenu),
         h('button.pause-btn', { onclick: () => togglePause(), title: 'Pausa (Esc)', html: ICONS.pause }),
         toasts),
-      h('div.ov-coin', {}, h('span.coin-ico', { html: COIN }), h('div', {}, coinVal, coinSub)),
+      h('div.ov-coin', {}, h('span.coin-ico', { html: COIN }), h('div', {}, h('small.coin-lbl', {}, 'Ganancia del día'), coinVal, balEl, coinSub)),
       h('div.ov-clock', {}, h('div', {}, h('small', {}, title), clockTxt, h('div.clock-bar', {}, clockBar)), sunEl),
       h('div.ov-held', {}, held),
-      touchBtn, pauseLayer));
+      touchBtn, pauseLayer, chooser));
   return {
     el,
     cleanup: () => {

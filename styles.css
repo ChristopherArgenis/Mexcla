@@ -593,7 +593,7 @@ kbd { background: #fff; border: 2px solid var(--azul-osc); border-bottom-width: 
 .ev-star:nth-child(2) svg { width: 80px; height: 80px; }
 .ev-star.on svg { filter: drop-shadow(0 3px 0 var(--azul-osc)); }
 @keyframes pop { 0% { transform: scale(0) rotate(-30deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
-.ev-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ev-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .ev-tile { display: flex; align-items: center; gap: 10px; background: var(--papel); border: var(--borde); border-radius: 16px; box-shadow: 0 5px 0 var(--azul-osc); padding: 10px 14px; }
 .ev-tile b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 26px; line-height: 1; }
 .ev-tile small { font-size: 12px; font-weight: 800; color: var(--gris); }
@@ -983,3 +983,26 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .pause-views > b { grid-column: 1 / -1; }
 .held-who { color: #fff; font-weight: 900; border-radius: 999px; padding: 2px 8px; }
 .ov-talk.fp .talk { transform: translate(-50%, -100%); }
+
+/* ───────── Elegir la vista antes del nivel ───────── */
+.pov-pick { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(13, 26, 64, .55); backdrop-filter: blur(2px); }
+.pov-card { width: min(860px, 94%); background: #fff6e6; border: 4px solid var(--azul-osc); border-radius: 18px; box-shadow: 10px 12px 0 rgba(0, 0, 0, .3); padding: 20px 24px; text-align: center; }
+.pov-card > small { font-weight: 900; letter-spacing: .08em; color: #e4007c; }
+.pov-card h2 { margin: 4px 0 2px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 30px; color: var(--azul-osc); }
+.pov-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 14px 0 10px; }
+.pov-opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 10px 14px; min-height: 0; background: #fff; color: var(--azul-osc); border: 3px solid var(--c); border-radius: 14px; box-shadow: 0 5px 0 var(--c); text-align: center; }
+.pov-opt:hover { transform: translateY(-3px); box-shadow: 0 8px 0 var(--c); }
+.pov-opt b { font-size: 16px; font-weight: 900; }
+.pov-opt small { font-size: 12px; font-weight: 700; opacity: .75; line-height: 1.25; }
+.pov-opt em { position: absolute; top: -10px; right: 10px; font-style: normal; font-size: 11px; font-weight: 900; color: #fff; background: #2fa84f; border-radius: 999px; padding: 1px 8px; }
+.pov-pic { display: inline-flex; height: 70px; align-items: center; }
+.pov-keys { font-size: 12.5px; font-weight: 800; color: #5a6380; margin: 4px 0 0; }
+.pov-keys kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 2px; background: #1f3c88; color: #fff; border-radius: 5px; font: 800 12px Nunito, sans-serif; }
+
+/* ───────── Ganancia del día en el marcador ───────── */
+.coin-lbl { display: block; font-size: 10.5px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+.ov-coin b.neg { color: #ffb3b3; }
+.coin-bal { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11.5px; font-weight: 700; margin: 2px 0 3px; max-width: 330px; }
+.coin-bal b { display: inline; font: 900 12px Nunito, sans-serif; text-shadow: none; }
+.coin-bal .out b { color: #ffc4c4; }
+.tk-price { display: block; text-align: center; font-size: 10px; font-weight: 900; color: #2fa84f; margin: -3px 0 3px; }

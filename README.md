@@ -24,9 +24,11 @@ Flujo de un platillo: caja de insumo → estación(es) de proceso → plato con 
 
 **Mejoras en dos pestañas:** en *Cuadrilla* entrenas a Lupita y Beto por separado en rapidez, destreza, inteligencia y concentración (5 niveles cada una; lo entrenado se queda con ellos en todas tus fondas); en *Fonda* siguen el equipo y el local.
 
-**Primera persona en los niveles:** con el botón *Vista* (arriba a la derecha), la pausa o la tecla `V` juegas el servicio desde los ojos del chef o de cualquiera de tus cocineros, en la misma fonda y con las estaciones en el mismo orden (`src/kitchen/fp3d.js`). `W`/`S` avanzan, `A`/`D` giran, arrastrar mira alrededor y tocar una estación te lleva a ella. Si eliges a un cocinero, tú cocinas con sus manos y el chef recibe y entrega solo (la ley de la casa no cambia). Por la ventana se ve la calle con los clientes, y un minimapa te ubica en la cocina.
+**Primera persona en los niveles:** antes de arrancar cada nivel eliges desde dónde juegas (desde arriba, o desde los ojos del chef o de cualquiera de tus cocineros) y esa vista se queda todo el nivel. En primera persona juegas en la misma fonda y con las estaciones en el mismo orden (`src/kitchen/fp3d.js`). `W`/`S` avanzan, `A`/`D` giran, arrastrar mira alrededor y tocar una estación te lleva a ella. Si eliges a un cocinero, tú cocinas con sus manos y el chef recibe y entrega solo (la ley de la casa no cambia). Por la ventana se ve la calle con los clientes, y un minimapa te ubica en la cocina.
 
 **Turno del Chef (prueba):** desde el menú de inicio, un minuto en primera persona con comal, tabla y molcajete (`src/ui/turno.js`).
+
+**Ganancia del día:** el marcador del servicio muestra lo que de verdad te queda: ventas (precio de carta × 4 comensales por mesa) + propinas − insumos de lo servido − merma en cocina. Cada comanda dice su precio (p. ej. `4 × $110 = $440`) y al entregar sale el recibo de la mesa; la evaluación repite la misma cuenta.
 
 **Ritmo de la cocina:** máximo 4 comandas en marcha a la vez los primeros tres meses (5 después); si la cocina está llena, el comandero no deja recibir más. El comandero y la ventanilla están separados por dos barras, y la ventanilla tiene dos espacios para entregar.
 

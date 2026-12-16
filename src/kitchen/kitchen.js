@@ -236,12 +236,16 @@ export class Kitchen {
     this.res.served++;
     this.res.revenue += o.price;
     this.res.tips += tip;
-    this.res.cogs += o.comps.reduce((s, c) => s + this.priceOf(c.ing), 0);
+    const cost = o.comps.reduce((s, c) => s + this.priceOf(c.ing), 0);
+    this.res.cogs += cost;
     this.res.outcomes.push({ di: o.di, ok: true });
     o.slot.order = null;
     o.slot.carried = false;
     o.slot = null;
-    this.toast(`¡Servido! ${o.dish.n} · $${o.price}${tip ? ` + $${tip} de propina` : ''}`, 'good');
+    // Recibo de la mesa: precio de carta por comensal, propina y lo que de verdad queda tras pagar los insumos.
+    const each = Math.round(o.price / this.group);
+    o.gain = o.price + tip - cost;
+    this.toast(`¡Servido! ${o.dish.n}: ${this.group} × $${each} = $${o.price}${tip ? ` + $${tip} propina` : ''} · insumos −$${Math.round(cost)} · ganas $${Math.round(o.gain)}`, 'good');
     this.emit('serve', o);
   }
 
