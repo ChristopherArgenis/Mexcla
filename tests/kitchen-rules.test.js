@@ -59,3 +59,32 @@ test('entrenar a un cocinero cobra, sube su nivel y lo hace más rápido', () =>
   ensureTraining(old);
   assert.deepEqual(old[0].train, { piernas: 0, manos: 0, cabeza: 0, foco: 0 });
 });
+
+test('jugar con los ojos de un cocinero: tú lo mueves y el chef atiende solo', () => {
+  const s = E.newGame(24);
+  E.openBranch(s, 'JAL');
+  for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 300;
+  const k = kitchenFor(s, { maxOrders: 4 });
+  const lupe = k.bots[0];
+  k.setControl(lupe);
+  assert.equal(k.ctrl, lupe);
+  // El cocinero que controlas no recibe clientes: es ley de la casa.
+  const reg = k.stations.find((st) => st.kind === 'register');
+  assert.match(k.act(lupe, reg).msg, /chef/);
+  // En primera persona: A/D giran, W avanza hacia donde miras.
+  const yaw0 = lupe.yaw;
+  k.update(0.25, { fp: true, right: true });
+  assert.ok(lupe.yaw > yaw0);
+  const [x0, y0] = [lupe.x, lupe.y];
+  k.update(0.2, { fp: true, up: true });
+  assert.ok(Math.hypot(lupe.x - x0, lupe.y - y0) > 0.3);
+  // Llega un cliente y el chef en piloto automático lo atiende.
+  k.spawnOrder(0);
+  for (let i = 0; i < 300 && k.callingOrders().length; i++) k.update(0.05, { fp: true });
+  assert.equal(k.callingOrders().length, 0);
+  assert.equal(k.activeOrders().length, 1);
+  // De vuelta a la vista de siempre, Lupita vuelve a pensar sola.
+  k.setControl();
+  assert.equal(k.ctrl, k.player);
+  assert.equal(lupe.task, null);
+});

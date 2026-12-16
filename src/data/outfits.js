@@ -67,3 +67,7 @@ export function wearOutfit(state, id) {
   state.look.outfit = id;
   return true;
 }
+
+// Color de la manga de cada atuendo (para las manos en primera persona).
+const SLEEVE = { chef: '#ffffff', ejecutivo: '#ffffff', charro: '#1c1c22', jarocho: '#ffffff', jarocha: '#ffffff', guayabera: '#fff6e6', gala: '#1c1c22', smoking: '#111116', vestido: '#7a1030', china: '#ffffff', tehuana: '#3a1b5a', huipil: '#ffffff', raramuri: '#e4007c' };
+export const sleeveOf = (outfit) => SLEEVE[outfit] || '#ffffff';

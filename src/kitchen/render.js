@@ -235,7 +235,7 @@ export function drawKitchen(k, ctx, S, backdrop) {
   for (let y = 1; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const st = L.stationAt(x, y);
-      if (st) drawStation(k, ctx, st, S, st === focus || st === k.player.pathTarget);
+      if (st) drawStation(k, ctx, st, S, st === focus || st === k.ctrl.pathTarget);
       else if (!L.isFloor(x, y)) block(ctx, x, y, 'wall', null);
     }
     for (const a of agents.filter((g) => Math.floor(g.y) === y).sort((p, q) => p.y - q.y)) drawAgent(k, ctx, a, S);

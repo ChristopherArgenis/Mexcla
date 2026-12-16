@@ -967,3 +967,19 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .turno-stats em { font: 400 30px "Lilita One", sans-serif; font-style: normal; color: #0d1a40; }
 .turno-btns { display: flex; gap: 12px; justify-content: center; }
 .turno-btns button { flex: 1; padding: 12px 18px; }
+
+/* ───────── Vista del servicio: desde arriba o en primera persona ───────── */
+.ov-top-right { width: 280px; }
+.view-wrap { position: relative; pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.view-btn { display: flex; align-items: center; gap: 6px; min-height: 0; padding: 6px 12px 6px 8px; border-radius: 999px; background: #fff; color: var(--azul-osc); border: 3px solid var(--azul-osc); box-shadow: 0 3px 0 var(--azul-osc); font-size: 13px; }
+.view-btn span { display: inline-flex; }
+.view-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: 270px; display: grid; gap: 6px; padding: 10px; background: #fff6e6; border: 3px solid var(--azul-osc); border-radius: 14px; box-shadow: 0 6px 0 rgba(13, 26, 64, .35); }
+.view-menu > b { font-size: 13px; color: #e4007c; letter-spacing: .03em; }
+.pov-btn { display: grid; grid-template-columns: 16px 1fr; column-gap: 8px; align-items: center; text-align: left; min-height: 0; padding: 7px 10px; border-radius: 10px; background: #fff; color: var(--azul-osc); border: 2px solid #d8cfc0; box-shadow: none; font-size: 14px; font-weight: 900; }
+.pov-btn small { grid-column: 2; font-weight: 700; font-size: 11px; opacity: .7; }
+.pov-btn.on { border-color: #2fa84f; background: #e9fbef; }
+.pov-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--azul-osc); grid-row: span 2; }
+.pause-views { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 10px 0; text-align: left; }
+.pause-views > b { grid-column: 1 / -1; }
+.held-who { color: #fff; font-weight: 900; border-radius: 999px; padding: 2px 8px; }
+.ov-talk.fp .talk { transform: translate(-50%, -100%); }

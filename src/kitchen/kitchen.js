@@ -59,6 +59,26 @@ export class Kitchen {
     this.player = { name: 'Chef', x: px, y: py, fx: 0, fy: -1, held: null, working: null, path: [], pathTarget: null, color: '#2fa84f', isBot: false };
     this.bots = (opts.crew || []).map((def, i) => new Bot(def, this, this.layout.spawns.bots[i % 2]));
     this.agents = [this.player, ...this.bots];
+    // A quién mueve el jugador: el chef, o un cocinero (vista en primera persona). Si es un cocinero,
+    // el chef sigue la ley de la casa en piloto automático: recibe clientes y entrega platos.
+    this.ctrl = this.player;
+    for (const a of this.agents) a.yaw = Math.atan2(a.fy, a.fx);
+  }
+
+  isHuman(agent) { return agent === this.ctrl; }
+
+  setControl(agent = this.player) {
+    const old = this.ctrl;
+    if (agent === old) return;
+    const reset = (a) => {
+      a.path = []; a.pathTarget = null; a.working = null;
+      if (a.isBot) { a.releaseAll(); a.task = null; a.stack = []; a.itemSt = null; a.goal = null; a.pause = 0.2; a.lateness = 0; a.bubble = null; }
+    };
+    reset(old);
+    reset(agent);
+    if (agent !== this.player) reset(this.player);
+    agent.yaw = Math.atan2(agent.fy, agent.fx);
+    this.ctrl = agent;
   }
 
   stationProc(kind) { return STATION_PROC[kind]; }
@@ -111,7 +131,7 @@ export class Kitchen {
     this.toasts.push({ text, tone, t: this.time });
     if (this.toasts.length > 10) this.toasts.shift();
   }
-  float(x, y, text, color = '#fff') { this.fx.push({ x, y, text, color, life: 1.4 }); }
+  float(x, y, text, color = '#fff') { this.fx.push({ x, y, y0: y, text, color, life: 1.4 }); }
 
   // ───────── Comandas ─────────
   pendingNeed(ing) {
@@ -265,7 +285,7 @@ export class Kitchen {
         held.over = 0;
         held.hot = null;
         agent.held = null;
-        if (PROCESSES[proc].manual && !agent.isBot) agent.working = st;
+        if (PROCESSES[proc].manual && (!agent.isBot || this.isHuman(agent))) agent.working = st;
         return { ok: true };
       }
       if (!held && st.item) {
@@ -293,6 +313,7 @@ export class Kitchen {
         return { ok: true, filled: idx };
       }
       if (!held && !st.carried && o.comps.every((c) => c.filled)) {
+        if (agent.isBot && this.isHuman(agent)) return { ok: false, msg: 'Plato listo: el chef lo lleva a la ventanilla' };
         agent.held = { plate: true, order: o };
         st.carried = true;
         return { ok: true };
@@ -333,7 +354,7 @@ export class Kitchen {
       item.prog = 0;
       agent.working = null;
       this.float(st.x + 0.5, st.y, '¡Va!', '#7CFC9A');
-      if (!agent.isBot) this.emit('done');
+      if (!agent.isBot || this.isHuman(agent)) this.emit('done');
       return true;
     }
     return false;
@@ -388,8 +409,9 @@ export class Kitchen {
       }
     }
 
-    this.updatePlayer(dt, input);
-    for (const b of this.bots) b.update(dt);
+    this.driveAgent(this.ctrl, dt, input);
+    if (this.ctrl !== this.player) { autoChef(this, dt); this.driveAgent(this.player, dt, {}); }
+    for (const b of this.bots) if (b !== this.ctrl) b.update(dt);
 
     for (const f of this.fx) { f.life -= dt; f.y -= dt * 0.6; }
     this.fx = this.fx.filter((f) => f.life > 0);
@@ -423,8 +445,7 @@ export class Kitchen {
     return Math.hypot(agent.x - (st.x + 0.5), agent.y - (st.y + 0.5)) <= reach;
   }
 
-  focusStation() {
-    const p = this.player;
+  focusStation(p = this.ctrl) {
     const tx = p.x + p.fx * 0.75, ty = p.y + p.fy * 0.75;
     let best = null, bd = 1.0;
     for (const st of this.stations) {
@@ -434,13 +455,26 @@ export class Kitchen {
     return best;
   }
 
-  updatePlayer(dt, input) {
-    const p = this.player;
+  // Mueve a un agente con el teclado/clic. En primera persona (input.fp) arriba/abajo avanzan y
+  // izquierda/derecha giran la vista; input.look es giro extra (arrastrar con el mouse).
+  driveAgent(p, dt, input) {
     let mx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     let my = (input.down ? 1 : 0) - (input.up ? 1 : 0);
 
-    if (input.click) this.handleClick(input.click);
+    if (input.click) this.handleClick(input.click, p);
 
+    const turning = input.fp && (mx || input.look);
+    if (input.fp) {
+      p.yaw += mx * dt * 2.6 + (input.look || 0);
+      const walk = -my;
+      if (turning || walk) { p.fx = Math.cos(p.yaw); p.fy = Math.sin(p.yaw); }
+      mx = 0; my = 0;
+      if (walk) {
+        p.path = []; p.pathTarget = null; p.working = null;
+        p.walking = true;
+        this.moveCircle(p, p.fx * walk * PLAYER_SPEED * 0.85 * dt, p.fy * walk * PLAYER_SPEED * 0.85 * dt);
+      } else p.walking = false;
+    }
     if (mx || my) {
       p.path = [];
       p.pathTarget = null;
@@ -460,13 +494,20 @@ export class Kitchen {
         p.pathTarget = null;
         p.fx = Math.sign(st.x + 0.5 - p.x) * (Math.abs(st.x + 0.5 - p.x) > 0.3 ? 1 : 0);
         p.fy = Math.sign(st.y + 0.5 - p.y) * (Math.abs(st.y + 0.5 - p.y) > 0.3 ? 1 : 0);
-        this.playerAct(st);
+        this.playerAct(st, p);
       }
+    }
+    // Si no gira a mano, la mirada sigue hacia donde camina o hacia la estación a la que llegó.
+    if (!turning) {
+      const want = Math.atan2(p.fy, p.fx);
+      let d = want - p.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      p.yaw += d * Math.min(1, dt * 9);
     }
 
     if (input.interact) {
-      const st = this.focusStation();
-      if (st) this.playerAct(st);
+      const st = this.focusStation(p);
+      if (st) this.playerAct(st, p);
     }
 
     if (p.working) {
@@ -475,19 +516,18 @@ export class Kitchen {
     }
   }
 
-  playerAct(st) {
-    const r = this.act(this.player, st);
+  playerAct(st, agent = this.ctrl) {
+    const r = this.act(agent, st);
     if (!r.ok && r.msg) this.float(st.x + 0.5, st.y + 0.2, r.msg, '#ffd0d0');
     else if (r.msg) this.float(st.x + 0.5, st.y + 0.2, r.msg, '#e0ffe0');
   }
 
-  handleClick({ x, y }) {
+  handleClick({ x, y }, p = this.ctrl) {
     const tx = Math.floor(x), ty = Math.floor(y);
-    const p = this.player;
     const st = this.layout.stationAt(tx, ty);
     const from = [Math.floor(p.x), Math.floor(p.y)];
     if (st) {
-      if (this.nearStation(p, st, 1.2)) { this.playerAct(st); return; }
+      if (this.nearStation(p, st, 1.2)) { this.playerAct(st, p); return; }
       const path = findPath(this.layout, from, adjacentFloor(this.layout, st));
       if (path) { p.path = path; p.pathTarget = st; p.working = null; }
     } else if (this.layout.isFloor(tx, ty)) {
@@ -525,7 +565,7 @@ export function autoChef(k, dt, react = 0.6) {
   p.think = (p.think || 0) - dt;
   if (p.think > 0) return;
   p.think = react;
-  const go = (st) => k.handleClick({ x: st.x + 0.5, y: st.y + 0.5 });
+  const go = (st) => k.handleClick({ x: st.x + 0.5, y: st.y + 0.5 }, p);
   if (p.held && p.held.plate) return go(k.nearest(p, 'window'));
   if (p.held) return go(k.stations.find((s) => s.kind === 'trash'));
   if (k.callingOrders().length && !k.kitchenFull()) return go(k.stations.find((s) => s.kind === 'register'));

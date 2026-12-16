@@ -9,7 +9,8 @@ import { INGREDIENTS, PROCESSES } from '../data/ingredients.js';
 import { MONTHS } from '../data/regions.js';
 import { loadSprites, stationSvg, toImg } from '../kitchen/sprites.js';
 import { chefSvg } from './chefArt.js';
-import { ensureLook } from '../data/outfits.js';
+import { ensureLook, SKINS, sleeveOf } from '../data/outfits.js';
+import { drawFirstPerson, pickStation } from '../kitchen/fp3d.js';
 import { VIEW, drawKitchen, paintBackdrop, screenToTile } from '../kitchen/render.js';
 import { KitchenFx } from '../kitchen/fx.js';
 import { ingSvg, dishArt } from './art.js';
@@ -75,7 +76,48 @@ export function serviceScreen(app, params) {
   kitchen.chefImgs = new Map(kitchen.agents.map((ag, i) => [ag, toImg(chefSvg(ag.isBot
     ? { outfit: 'chef', apron: ag.color, ...BOT_LOOK[(i - 1) % 2] }
     : { ...look, apron: ag.color }, 170))]));
+  // Manos en primera persona: tono de piel y manga de quien controlas.
+  const handLook = new Map(kitchen.agents.map((ag, i) => {
+    const lk = ag.isBot ? { outfit: 'chef', ...BOT_LOOK[(i - 1) % 2] } : look;
+    const [skin, skinDark] = SKINS[lk.skin] || SKINS.canela;
+    return [ag, { skin, skinDark, sleeve: sleeveOf(lk.outfit) }];
+  }));
   app.kitchen = kitchen; // depuración desde la consola: mexcla.kitchen
+
+  // Vista: desde arriba (la de siempre) o en primera persona desde los ojos del chef o de un cocinero.
+  // Si eliges a un cocinero, tú lo mueves y el chef recibe y entrega en piloto automático.
+  const POVS = () => ['top', ...kitchen.agents.map((_, i) => `fp${i}`)];
+  let pov = POVS().includes(s.settings.pov) ? s.settings.pov : 'top';
+  let fpView = null;
+  const povName = (v) => {
+    if (v === 'top') return 'Desde arriba';
+    const ag = kitchen.agents[Number(v.slice(2))];
+    return ag === kitchen.player ? 'Tus ojos (chef)' : `Ojos de ${ag.name}`;
+  };
+  const povBtns = [];
+  const viewLabel = h('b', {});
+  const setPov = (v) => {
+    pov = v;
+    s.settings.pov = v;
+    kitchen.setControl(v === 'top' ? kitchen.player : kitchen.agents[Number(v.slice(2))]);
+    viewLabel.textContent = povName(v);
+    for (const b of povBtns) b.classList.toggle('on', b.dataset.pov === v);
+    talk.classList.toggle('fp', v !== 'top');
+    viewMenu.style.display = 'none';
+  };
+  const povButton = (v) => {
+    const ag = v === 'top' ? null : kitchen.agents[Number(v.slice(2))];
+    const b = h('button.pov-btn', { onclick: () => { setPov(v); blip('click'); } },
+      h('span.pov-dot', { style: { background: ag ? ag.color : '#1f3c88' } }), povName(v),
+      ag && ag.isBot ? h('small', {}, 'cocinas tú; el chef atiende solo') : ag ? h('small', {}, 'recibes y entregas tú') : h('small', {}, 'toda la fonda a la vista'));
+    b.dataset.pov = v;
+    povBtns.push(b);
+    return b;
+  };
+  const viewMenu = h('div.view-menu', { style: { display: 'none' } }, h('b', {}, '¿Desde dónde juegas?'), POVS().map(povButton));
+  const viewBtn = h('button.view-btn', { onclick: () => { viewMenu.style.display = viewMenu.style.display === 'none' ? '' : 'none'; }, title: 'Cambiar vista (V)' },
+    h('span', { html: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="2.2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="#fff"/><circle cx="12" cy="12" r="3.4" fill="#1fb5c9"/></svg>' }),
+    viewLabel);
 
   // Lienzo nítido en pantallas densas; el escenario fijo se pinta una vez en otro lienzo.
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -111,8 +153,17 @@ export function serviceScreen(app, params) {
         talk.append(node);
       }
       const a = l.agent;
-      const x = VIEW.MX + a.x * VIEW.T + (kitchen.drawOffset?.get(a) || 0);
-      const y = VIEW.MT + a.y * VIEW.TY - 84;
+      let x, y;
+      if (pov === 'top') {
+        x = VIEW.MX + a.x * VIEW.T + (kitchen.drawOffset?.get(a) || 0);
+        y = VIEW.MT + a.y * VIEW.TY - 84;
+      } else {
+        // En primera persona el globo sale sobre su cabeza si lo ves; si no, abajo a la izquierda.
+        const p = a === kitchen.ctrl ? null : kitchen.fpProj?.get(a);
+        const off = chatter.lines.filter((m) => !kitchen.fpProj?.get(m.agent) || m.agent === kitchen.ctrl).findIndex((m) => m.id === l.id);
+        x = p ? p.x : 190;
+        y = p ? p.y - 30 : VIEW.CH - 200 - 62 * Math.max(0, off);
+      }
       node.style.left = `${(x / VIEW.CW) * 100}%`;
       node.style.top = `${(y / VIEW.CH) * 100}%`;
       node.classList.toggle('flip', x > VIEW.CW * 0.72);
@@ -137,27 +188,52 @@ export function serviceScreen(app, params) {
         h('ol', {}, h('li', {}, 'Toma el insumo de su caja.'), h('li', {}, 'Llévalo a la estación que pide la comanda (tabla, molcajete, comal…).'),
           h('li', {}, 'Déjalo en el plato con su número.'), h('li', {}, 'Plato completo a la ventanilla verde: sólo tú entregas.')),
         h('p', {}, h('b', {}, 'Ley de la casa: '), 'cada cliente llega al comandero (barra rosa con campana) y sólo tú le tomas la orden. Si nadie lo atiende, se va. Tus cocineros cocinan, pero sin tu ayuda no se dan abasto.'),
-        h('p', {}, h('kbd', {}, 'WASD'), ' mover ', h('kbd', {}, 'E'), ' acción ', h('kbd', {}, 'Esc'), ' pausa · o haz clic en una estación')),
+        h('p', {}, h('kbd', {}, 'WASD'), ' mover ', h('kbd', {}, 'E'), ' acción ', h('kbd', {}, 'Esc'), ' pausa · o haz clic en una estación'),
+        h('p', {}, h('b', {}, 'Primera persona: '), h('kbd', {}, 'W'), h('kbd', {}, 'S'), ' avanzar ', h('kbd', {}, 'A'), h('kbd', {}, 'D'), ' girar · arrastra para mirar · ', h('kbd', {}, 'V'), ' cambiar vista')),
+      h('div.pause-views', {}, h('b', {}, 'Vista'), POVS().map(povButton)),
       soundToggles(),
       h('button.sec', { onclick: () => { togglePause(false); kitchen.finish(); } }, 'Cerrar el turno ahora (se cancelan las comandas pendientes)')));
 
-  const input = { up: false, down: false, left: false, right: false, interact: false, click: null };
+  const input = { up: false, down: false, left: false, right: false, interact: false, click: null, fp: false, look: 0 };
   const togglePause = (v = !kitchen.paused) => { kitchen.paused = v; pauseLayer.style.display = v ? 'flex' : 'none'; };
 
   const onKey = (down) => (e) => {
     if (KEYMAP[e.code]) { input[KEYMAP[e.code]] = down; e.preventDefault(); }
     if ((e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') && down && !e.repeat) { input.interact = true; e.preventDefault(); }
     if (e.code === 'Escape' && down) togglePause();
+    if (e.code === 'KeyV' && down && !e.repeat) { const all = POVS(); setPov(all[(all.indexOf(pov) + 1) % all.length]); }
   };
   const kd = onKey(true), ku = onKey(false);
   window.addEventListener('keydown', kd);
   window.addEventListener('keyup', ku);
   const onVis = () => { if (document.hidden) togglePause(true); };
   document.addEventListener('visibilitychange', onVis);
+  // En primera persona: arrastrar gira la vista; un toque sin arrastrar va a la estación tocada.
+  let drag = null;
+  const logical = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * VIEW.CW, ((e.clientY - r.top) / r.height) * VIEW.CH]; };
   canvas.addEventListener('pointerdown', (e) => {
-    const r = canvas.getBoundingClientRect();
-    input.click = screenToTile(kitchen, ((e.clientX - r.left) / r.width) * VIEW.CW, ((e.clientY - r.top) / r.height) * VIEW.CH);
+    viewMenu.style.display = 'none';
+    const [lx, ly] = logical(e);
+    if (pov === 'top') { input.click = screenToTile(kitchen, lx, ly); return; }
+    drag = { x: e.clientX, moved: 0, lx, ly };
+    canvas.setPointerCapture?.(e.pointerId);
   });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    drag.x = e.clientX;
+    drag.moved += Math.abs(dx);
+    input.look += dx * 0.006;
+  });
+  const endDrag = () => {
+    if (drag && drag.moved < 8) {
+      const st = pickStation(fpView, drag.lx, drag.ly);
+      if (st) input.click = { x: st.x + 0.5, y: st.y + 0.5 };
+    }
+    drag = null;
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', () => { drag = null; });
 
   const touchBtn = ('ontouchstart' in window) ? h('button.touch-btn', { onpointerdown: (e) => { e.preventDefault(); input.interact = true; } }, 'ACCIÓN') : null;
 
@@ -178,7 +254,7 @@ export function serviceScreen(app, params) {
       }
     }
     kitchenLoops(lv);
-    const nowHeld = kitchen.player.held;
+    const nowHeld = kitchen.ctrl.held;
     if (nowHeld !== prevHeld && !(prevHeld && prevHeld.plate && !nowHeld)) blip(nowHeld ? 'pick' : 'drop');
     prevHeld = nowHeld;
   };
@@ -186,13 +262,16 @@ export function serviceScreen(app, params) {
   const frame = (now) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    input.fp = pov !== 'top';
     kitchen.update(dt, input);
     input.interact = false;
     input.click = null;
+    input.look = 0;
     // Un error de dibujo pierde ese cuadro, pero no congela la cocina.
     try {
       kitchen.visual.update(kitchen, dt);
-      drawKitchen(kitchen, ctx, sprites, backdrop);
+      if (pov === 'top') drawKitchen(kitchen, ctx, sprites, backdrop);
+      else fpView = drawFirstPerson(kitchen, ctx, sprites, { look: handLook.get(kitchen.ctrl), hint: 'W avanzar · A/D girar · arrastra para mirar · V cambia la vista' });
     } catch (err) {
       if (!drawErr) { drawErr = true; console.error('Error al dibujar la cocina:', err); }
     }
@@ -281,9 +360,11 @@ export function serviceScreen(app, params) {
     }
 
     held.innerHTML = '';
-    const it = kitchen.player.held;
+    const me = kitchen.ctrl;
+    const it = me.held;
+    if (me.isBot) held.append(h('small.held-who', { style: { background: me.color } }, me.name));
     if (it) held.append(h('span.held-ico', { html: it.plate ? ICONS.bell : ingSvg(it.ing, 26) }), h('b', {}, kitchen.itemLabel(it)));
-    else held.append(h('b', {}, kitchen.player.working ? 'Trabajando…' : 'Manos libres'));
+    else held.append(h('b', {}, me.working ? 'Trabajando…' : 'Manos libres'));
 
     const live = [...kitchen.toasts].reverse().slice(0, 3).filter((x) => kitchen.time - x.t <= 7);
     const keys = new Set(live.map((x) => `${x.t}|${x.text}`));
@@ -294,6 +375,7 @@ export function serviceScreen(app, params) {
     }
   }
 
+  setPov(pov);
   raf = requestAnimationFrame(frame);
 
   const el = h('div.svc2', {},
@@ -302,6 +384,7 @@ export function serviceScreen(app, params) {
       talk,
       h('div.ov-tickets', {}, tickets),
       h('div.ov-top-right', {},
+        h('div.view-wrap', {}, viewBtn, viewMenu),
         h('button.pause-btn', { onclick: () => togglePause(), title: 'Pausa (Esc)', html: ICONS.pause }),
         toasts),
       h('div.ov-coin', {}, h('span.coin-ico', { html: COIN }), h('div', {}, coinVal, coinSub)),

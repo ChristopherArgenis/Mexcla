@@ -24,6 +24,10 @@ Flujo de un platillo: caja de insumo → estación(es) de proceso → plato con 
 
 **Mejoras en dos pestañas:** en *Cuadrilla* entrenas a Lupita y Beto por separado en rapidez, destreza, inteligencia y concentración (5 niveles cada una; lo entrenado se queda con ellos en todas tus fondas); en *Fonda* siguen el equipo y el local.
 
+**Primera persona en los niveles:** con el botón *Vista* (arriba a la derecha), la pausa o la tecla `V` juegas el servicio desde los ojos del chef o de cualquiera de tus cocineros, en la misma fonda y con las estaciones en el mismo orden (`src/kitchen/fp3d.js`). `W`/`S` avanzan, `A`/`D` giran, arrastrar mira alrededor y tocar una estación te lleva a ella. Si eliges a un cocinero, tú cocinas con sus manos y el chef recibe y entrega solo (la ley de la casa no cambia). Por la ventana se ve la calle con los clientes, y un minimapa te ubica en la cocina.
+
+**Turno del Chef (prueba):** desde el menú de inicio, un minuto en primera persona con comal, tabla y molcajete (`src/ui/turno.js`).
+
 **Ritmo de la cocina:** máximo 4 comandas en marcha a la vez los primeros tres meses (5 después); si la cocina está llena, el comandero no deja recibir más. El comandero y la ventanilla están separados por dos barras, y la ventanilla tiene dos espacios para entregar.
 
 ## Pruebas
@@ -72,7 +76,7 @@ Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y
 index.html, styles.css
 src/data/        insumos, procesos, estaciones y las 33 regiones con sus recetas
 src/core/        economía (sin DOM), cuadrilla y aprendizaje, aleatoriedad determinista
-src/kitchen/     distribución generada por receta, simulación del servicio, bots, dibujo 3/4 y pláticas de la cuadrilla
+src/kitchen/     distribución generada por receta, simulación del servicio, bots, dibujo 3/4, vista en primera persona y pláticas de la cuadrilla
 src/ui/          pantallas: título, mapa, oficina (sidebar + HUD + tienda animada), servicio, evaluación y cierres; audio.js (música y sonido)
 assets/audio/    música de oficina y de servicio, y un bucle por proceso de cocina (cortar, moler, asar, cocer, freír, hornear)
 tests/           pruebas con node:test

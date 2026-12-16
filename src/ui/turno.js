@@ -6,13 +6,12 @@ import { ingSvg } from './art.js';
 import { blip, music, kitchenLoops, stopKitchen } from './audio.js';
 import { toImg, blit } from '../kitchen/sprites.js';
 import { ChefShift, FP, STATIONS } from '../kitchen/firstperson.js';
-import { SKINS } from '../data/outfits.js';
+import { SKINS, sleeveOf } from '../data/outfits.js';
 
 const W = 1280, H = 720;
 const INK = '#0d1a40';
 const NAMES = { comal: 'Comal', tabla: 'Tabla', molcajete: 'Molcajete' };
 const HINT = { comal: 'Espacio: poner, voltear y sacar tortillas', tabla: 'Espacio: picar cebolla', molcajete: 'Espacio: moler la salsa' };
-const SLEEVE = { chef: '#ffffff', ejecutivo: '#ffffff', charro: '#1c1c22', jarocho: '#ffffff', jarocha: '#ffffff', guayabera: '#fff6e6', gala: '#1c1c22', smoking: '#111116', vestido: '#7a1030', china: '#ffffff', tehuana: '#3a1b5a', huipil: '#ffffff', raramuri: '#e4007c' };
 const SPOT_X = [-200, 0, 200];
 const ITEMS = [['tortilla', 'tortilla'], ['cebolla', 'cebolla'], ['salsa', 'chile_seco']];
 
@@ -25,7 +24,7 @@ function rr(ctx, x, y, w, hh, r) {
 export function turnoScreen(app, params = {}) {
   const look = app.state?.look || {};
   const [skin, skinDark] = SKINS[look.skin] || SKINS.canela;
-  const sleeve = SLEEVE[look.outfit] || '#ffffff';
+  const sleeve = sleeveOf(look.outfit);
   const icons = Object.fromEntries(ITEMS.map(([k, ing]) => [k, toImg(ingSvg(ing, 64).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'))]));
 
   const canvas = h('canvas.turno-cv');
