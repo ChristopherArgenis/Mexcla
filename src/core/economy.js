@@ -27,6 +27,10 @@ export const LOAN_BUFFER = 15000;
 export const MAX_STRIKES = 3;
 export const BI_UNLOCK_STATES = 10;
 export const GROUP = 4; // cada comanda del día de servicio es una mesa de 4 comensales
+// Aguas frescas en los servicios: cada comensal pide una (domingo) o dos rondas (festivo).
+export const DRINK_PRICE = 25;
+export const DRINK_COST = 7;
+export const drinksFor = () => ({ rounds: 1, price: DRINK_PRICE, cost: DRINK_COST });
 
 export const UPGRADES = {
   refri: { n: 'Refrigeración', desc: 'Velocidad de refrigeración 1.05x: menos merma en bodega.', base: 6000, max: 5 },

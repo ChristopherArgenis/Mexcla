@@ -7,6 +7,7 @@ import { TIERS } from '../core/crew.js';
 
 export const SHIFT_MINUTES = 480;
 const PLAYER_SPEED = 4.6;
+const SPARE_LIFE = 45; // segundos que aguanta lo ya emplatado de una mesa que se fue
 import { CALL_PATIENCE, BOT_PACE } from './pace.js';
 
 export { CALL_PATIENCE, BOT_PACE };
@@ -48,7 +49,11 @@ export class Kitchen {
     this.patienceMult = 1.05 ** (opts.upgrades.servicio || 0);
     // Tope de comandas en marcha (aceptadas y sin servir): más de esto sería un caos en una fonda chica.
     this.maxOrders = opts.maxOrders || Infinity;
-    this.res = { served: 0, cancelled: 0, revenue: 0, tips: 0, cogs: 0, mermaValue: 0, mermaUnits: 0,
+    // Aguas frescas: cada mesa servida pide bebida por comensal (rondas según el día). Margen alto.
+    this.drinks = opts.drinks || { rounds: 0, price: 0, cost: 0 };
+    // Porciones ya emplatadas de mesas que se fueron: se aprovechan en la siguiente comanda del mismo platillo.
+    this.spare = [];
+    this.res = { served: 0, cancelled: 0, revenue: 0, tips: 0, cogs: 0, mermaValue: 0, mermaUnits: 0, drinks: 0, reused: 0,
       outcomes: [], stockouts: new Set(), used: {}, log: [] };
 
     // Rutas de proceso posibles por insumo (un insumo puede servir a varias recetas).
@@ -182,7 +187,8 @@ export class Kitchen {
     const di = o.di;
     const order = o;
     // Desabasto: si no alcanza el inventario, la comanda se cancela de inmediato.
-    const short = dish.c.filter((c) => this.portions(c.ing) < this.pendingNeed(c.ing) + dish.c.filter((x) => x.ing === c.ing).length);
+    const spareOf = (ing) => this.spare.filter((x) => x.di === di && x.ing === ing).length;
+    const short = dish.c.filter((c) => this.portions(c.ing) + spareOf(c.ing) < this.pendingNeed(c.ing) + dish.c.filter((x) => x.ing === c.ing).length);
     order.status = 'waiting';
     order.left = order.patience;
     if (short.length) {
@@ -209,7 +215,25 @@ export class Kitchen {
       free.carried = false;
       o.slot = free;
       o.status = 'active';
+      this.reuseSpare(o);
     }
+  }
+
+  // Si una mesa se fue con su plato a medias, lo ya preparado pasa a la siguiente del mismo platillo.
+  reuseSpare(o) {
+    let n = 0;
+    o.comps.forEach((c, ci) => {
+      if (c.filled) return;
+      const i = this.spare.findIndex((x) => x.di === o.di && x.ci === ci);
+      if (i < 0) return;
+      this.spare.splice(i, 1);
+      c.filled = true;
+      n++;
+    });
+    if (!n) return;
+    this.res.reused += n;
+    this.toast(`Se aprovechó lo ya preparado: #${o.id} arranca con ${n} de ${o.comps.length} listos`, 'good');
+    if (o.comps.every((c) => c.filled)) this.emit('ready', { order: o, by: this.player });
   }
 
   cancelOrder(o, reason) {
@@ -219,7 +243,8 @@ export class Kitchen {
     this.res.cancelled++;
     this.res.outcomes.push({ di: o.di, ok: false });
     if (o.slot) {
-      for (const c of o.comps) if (c.filled) this.wasteValue(c.ing);
+      // Lo emplatado se guarda un rato para la siguiente mesa que pida lo mismo; si se enfría o cierra el turno, es merma.
+      o.comps.forEach((c, ci) => { if (c.filled) this.spare.push({ di: o.di, ci, ing: c.ing, t: this.time }); });
       for (const a of this.agents) if (a.held && a.held.plate && a.held.order === o) a.held = null;
       o.slot.order = null;
       o.slot.carried = false;
@@ -236,7 +261,12 @@ export class Kitchen {
     this.res.served++;
     this.res.revenue += o.price;
     this.res.tips += tip;
-    const cost = o.comps.reduce((s, c) => s + this.priceOf(c.ing), 0);
+    const D = this.drinks;
+    const drinkRev = this.group * D.rounds * D.price;
+    const drinkCost = this.group * D.rounds * D.cost;
+    this.res.revenue += drinkRev;
+    this.res.drinks += drinkRev;
+    const cost = o.comps.reduce((s, c) => s + this.priceOf(c.ing), 0) + drinkCost;
     this.res.cogs += cost;
     this.res.outcomes.push({ di: o.di, ok: true });
     o.slot.order = null;
@@ -244,8 +274,8 @@ export class Kitchen {
     o.slot = null;
     // Recibo de la mesa: precio de carta por comensal, propina y lo que de verdad queda tras pagar los insumos.
     const each = Math.round(o.price / this.group);
-    o.gain = o.price + tip - cost;
-    this.toast(`¡Servido! ${o.dish.n}: ${this.group} × $${each} = $${o.price}${tip ? ` + $${tip} propina` : ''} · insumos −$${Math.round(cost)} · ganas $${Math.round(o.gain)}`, 'good');
+    o.gain = o.price + drinkRev + tip - cost;
+    this.toast(`¡Servido! ${o.dish.n}: ${this.group} × $${each} = $${o.price}${drinkRev ? ` + aguas $${drinkRev}` : ''}${tip ? ` + $${tip} propina` : ''} · insumos −$${Math.round(cost)} · ganas $${Math.round(o.gain)}`, 'good');
     this.emit('serve', o);
   }
 
@@ -369,6 +399,12 @@ export class Kitchen {
     if (this.ended || this.paused) return;
     dt = Math.min(dt, 0.1);
     this.time += dt;
+    if (this.spare.length && this.spare[0].t + SPARE_LIFE < this.time) {
+      const cold = this.spare.filter((x) => x.t + SPARE_LIFE < this.time);
+      this.spare = this.spare.filter((x) => x.t + SPARE_LIFE >= this.time);
+      for (const x of cold) this.wasteValue(x.ing);
+      this.toast(`Se enfrió lo que sobró de una mesa (${cold.length}): a la merma`, 'bad');
+    }
 
     while (this.planIdx < this.o.plan.length && this.o.plan[this.planIdx].t <= this.gameMinutes) {
       this.spawnOrder(this.o.plan[this.planIdx].di);
@@ -432,6 +468,8 @@ export class Kitchen {
       if (it.plate) continue;
       if (!it.done.length && !it.burned) { this.inv[it.ing] += this.group; this.res.used[it.ing] -= this.group; } else this.waste(it);
     }
+    for (const x of this.spare) this.wasteValue(x.ing);
+    this.spare = [];
     this.stations.forEach((s) => { s.item = null; });
     this.agents.forEach((a) => { a.held = null; });
   }

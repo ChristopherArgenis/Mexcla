@@ -18,7 +18,7 @@ const PROFILES = {
 
 function playService(s, prof, kind = 'festivo') {
   const k = new Kitchen({ region: E.region(s), prices: s.active.prices, inventory: s.active.inventory, upgrades: s.active.upgrades,
-    crew: s.crew, plan: E.planOrders(s, kind), shiftSeconds: kind === 'domingo' ? 480 * E.SUNDAY_SHIFT : 480, rng: s.rng, group: E.GROUP, priceOf: (i) => E.marketPrice(s, i) });
+    crew: s.crew, plan: E.planOrders(s, kind), maxOrders: E.maxOrders(s), drinks: E.drinksFor(kind), shiftSeconds: kind === 'domingo' ? 480 * E.SUNDAY_SHIFT : 480, rng: s.rng, group: E.GROUP, priceOf: (i) => E.marketPrice(s, i) });
   while (!k.ended) { autoChef(k, 1 / 15); k.update(1 / 15, {}); }
   const res = k.results();
   // El chef humano rescata una fracción de las mesas que los bots no alcanzaron (si había insumos).
@@ -31,8 +31,9 @@ function playService(s, prof, kind = 'festivo') {
     dish.c.forEach((c) => { s.active.inventory[c.ing] -= E.GROUP; });
     o.ok = true; n++;
     res.served++; res.cancelled--;
-    res.revenue += s.active.prices[o.di] * E.GROUP;
-    res.cogs += dish.c.reduce((t, c) => t + E.marketPrice(s, c.ing) * E.GROUP, 0);
+    const D = E.drinksFor(kind);
+    res.revenue += s.active.prices[o.di] * E.GROUP + E.GROUP * D.rounds * D.price;
+    res.cogs += dish.c.reduce((t, c) => t + E.marketPrice(s, c.ing) * E.GROUP, 0) + E.GROUP * D.rounds * D.cost;
   }
   res.kind = kind;
   E.applyServiceResults(s, res);

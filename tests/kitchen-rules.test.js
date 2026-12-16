@@ -88,3 +88,23 @@ test('jugar con los ojos de un cocinero: tú lo mueves y el chef atiende solo', 
   assert.equal(k.ctrl, k.player);
   assert.equal(lupe.task, null);
 });
+
+test('mesa que se va: lo emplatado pasa a la siguiente igual y, si se enfría, es merma', () => {
+  const s = E.newGame(25);
+  E.openBranch(s, 'JAL');
+  for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 300;
+  const k = kitchenFor(s, { crew: [], maxOrders: 4 });
+  const serve = () => { k.spawnOrder(0); const o = k.takeOrder(); k.assignSlots(); return o; };
+  const a = serve();
+  a.comps[0].filled = true;
+  k.cancelOrder(a, 'El cliente se fue sin comer');
+  const b = serve();
+  assert.equal(b.comps[0].filled, true);
+  assert.equal(k.res.reused, 1);
+  assert.equal(k.res.mermaValue, 0);
+  b.comps[0].filled = true;
+  k.cancelOrder(b, 'El cliente se fue sin comer');
+  for (let t = 0; t < 50; t += 0.1) k.update(0.1, {});
+  assert.equal(k.spare.length, 0);
+  assert.ok(k.res.mermaValue > 0);
+});

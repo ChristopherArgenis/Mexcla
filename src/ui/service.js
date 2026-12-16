@@ -58,6 +58,7 @@ export function serviceScreen(app, params) {
     crew: s.crew,
     plan: E.planOrders(s, kind),
     maxOrders: E.maxOrders(s),
+    drinks: E.drinksFor(replay ? 'festivo' : kind),
     shiftSeconds: s.settings.shiftSeconds * (kind === 'domingo' ? E.SUNDAY_SHIFT : 1),
     rng: s.rng,
     group: E.GROUP,
@@ -354,7 +355,7 @@ export function serviceScreen(app, params) {
           h('div.tk-bar', {}, barI),
           h('div.tk-top', {}, h('span.tk-no', {}, `#${o.id}`), h('span.tk-art', { html: dishPics[o.dish.n] || '' })),
           h('b.tk-name', {}, o.dish.n),
-          h('small.tk-price', {}, `${kitchen.group} × ${money(o.price / kitchen.group)} = ${money(o.price)}`), comps, note);
+          h('small.tk-price', {}, `${kitchen.group} × ${money(o.price / kitchen.group)}${kitchen.drinks.rounds ? ` + aguas ${money(kitchen.group * kitchen.drinks.rounds * kitchen.drinks.price)}` : ''}`), comps, note);
         node = { el, barI, comps, note, sig: '' };
         ticketEls.set(o.id, node);
         tickets.append(el);
