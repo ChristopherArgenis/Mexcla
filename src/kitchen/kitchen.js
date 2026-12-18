@@ -7,6 +7,10 @@ import { TIERS } from '../core/crew.js';
 
 export const SHIFT_MINUTES = 480;
 const PLAYER_SPEED = 4.6;
+const SPARE_LIFE = 45; // segundos que aguanta lo ya emplatado de una mesa que se fue
+import { CALL_PATIENCE, BOT_PACE } from './pace.js';
+
+export { CALL_PATIENCE, BOT_PACE };
 const STATION_PROC = Object.fromEntries(Object.entries(PROCESSES).map(([k, p]) => [p.station, k]));
 
 let ITEM_ID = 1;
@@ -33,6 +37,7 @@ export class Kitchen {
     this.time = 0;
     this.ended = false;
     this.paused = false;
+    this.onEvent = opts.onEvent || null; // 'order' | 'take' | 'ready' | 'serve' | 'cancel' | 'burn' | 'done'
     this.orders = [];
     this.planIdx = 0;
     this.nextOrderId = 1;
@@ -42,7 +47,13 @@ export class Kitchen {
     this.manualSpeed = 1.1 ** (opts.upgrades.cuchillos || 0);
     this.autoSpeed = 1.05 ** (opts.upgrades.estufa || 0);
     this.patienceMult = 1.05 ** (opts.upgrades.servicio || 0);
-    this.res = { served: 0, cancelled: 0, revenue: 0, tips: 0, cogs: 0, mermaValue: 0, mermaUnits: 0,
+    // Tope de comandas en marcha (aceptadas y sin servir): más de esto sería un caos en una fonda chica.
+    this.maxOrders = opts.maxOrders || Infinity;
+    // Aguas frescas: cada mesa servida pide bebida por comensal (rondas según el día). Margen alto.
+    this.drinks = opts.drinks || { rounds: 0, price: 0, cost: 0 };
+    // Porciones ya emplatadas de mesas que se fueron: se aprovechan en la siguiente comanda del mismo platillo.
+    this.spare = [];
+    this.res = { served: 0, cancelled: 0, revenue: 0, tips: 0, cogs: 0, mermaValue: 0, mermaUnits: 0, drinks: 0, reused: 0,
       outcomes: [], stockouts: new Set(), used: {}, log: [] };
 
     // Rutas de proceso posibles por insumo (un insumo puede servir a varias recetas).
@@ -50,10 +61,32 @@ export class Kitchen {
     for (const d of this.dishes) for (const c of d.c) (this.paths[c.ing] ||= []).push(c.steps);
 
     const [px, py] = this.layout.spawns.player;
-    this.player = { name: 'Chef', x: px, y: py, fx: 0, fy: -1, held: null, working: null, path: [], pathTarget: null, color: '#0b7a3e', isBot: false };
+    this.player = { name: 'Chef', x: px, y: py, fx: 0, fy: -1, held: null, working: null, path: [], pathTarget: null, color: '#2fa84f', isBot: false };
     this.bots = (opts.crew || []).map((def, i) => new Bot(def, this, this.layout.spawns.bots[i % 2]));
     this.agents = [this.player, ...this.bots];
+    // A quién mueve el jugador: el chef, o un cocinero (vista en primera persona). Si es un cocinero,
+    // el chef sigue la ley de la casa en piloto automático: recibe clientes y entrega platos.
+    this.ctrl = this.player;
+    for (const a of this.agents) a.yaw = Math.atan2(a.fy, a.fx);
   }
+
+  isHuman(agent) { return agent === this.ctrl; }
+
+  setControl(agent = this.player) {
+    const old = this.ctrl;
+    if (agent === old) return;
+    const reset = (a) => {
+      a.path = []; a.pathTarget = null; a.working = null;
+      if (a.isBot) { a.releaseAll(); a.task = null; a.stack = []; a.itemSt = null; a.goal = null; a.pause = 0.2; a.lateness = 0; a.bubble = null; }
+    };
+    reset(old);
+    reset(agent);
+    if (agent !== this.player) reset(this.player);
+    agent.yaw = Math.atan2(agent.fy, agent.fx);
+    this.ctrl = agent;
+  }
+
+  stationProc(kind) { return STATION_PROC[kind]; }
 
   // ───────── Tiempo ─────────
   get gameMinutes() { return Math.min(SHIFT_MINUTES, (this.time / this.shiftSeconds) * SHIFT_MINUTES); }
@@ -97,11 +130,13 @@ export class Kitchen {
     this.res.mermaValue += this.priceOf(ing);
   }
 
+  emit(type, data) { if (this.onEvent) this.onEvent(type, data); }
+
   toast(text, tone = 'info') {
     this.toasts.push({ text, tone, t: this.time });
     if (this.toasts.length > 10) this.toasts.shift();
   }
-  float(x, y, text, color = '#fff') { this.fx.push({ x, y, text, color, life: 1.4 }); }
+  float(x, y, text, color = '#fff') { this.fx.push({ x, y, y0: y, text, color, life: 1.4 }); }
 
   // ───────── Comandas ─────────
   pendingNeed(ing) {
@@ -117,14 +152,45 @@ export class Kitchen {
     return Math.max(0, need - inFlight);
   }
 
+  // Llega un cliente: espera en el comandero a que el chef le tome la orden.
   spawnOrder(di) {
     const dish = this.dishes[di];
     const steps = dish.c.reduce((s, c) => s + c.steps.length, 0);
     const patience = (55 + 11 * steps) * this.patienceMult;
+    const callPatience = CALL_PATIENCE * this.patienceMult;
     const order = { id: this.nextOrderId++, di, dish, comps: dish.c.map((c) => ({ ing: c.ing, steps: c.steps, filled: false })),
-      patience, left: patience, slot: null, status: 'waiting', price: this.o.prices[di] * this.group, arrivedAt: this.time };
+      patience, left: patience, callPatience, callLeft: callPatience, slot: null, status: 'calling',
+      price: this.o.prices[di] * this.group, arrivedAt: this.time };
+    this.orders.push(order);
+    this.toast(`Llegó un cliente (#${order.id}): tómale la orden en el comandero`);
+    this.emit('order', order);
+    return order;
+  }
+
+  callingOrders() { return this.orders.filter((o) => o.status === 'calling'); }
+  // La estación de ese tipo más cercana al agente (hay dos espacios de ventanilla).
+  nearest(agent, kind) {
+    let best = null, bd = Infinity;
+    for (const st of this.stations) {
+      if (st.kind !== kind) continue;
+      const d = Math.hypot(st.x + 0.5 - agent.x, st.y + 0.5 - agent.y);
+      if (d < bd) { bd = d; best = st; }
+    }
+    return best;
+  }
+  kitchenFull() { return this.activeOrders().length >= this.maxOrders; }
+
+  // El chef toma la orden del cliente que más lleva esperando.
+  takeOrder(o = this.callingOrders()[0]) {
+    if (!o) return null;
+    const dish = o.dish;
+    const di = o.di;
+    const order = o;
     // Desabasto: si no alcanza el inventario, la comanda se cancela de inmediato.
-    const short = dish.c.filter((c) => this.portions(c.ing) < this.pendingNeed(c.ing) + dish.c.filter((x) => x.ing === c.ing).length);
+    const spareOf = (ing) => this.spare.filter((x) => x.di === di && x.ing === ing).length;
+    const short = dish.c.filter((c) => this.portions(c.ing) + spareOf(c.ing) < this.pendingNeed(c.ing) + dish.c.filter((x) => x.ing === c.ing).length);
+    order.status = 'waiting';
+    order.left = order.patience;
     if (short.length) {
       order.status = 'cancelled';
       order.reason = `Desabasto de ${short.map((c) => INGREDIENTS[c.ing].n).join(', ')}`;
@@ -132,10 +198,11 @@ export class Kitchen {
       this.res.cancelled++;
       this.res.outcomes.push({ di, ok: false });
       this.toast(`Comanda cancelada: ${dish.n}. ${order.reason}.`, 'bad');
+      this.emit('cancel', order);
     } else {
-      this.toast(`Nueva comanda: ${dish.n}`);
+      this.toast(`Nueva comanda #${order.id}: ${dish.n}`);
+      this.emit('take', order);
     }
-    this.orders.push(order);
     return order;
   }
 
@@ -148,22 +215,43 @@ export class Kitchen {
       free.carried = false;
       o.slot = free;
       o.status = 'active';
+      this.reuseSpare(o);
     }
   }
 
+  // Si una mesa se fue con su plato a medias, lo ya preparado pasa a la siguiente del mismo platillo.
+  reuseSpare(o) {
+    let n = 0;
+    o.comps.forEach((c, ci) => {
+      if (c.filled) return;
+      const i = this.spare.findIndex((x) => x.di === o.di && x.ci === ci);
+      if (i < 0) return;
+      this.spare.splice(i, 1);
+      c.filled = true;
+      n++;
+    });
+    if (!n) return;
+    this.res.reused += n;
+    this.toast(`Se aprovechó lo ya preparado: #${o.id} arranca con ${n} de ${o.comps.length} listos`, 'good');
+    if (o.comps.every((c) => c.filled)) this.emit('ready', { order: o, by: this.player });
+  }
+
   cancelOrder(o, reason) {
+    const wasCalling = o.status === 'calling';
     o.status = 'cancelled';
     o.reason = reason;
     this.res.cancelled++;
     this.res.outcomes.push({ di: o.di, ok: false });
     if (o.slot) {
-      for (const c of o.comps) if (c.filled) this.wasteValue(c.ing);
+      // Lo emplatado se guarda un rato para la siguiente mesa que pida lo mismo; si se enfría o cierra el turno, es merma.
+      o.comps.forEach((c, ci) => { if (c.filled) this.spare.push({ di: o.di, ci, ing: c.ing, t: this.time }); });
       for (const a of this.agents) if (a.held && a.held.plate && a.held.order === o) a.held = null;
       o.slot.order = null;
       o.slot.carried = false;
       o.slot = null;
     }
-    this.toast(`${o.dish.n}: ${reason}.`, 'bad');
+    this.toast(`${wasCalling ? `Cliente #${o.id}` : o.dish.n}: ${reason}.`, 'bad');
+    if (!this.ended) this.emit('cancel', o);
   }
 
   deliver(o) {
@@ -173,12 +261,22 @@ export class Kitchen {
     this.res.served++;
     this.res.revenue += o.price;
     this.res.tips += tip;
-    this.res.cogs += o.comps.reduce((s, c) => s + this.priceOf(c.ing), 0);
+    const D = this.drinks;
+    const drinkRev = this.group * D.rounds * D.price;
+    const drinkCost = this.group * D.rounds * D.cost;
+    this.res.revenue += drinkRev;
+    this.res.drinks += drinkRev;
+    const cost = o.comps.reduce((s, c) => s + this.priceOf(c.ing), 0) + drinkCost;
+    this.res.cogs += cost;
     this.res.outcomes.push({ di: o.di, ok: true });
     o.slot.order = null;
     o.slot.carried = false;
     o.slot = null;
-    this.toast(`¡Servido! ${o.dish.n} · $${o.price}${tip ? ` + $${tip} de propina` : ''}`, 'good');
+    // Recibo de la mesa: precio de carta por comensal, propina y lo que de verdad queda tras pagar los insumos.
+    const each = Math.round(o.price / this.group);
+    o.gain = o.price + drinkRev + tip - cost;
+    this.toast(`¡Servido! ${o.dish.n}: ${this.group} × $${each} = $${o.price}${drinkRev ? ` + aguas $${drinkRev}` : ''}${tip ? ` + $${tip} propina` : ''} · insumos −$${Math.round(cost)} · ganas $${Math.round(o.gain)}`, 'good');
+    this.emit('serve', o);
   }
 
   activeOrders() { return this.orders.filter((o) => o.status === 'active' || o.status === 'waiting'); }
@@ -221,7 +319,7 @@ export class Kitchen {
         held.over = 0;
         held.hot = null;
         agent.held = null;
-        if (PROCESSES[proc].manual && !agent.isBot) agent.working = st;
+        if (PROCESSES[proc].manual && (!agent.isBot || this.isHuman(agent))) agent.working = st;
         return { ok: true };
       }
       if (!held && st.item) {
@@ -245,16 +343,26 @@ export class Kitchen {
         if (idx < 0) return { ok: false, msg: held.burned ? 'Está quemado: a la basura' : 'No corresponde a este plato' };
         o.comps[idx].filled = true;
         agent.held = null;
+        if (o.comps.every((c) => c.filled)) this.emit('ready', { order: o, by: agent });
         return { ok: true, filled: idx };
       }
       if (!held && !st.carried && o.comps.every((c) => c.filled)) {
+        if (agent.isBot && this.isHuman(agent)) return { ok: false, msg: 'Plato listo: el chef lo lleva a la ventanilla' };
         agent.held = { plate: true, order: o };
         st.carried = true;
         return { ok: true };
       }
       return { ok: false, msg: o.comps.every((c) => c.filled) ? 'Manos ocupadas' : 'El plato aún no está completo' };
     }
+    if (k === 'register') {
+      if (agent.isBot) return { ok: false, msg: 'Sólo el chef toma órdenes' };
+      if (this.callingOrders().length && this.kitchenFull()) return { ok: false, msg: `Cocina llena: ${this.maxOrders} comandas en marcha. Entrega una primero` };
+      const o = this.takeOrder();
+      if (!o) return { ok: false, msg: 'No hay clientes esperando' };
+      return { ok: true, msg: o.status === 'cancelled' ? 'No alcanza el insumo' : `Orden #${o.id}: ${o.dish.n}` };
+    }
     if (k === 'window') {
+      if (agent.isBot) return { ok: false, msg: 'Sólo el chef entrega' };
       if (held && held.plate) { this.deliver(held.order); agent.held = null; return { ok: true }; }
       return { ok: false, msg: 'Trae un plato completo' };
     }
@@ -279,7 +387,8 @@ export class Kitchen {
       item.done.push(proc);
       item.prog = 0;
       agent.working = null;
-      this.float(st.x + 0.5, st.y, '✔', '#7CFC9A');
+      this.float(st.x + 0.5, st.y, '¡Va!', '#7CFC9A');
+      if (!agent.isBot || this.isHuman(agent)) this.emit('done');
       return true;
     }
     return false;
@@ -290,6 +399,12 @@ export class Kitchen {
     if (this.ended || this.paused) return;
     dt = Math.min(dt, 0.1);
     this.time += dt;
+    if (this.spare.length && this.spare[0].t + SPARE_LIFE < this.time) {
+      const cold = this.spare.filter((x) => x.t + SPARE_LIFE < this.time);
+      this.spare = this.spare.filter((x) => x.t + SPARE_LIFE >= this.time);
+      for (const x of cold) this.wasteValue(x.ing);
+      this.toast(`Se enfrió lo que sobró de una mesa (${cold.length}): a la merma`, 'bad');
+    }
 
     while (this.planIdx < this.o.plan.length && this.o.plan[this.planIdx].t <= this.gameMinutes) {
       this.spawnOrder(this.o.plan[this.planIdx].di);
@@ -297,6 +412,11 @@ export class Kitchen {
     }
     this.assignSlots();
     for (const o of this.orders) {
+      if (o.status === 'calling') {
+        o.callLeft -= dt;
+        if (o.callLeft <= 0) this.cancelOrder(o, 'Se fue porque nadie le tomó la orden');
+        continue;
+      }
       if (o.status !== 'active' && o.status !== 'waiting') continue;
       o.left -= dt;
       if (o.left <= 0) this.cancelOrder(o, 'El cliente se fue sin comer');
@@ -313,6 +433,7 @@ export class Kitchen {
         if (it.over >= PROCESSES[proc].burn) {
           it.burned = true;
           this.float(st.x + 0.5, st.y, '¡Se quemó!', '#ff6b6b');
+          this.emit('burn');
           this.toast(`Se quemó ${INGREDIENTS[it.ing].n} en ${STATIONS[st.kind].n.toLowerCase()}.`, 'bad');
         }
       } else if (this.canProcess(it, proc)) {
@@ -323,12 +444,14 @@ export class Kitchen {
           it.hot = proc;
           it.over = 0;
           this.float(st.x + 0.5, st.y, '¡Listo!', '#ffe066');
+          this.emit('done');
         }
       }
     }
 
-    this.updatePlayer(dt, input);
-    for (const b of this.bots) b.update(dt);
+    this.driveAgent(this.ctrl, dt, input);
+    if (this.ctrl !== this.player) { autoChef(this, dt); this.driveAgent(this.player, dt, {}); }
+    for (const b of this.bots) if (b !== this.ctrl) b.update(dt);
 
     for (const f of this.fx) { f.life -= dt; f.y -= dt * 0.6; }
     this.fx = this.fx.filter((f) => f.life > 0);
@@ -339,12 +462,14 @@ export class Kitchen {
   finish() {
     if (this.ended) return;
     this.ended = true;
-    for (const o of this.orders) if (o.status === 'active' || o.status === 'waiting') this.cancelOrder(o, 'Cierre de turno');
+    for (const o of this.orders) if (o.status === 'active' || o.status === 'waiting' || o.status === 'calling') this.cancelOrder(o, 'Cierre de turno');
     const leftovers = [...this.stations.filter((s) => s.item).map((s) => s.item), ...this.agents.filter((a) => a.held).map((a) => a.held)];
     for (const it of leftovers) {
       if (it.plate) continue;
       if (!it.done.length && !it.burned) { this.inv[it.ing] += this.group; this.res.used[it.ing] -= this.group; } else this.waste(it);
     }
+    for (const x of this.spare) this.wasteValue(x.ing);
+    this.spare = [];
     this.stations.forEach((s) => { s.item = null; });
     this.agents.forEach((a) => { a.held = null; });
   }
@@ -362,8 +487,7 @@ export class Kitchen {
     return Math.hypot(agent.x - (st.x + 0.5), agent.y - (st.y + 0.5)) <= reach;
   }
 
-  focusStation() {
-    const p = this.player;
+  focusStation(p = this.ctrl) {
     const tx = p.x + p.fx * 0.75, ty = p.y + p.fy * 0.75;
     let best = null, bd = 1.0;
     for (const st of this.stations) {
@@ -373,13 +497,26 @@ export class Kitchen {
     return best;
   }
 
-  updatePlayer(dt, input) {
-    const p = this.player;
+  // Mueve a un agente con el teclado/clic. En primera persona (input.fp) arriba/abajo avanzan y
+  // izquierda/derecha giran la vista; input.look es giro extra (arrastrar con el mouse).
+  driveAgent(p, dt, input) {
     let mx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     let my = (input.down ? 1 : 0) - (input.up ? 1 : 0);
 
-    if (input.click) this.handleClick(input.click);
+    if (input.click) this.handleClick(input.click, p);
 
+    const turning = input.fp && (mx || input.look);
+    if (input.fp) {
+      p.yaw += mx * dt * 2.6 + (input.look || 0);
+      const walk = -my;
+      if (turning || walk) { p.fx = Math.cos(p.yaw); p.fy = Math.sin(p.yaw); }
+      mx = 0; my = 0;
+      if (walk) {
+        p.path = []; p.pathTarget = null; p.working = null;
+        p.walking = true;
+        this.moveCircle(p, p.fx * walk * PLAYER_SPEED * 0.85 * dt, p.fy * walk * PLAYER_SPEED * 0.85 * dt);
+      } else p.walking = false;
+    }
     if (mx || my) {
       p.path = [];
       p.pathTarget = null;
@@ -399,13 +536,20 @@ export class Kitchen {
         p.pathTarget = null;
         p.fx = Math.sign(st.x + 0.5 - p.x) * (Math.abs(st.x + 0.5 - p.x) > 0.3 ? 1 : 0);
         p.fy = Math.sign(st.y + 0.5 - p.y) * (Math.abs(st.y + 0.5 - p.y) > 0.3 ? 1 : 0);
-        this.playerAct(st);
+        this.playerAct(st, p);
       }
+    }
+    // Si no gira a mano, la mirada sigue hacia donde camina o hacia la estación a la que llegó.
+    if (!turning) {
+      const want = Math.atan2(p.fy, p.fx);
+      let d = want - p.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      p.yaw += d * Math.min(1, dt * 9);
     }
 
     if (input.interact) {
-      const st = this.focusStation();
-      if (st) this.playerAct(st);
+      const st = this.focusStation(p);
+      if (st) this.playerAct(st, p);
     }
 
     if (p.working) {
@@ -414,19 +558,18 @@ export class Kitchen {
     }
   }
 
-  playerAct(st) {
-    const r = this.act(this.player, st);
+  playerAct(st, agent = this.ctrl) {
+    const r = this.act(agent, st);
     if (!r.ok && r.msg) this.float(st.x + 0.5, st.y + 0.2, r.msg, '#ffd0d0');
     else if (r.msg) this.float(st.x + 0.5, st.y + 0.2, r.msg, '#e0ffe0');
   }
 
-  handleClick({ x, y }) {
+  handleClick({ x, y }, p = this.ctrl) {
     const tx = Math.floor(x), ty = Math.floor(y);
-    const p = this.player;
     const st = this.layout.stationAt(tx, ty);
     const from = [Math.floor(p.x), Math.floor(p.y)];
     if (st) {
-      if (this.nearStation(p, st, 1.2)) { this.playerAct(st); return; }
+      if (this.nearStation(p, st, 1.2)) { this.playerAct(st, p); return; }
       const path = findPath(this.layout, from, adjacentFloor(this.layout, st));
       if (path) { p.path = path; p.pathTarget = st; p.working = null; }
     } else if (this.layout.isFloor(tx, ty)) {
@@ -454,207 +597,22 @@ export class Kitchen {
       for (const o of [nudge, -nudge]) if (!blocked(a.x + o, a.y + dy)) { a.x += Math.sign(o) * Math.abs(dy); break; }
     }
   }
+}
 
-  // ───────── Dibujo ─────────
-  render(ctx, T) {
-    const L = this.layout;
-    ctx.save();
-    ctx.clearRect(0, 0, W * T, H * T);
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        if (L.isFloor(x, y)) {
-          ctx.fillStyle = (x + y) % 2 ? '#e9d3b0' : '#e2c79f';
-          ctx.fillRect(x * T, y * T, T, T);
-        } else if (!L.stationAt(x, y)) {
-          ctx.fillStyle = '#1d4e89';
-          ctx.fillRect(x * T, y * T, T, T);
-          ctx.fillStyle = '#f4efe6';
-          ctx.beginPath();
-          ctx.arc(x * T + T / 2, y * T + T / 2, T * 0.18, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
-    const focus = this.focusStation();
-    for (const st of this.stations) this.drawStation(ctx, st, T, st === focus || st === this.player.pathTarget);
-    for (const a of this.agents) this.drawAgent(ctx, a, T);
-    ctx.textAlign = 'center';
-    ctx.font = `bold ${Math.round(T * 0.3)}px system-ui, sans-serif`;
-    for (const f of this.fx) {
-      ctx.globalAlpha = Math.min(1, f.life);
-      ctx.fillStyle = '#000a';
-      ctx.fillText(f.text, f.x * T + 1, f.y * T + 1);
-      ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x * T, f.y * T);
-    }
-    ctx.restore();
-  }
-
-  drawStation(ctx, st, T, focused) {
-    const x = st.x * T, y = st.y * T;
-    const base = { crate: '#9c6b3c', counter: '#b5835a', plate: '#f4efe6', window: '#0b7a3e', trash: '#555' }[st.kind]
-      || STATIONS[st.kind]?.color || '#888';
-    ctx.fillStyle = '#7a4f2c';
-    ctx.fillRect(x, y, T, T);
-    ctx.fillStyle = base;
-    ctx.fillRect(x + 2, y + 2, T - 4, T - 4);
-    if (focused) {
-      ctx.strokeStyle = '#ffde59';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x + 1.5, y + 1.5, T - 3, T - 3);
-    }
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const emo = (e, size, ex = x + T / 2, ey = y + T / 2) => {
-      ctx.font = `${Math.round(size)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-      ctx.fillText(e, ex, ey);
-    };
-    if (st.kind === 'crate') {
-      const info = INGREDIENTS[st.ing];
-      const n = this.portions(st.ing);
-      ctx.fillStyle = info.color;
-      ctx.beginPath();
-      ctx.arc(x + T / 2, y + T * 0.42, T * 0.28, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#000';
-      emo(info.e, T * 0.38, x + T / 2, y + T * 0.42);
-      ctx.fillStyle = n === 0 ? '#e63946' : n < 5 ? '#f4a261' : '#fff';
-      ctx.font = `bold ${Math.round(T * 0.26)}px system-ui, sans-serif`;
-      ctx.fillText(n === 0 ? '✕ 0' : `×${n}`, x + T / 2, y + T * 0.86);
-      if (n === 0) { ctx.fillStyle = '#0006'; ctx.fillRect(x + 2, y + 2, T - 4, T - 4); }
-    } else if (STATIONS[st.kind]) {
-      ctx.globalAlpha = st.item ? 0.35 : 0.9;
-      emo(STATIONS[st.kind].e, T * 0.5);
-      ctx.globalAlpha = 1;
-    } else if (st.kind === 'window') {
-      emo('🛎️', T * 0.5);
-    } else if (st.kind === 'trash') {
-      emo('🗑️', T * 0.5);
-    } else if (st.kind === 'plate') {
-      this.drawPlate(ctx, st, T);
-    }
-    if (st.item) this.drawItem(ctx, st.item, x + T / 2, y + T / 2, T * 0.7);
-    if (st.item && !st.item.plate) {
-      const proc = STATION_PROC[st.kind];
-      if (proc && (this.canProcess(st.item, proc) || st.item.hot === proc)) {
-        const P = PROCESSES[proc];
-        let frac, col;
-        if (st.item.hot === proc) { frac = st.item.over / P.burn; col = frac > 0.6 ? '#e63946' : '#f4a261'; } else { frac = st.item.prog / P.t; col = '#2ec4b6'; }
-        ctx.fillStyle = '#0008';
-        ctx.fillRect(x + 4, y + T - 9, T - 8, 6);
-        ctx.fillStyle = col;
-        ctx.fillRect(x + 4, y + T - 9, (T - 8) * Math.min(1, frac), 6);
-      }
-    }
-  }
-
-  drawPlate(ctx, st, T) {
-    const x = st.x * T, y = st.y * T;
-    const o = st.order;
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(x + T / 2, y + T / 2, T * 0.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#1d4e89';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    if (!o) return;
-    const frac = Math.max(0, o.left / o.patience);
-    ctx.fillStyle = frac > 0.5 ? '#2a9d8f' : frac > 0.25 ? '#f4a261' : '#e63946';
-    ctx.fillRect(x + 3, y + 3, (T - 6) * frac, 5);
-    if (st.carried) return;
-    const n = o.comps.length;
-    o.comps.forEach((c, i) => {
-      const ang = (i / n) * Math.PI * 2 - Math.PI / 2;
-      const cx = x + T / 2 + Math.cos(ang) * T * 0.2, cy = y + T / 2 + Math.sin(ang) * T * 0.2;
-      ctx.globalAlpha = c.filled ? 1 : 0.28;
-      ctx.fillStyle = INGREDIENTS[c.ing].color;
-      ctx.beginPath();
-      ctx.arc(cx, cy, T * 0.13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    });
-    ctx.fillStyle = '#1d4e89';
-    ctx.font = `bold ${Math.round(T * 0.22)}px system-ui, sans-serif`;
-    ctx.fillText(`#${o.id}`, x + T / 2, y + T / 2);
-    if (o.comps.every((c) => c.filled)) {
-      ctx.strokeStyle = '#ffde59';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(x + T / 2, y + T / 2, T * 0.44, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  }
-
-  drawItem(ctx, it, cx, cy, size) {
-    if (it.plate) {
-      ctx.fillStyle = '#fff';
-      ctx.beginPath();
-      ctx.arc(cx, cy, size * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#e4007c';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = '#e4007c';
-      ctx.font = `bold ${Math.round(size * 0.3)}px system-ui, sans-serif`;
-      ctx.fillText(`#${it.order.id}`, cx, cy);
-      return;
-    }
-    const info = INGREDIENTS[it.ing];
-    ctx.fillStyle = it.burned ? '#222' : info.color;
-    ctx.beginPath();
-    ctx.arc(cx, cy, size * 0.36, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = it.done.length ? '#ffde59' : '#0005';
-    ctx.stroke();
-    ctx.font = `${Math.round(size * 0.42)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-    ctx.fillStyle = '#000';
-    ctx.fillText(it.burned ? '💨' : info.e, cx, cy + 1);
-    if (it.done.length) {
-      ctx.font = `bold ${Math.round(size * 0.22)}px system-ui, sans-serif`;
-      ctx.fillStyle = '#fff';
-      ctx.fillText('✓'.repeat(it.done.length), cx, cy + size * 0.5);
-    }
-  }
-
-  drawAgent(ctx, a, T) {
-    const cx = a.x * T, cy = a.y * T;
-    ctx.fillStyle = '#0003';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + T * 0.28, T * 0.28, T * 0.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = a.color;
-    ctx.beginPath();
-    ctx.arc(cx, cy, T * 0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(cx, cy - T * 0.2, T * 0.17, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillRect(cx - T * 0.17, cy - T * 0.22, T * 0.34, T * 0.1);
-    ctx.fillStyle = '#222';
-    ctx.beginPath();
-    ctx.arc(cx + (a.fx || 0) * T * 0.12 - T * 0.07, cy + (a.fy || 0) * T * 0.08, 2.4, 0, Math.PI * 2);
-    ctx.arc(cx + (a.fx || 0) * T * 0.12 + T * 0.07, cy + (a.fy || 0) * T * 0.08, 2.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.font = `bold ${Math.round(T * 0.2)}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#0009';
-    ctx.fillText(a.name, cx + 1, cy + T * 0.52 + 1);
-    ctx.fillStyle = '#fff';
-    ctx.fillText(a.name, cx, cy + T * 0.52);
-    if (a.held) this.drawItem(ctx, a.held, cx + T * 0.28, cy - T * 0.3, T * 0.55);
-    if (a.working) {
-      ctx.font = `${Math.round(T * 0.3)}px sans-serif`;
-      ctx.fillText(a.isBot ? '💪' : '🔪', cx - T * 0.3, cy - T * 0.35);
-    }
-    if (a.isBot && a.bubble) {
-      ctx.font = `${Math.round(T * 0.3)}px sans-serif`;
-      ctx.fillText(a.bubble, cx - T * 0.3, cy - T * 0.35);
-    }
-  }
+// Chef automático para simulaciones y pruebas: atiende el comandero y la ventanilla (no cocina),
+// con un pequeño tiempo de reacción. Es el mínimo que un jugador hace en cada servicio.
+export function autoChef(k, dt, react = 0.6) {
+  const p = k.player;
+  if (k.ended || k.paused || p.path.length) return;
+  p.think = (p.think || 0) - dt;
+  if (p.think > 0) return;
+  p.think = react;
+  const go = (st) => k.handleClick({ x: st.x + 0.5, y: st.y + 0.5 }, p);
+  if (p.held && p.held.plate) return go(k.nearest(p, 'window'));
+  if (p.held) return go(k.stations.find((s) => s.kind === 'trash'));
+  if (k.callingOrders().length && !k.kitchenFull()) return go(k.stations.find((s) => s.kind === 'register'));
+  const ready = k.plates.find((pl) => pl.order && !pl.carried && pl.order.comps.every((c) => c.filled));
+  if (ready) return go(ready);
 }
 
 export { TIERS };

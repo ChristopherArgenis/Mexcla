@@ -1,9 +1,10 @@
 // Bots de cocina: eligen tareas con una política softmax sobre rasgos lineales (pesos aprendidos
 // con las calificaciones del chef) y las ejecutan como una pequeña máquina de estados.
 import { rand } from '../core/rng.js';
-import { TIERS, memoryBonus } from '../core/crew.js';
+import { trainedTier, memoryBonus } from '../core/crew.js';
 import { PROCESSES, INGREDIENTS } from '../data/ingredients.js';
 import { adjacentFloor, findPath } from './layout.js';
+import { BOT_PACE } from './pace.js';
 
 const STATION_PROC = Object.fromEntries(Object.entries(PROCESSES).map(([k, p]) => [p.station, k]));
 
@@ -20,9 +21,9 @@ export class Bot {
     this.fy = 1;
     this.held = null;
     this.working = null;
-    this.tier = TIERS[def.tier] || TIERS[1];
-    this.speed = 3.3 * this.tier.speed * (1 + Math.min(def.xp, 1200) / 5000);
-    this.skill = this.tier.speed;
+    this.tier = trainedTier(def); // nivel técnico + entrenamiento comprado
+    this.speed = 3.3 * this.tier.speed * this.tier.walk * (1 + Math.min(def.xp, 1200) / 5000) * BOT_PACE;
+    this.skill = this.tier.speed * this.tier.hands * BOT_PACE;
     this.path = [];
     this.goal = null;
     this.task = null;
@@ -95,11 +96,7 @@ export class Bot {
       const o = pl.order;
       if (!o || pl.carried) continue;
       const urg = 1 - o.left / o.patience;
-      if (o.comps.every((c) => c.filled)) {
-        const key = `d:${o.id}`;
-        if (!this.held && !this.claimedByOther(key)) out.push({ type: 'deliver', key, order: o, slot: pl, phi: [urg, dist(pl), 1, 0, 1, 0] });
-        continue;
-      }
+      if (o.comps.every((c) => c.filled)) continue; // entregar es trabajo del chef
       o.comps.forEach((c, i) => {
         if (c.filled) return;
         const key = `c:${o.id}:${i}`;
@@ -154,7 +151,7 @@ export class Bot {
     if (c.src && c.src.kind === 'held') c.itemId = this.held.id;
     this.task = c;
     this.pause = this.rng() * this.tier.hesitate * 2;
-    this.bubble = this.pause > 0.3 ? '🤔' : null;
+    this.bubble = this.pause > 0.3 ? 'duda' : null;
   }
 
   abandon() {
@@ -191,12 +188,12 @@ export class Bot {
       if (!this.task) {
         this.stats.idle += dt;
         this.idleFor += dt;
-        this.bubble = this.idleFor > 3 ? '💤' : null;
+        this.bubble = this.idleFor > 3 ? 'zz' : null;
         this.pause = 0.25;
       } else this.idleFor = 0;
       return;
     }
-    this.bubble = this.lateness > 0 ? '📱' : this.bubble === '🤔' ? null : this.bubble;
+    this.bubble = this.lateness > 0 ? 'cel' : this.bubble === 'duda' ? null : this.bubble;
     if (this.task.type === 'deliver') this.stepDeliver();
     else if (this.task.type === 'dispose') this.stepDispose();
     else this.stepPrep(dt);
@@ -213,7 +210,7 @@ export class Bot {
       return;
     }
     if (!this.held.plate) return this.abandon();
-    const win = k.stations.find((s) => s.kind === 'window');
+    const win = this.goal && this.goal.kind === 'window' ? this.goal : k.nearest(this, 'window');
     if (!this.goTo(win)) return;
     k.act(this, win);
     this.stats.deliveries++;
@@ -318,7 +315,7 @@ export class Bot {
         const [bx, by] = this.tile();
         const options = k.stations.filter((s) => s.kind === kind && !s.item && !this.claimedByOther(`s:${s.id}`))
           .sort((a, b) => (Math.abs(a.x - bx) + Math.abs(a.y - by)) - (Math.abs(b.x - bx) + Math.abs(b.y - by)));
-        if (!options.length) { this.pause = 0.35; this.bubble = '⏳'; this.stats.idle += 0.35; return; }
+        if (!options.length) { this.pause = 0.35; this.bubble = 'espera'; this.stats.idle += 0.35; return; }
         t.target = options[0];
         this.claim(`s:${t.target.id}`);
       }

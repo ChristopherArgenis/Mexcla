@@ -3,11 +3,17 @@
 import { INGREDIENTS } from '../data/ingredients.js';
 import { REGION_BY_ID, regionIngredients, MONTHS, FESTIVE } from '../data/regions.js';
 import { SUPPLIERS } from '../data/regions.js';
-import { createCrew } from './crew.js';
+import { createCrew, TRAINING, trainLevel, trainCost, ensureTraining } from './crew.js';
+import { defaultLook } from '../data/outfits.js';
 import { hash01, rand, clamp, round5, money } from './rng.js';
 
 export const DAYS = 30; // días 1-29 administrativos, día 30 = servicio festivo
 export const SERVICE_DAY = 30;
+// Domingos con servicio jugable (más corto que el festivo). El domingo 28 se descansa: se prepara la fiesta.
+export const SUNDAYS = [7, 14, 21];
+export const SUNDAY_XP = 0.5; // los domingos dan media experiencia a la cuadrilla
+export const SUNDAY_REP = 0.15; // y pesan poco en la reputación
+export const SUNDAY_SHIFT = 0.5; // el turno del domingo dura la mitad: una racha corta y constante
 export const START_CAPITAL = 60000;
 export const SALARY = 9000; // por bot, mensual (pagado en dos quincenas)
 export const DIRECT_SURCHARGE = 1.15;
@@ -21,13 +27,26 @@ export const LOAN_BUFFER = 15000;
 export const MAX_STRIKES = 3;
 export const BI_UNLOCK_STATES = 10;
 export const GROUP = 4; // cada comanda del día de servicio es una mesa de 4 comensales
+// Aguas frescas en los servicios: cada comensal pide una (domingo) o dos rondas (festivo).
+export const DRINK_PRICE = 25;
+export const DRINK_COST = 7;
+export const drinksFor = () => ({ rounds: 1, price: DRINK_PRICE, cost: DRINK_COST });
 
 export const UPGRADES = {
   refri: { n: 'Refrigeración', desc: 'Velocidad de refrigeración 1.05x: menos merma en bodega.', base: 6000, max: 5 },
   cuchillos: { n: 'Cuchillería y molcajetes', desc: 'Rendimiento de corte y molienda 1.10x.', base: 5000, max: 5 },
   estufa: { n: 'Quemadores y comales', desc: 'Velocidad de cocción 1.05x.', base: 7000, max: 5 },
   servicio: { n: 'Comandero y ventanilla', desc: 'Paciencia de comensales 1.05x.', base: 4000, max: 5 },
+  letrero: { n: 'Letrero y fachada', desc: 'Más gente voltea a ver la fonda: demanda diaria 1.03x.', base: 5000, max: 5 },
+  proveedor: { n: 'Convenio con proveedores', desc: 'El recargo de la compra directa baja 2 puntos (de 15% hasta 5%).', base: 4500, max: 5 },
+  capacitacion: { n: 'Capacitación de la cuadrilla', desc: 'La cuadrilla gana 1.10x de experiencia por servicio.', base: 3500, max: 3 },
 };
+export const upLevel = (a, key) => a.upgrades[key] || 0;
+
+// Comandas en marcha a la vez (aceptadas y sin entregar): 4 los primeros tres meses de la fonda,
+// 5 cuando la cuadrilla ya se conoce la cocina.
+export const MAX_ORDERS_START = 4;
+export const maxOrders = (state) => (state.active && state.active.month > 3 ? MAX_ORDERS_START + 1 : MAX_ORDERS_START);
 
 const CAT_VOL = { marisco: 1.3, verdura: 1.3, citrico: 1.4, fruta: 1.2, carne: 1.0, lacteo: 0.8, masa: 0.6, grano: 0.5, especia: 0.5, dulce: 0.5 };
 
@@ -43,6 +62,7 @@ export function newGame(seed = Math.floor(Math.random() * 1e9), settings = {}) {
     globalMonth: 1,
     level: 1,
     crew: createCrew(),
+    look: defaultLook(),
     branches: [],
     active: null,
     loan: null,
@@ -111,7 +131,8 @@ export function marketPrice(state, ing, monthOfYear = state.active.month, gMonth
   return Math.max(0.5, Math.round(p * 2) / 2);
 }
 
-export const directPrice = (state, ing) => Math.round(marketPrice(state, ing) * DIRECT_SURCHARGE * 2) / 2;
+export const directSurcharge = (state) => DIRECT_SURCHARGE - 0.02 * (state.active ? upLevel(state.active, 'proveedor') : 0);
+export const directPrice = (state, ing) => Math.round(marketPrice(state, ing) * directSurcharge(state) * 2) / 2;
 export const centralPrice = (state, ing) => Math.round(marketPrice(state, ing) * CENTRAL_FACTOR * 2) / 2;
 
 export function nextMonthTrend(state, ing) {
@@ -157,7 +178,7 @@ export function dailyDemand(state, di) {
   const repF = 0.8 + 0.3 * (a.rep / 100);
   const priceF = clamp((refPrice(dish) / a.prices[di]) ** 1.5, 0.3, 1.6);
   const base = baseDaily(region(state), dish);
-  const d = base * a.growth * repF * priceF;
+  const d = base * a.growth * repF * priceF * 1.03 ** upLevel(a, 'letrero');
   return Math.min(d, base * 2); // techo operativo: nunca más del doble de la línea base
 }
 
@@ -171,11 +192,10 @@ export function baseDaily(reg, dish) {
 }
 
 // Porciones que el día de servicio necesita (mesas esperadas × reparto de la demanda).
-export function serviceNeeds(state) {
+export function serviceNeeds(state, orders = expectedOrders(state)) {
   const reg = region(state);
   const demand = reg.dishes.map((_, i) => dailyDemand(state, i));
   const total = demand.reduce((s, v) => s + v, 0) || 1;
-  const orders = expectedOrders(state);
   const needs = {};
   for (const ing of regionIngredients(reg)) needs[ing] = 0;
   reg.dishes.forEach((dish, i) => {
@@ -221,6 +241,30 @@ export function servableTables(state) {
 export function expectedOrders(state) {
   const a = state.active;
   return Math.round(clamp((15 + 6 * (a.rep / 100)) * Math.min(a.growth, 1.3) / 1.1, 12, 22));
+}
+
+// ¿Qué servicio toca hoy? 'festivo' el día 30, 'domingo' los días 7, 14 y 21 (si aún no se juega), o null.
+export function serviceToday(state) {
+  const a = state.active;
+  if (!a) return null;
+  if (a.day >= SERVICE_DAY) return a.serviceDone ? null : 'festivo';
+  if (SUNDAYS.includes(a.day) && !(a.sundays || {})[a.day]) return 'domingo';
+  return null;
+}
+export const isServiceDay = (state) => state.active.day >= SERVICE_DAY || SUNDAYS.includes(state.active.day);
+// Próximo día con servicio desde hoy (incluido): domingo o festivo.
+export function nextServiceDay(state) {
+  const a = state.active;
+  const s = SUNDAYS.find((d) => d > a.day || (d === a.day && !(a.sundays || {})[d]));
+  return s || SERVICE_DAY;
+}
+export function serviceName(state, kind = serviceToday(state)) {
+  return kind === 'domingo' ? 'Domingo de servicio' : festiveName(state);
+}
+// Mesas del servicio: el domingo es más corto que el festivo.
+export function serviceOrders(state, kind = serviceToday(state)) {
+  const n = expectedOrders(state);
+  return kind === 'domingo' ? clamp(Math.round(n * 0.5), 7, 11) : n;
 }
 
 // ───────── Motor oculto de regresión logística (GDD §7.3) ─────────
@@ -283,7 +327,7 @@ export function openBranch(state, regionId) {
     inventory: Object.fromEntries(regionIngredients(reg).map((i) => [i, 0])),
     mermaFrac: {},
     prices: reg.dishes.map(refPrice),
-    upgrades: { refri: 0, cuchillos: 0, estufa: 0, servicio: 0 },
+    upgrades: { refri: 0, cuchillos: 0, estufa: 0, servicio: 0, letrero: 0, proveedor: 0, capacitacion: 0 },
     growth: 1, rep: 50,
     model: [0.4, 2.0, -0.8, -1.5, 1.2, -2.5],
     dishStats: reg.dishes.map(() => ({ sold: 0, lost: 0, served: 0, cancelled: 0 })),
@@ -293,6 +337,7 @@ export function openBranch(state, regionId) {
     centralQuality: {},
     replayed: {},
     serviceDone: false,
+    sundays: {},
     lastService: null,
     monthLog: [],
   };
@@ -303,16 +348,28 @@ export function openBranch(state, regionId) {
 }
 
 export function upgradeCost(state, key) {
-  return Math.round(UPGRADES[key].base * 1.6 ** state.active.upgrades[key] / 100) * 100;
+  return Math.round(UPGRADES[key].base * 1.6 ** upLevel(state.active, key) / 100) * 100;
+}
+
+// Entrena a un cocinero en un rasgo (Mejoras → Cuadrilla). Se queda con él en todas las sucursales.
+export function trainBot(state, botId, key) {
+  const bot = ensureTraining(state.crew).find((b) => b.id === botId);
+  if (!bot || !TRAINING[key]) throw new Error('No existe ese entrenamiento.');
+  if (trainLevel(bot, key) >= TRAINING[key].max) throw new Error('Entrenamiento al máximo.');
+  const cost = trainCost(bot, key);
+  if (state.capital < cost) throw new Error('Capital insuficiente.');
+  spend(state, 'mejoras', cost);
+  bot.train[key] += 1;
+  news(state, `${bot.name} entrenó ${TRAINING[key].n.toLowerCase()}: nivel ${bot.train[key]}.`);
 }
 
 export function buyUpgrade(state, key) {
   const a = state.active;
-  if (a.upgrades[key] >= UPGRADES[key].max) throw new Error('Mejora al máximo.');
+  if (upLevel(a, key) >= UPGRADES[key].max) throw new Error('Mejora al máximo.');
   const cost = upgradeCost(state, key);
   if (state.capital < cost) throw new Error('Capital insuficiente.');
   spend(state, 'mejoras', cost);
-  a.upgrades[key] += 1;
+  a.upgrades[key] = upLevel(a, key) + 1;
   news(state, `Mejora instalada: ${UPGRADES[key].n} nivel ${a.upgrades[key]}.`);
 }
 
@@ -333,7 +390,7 @@ export function buyDirect(state, ing, qty) {
 }
 
 export function buyMissingForService(state) {
-  const need = serviceNeeds(state);
+  const need = serviceNeeds(state, serviceOrders(state));
   const a = state.active;
   let total = 0;
   for (const [ing, q] of Object.entries(need)) {
@@ -373,6 +430,7 @@ export function startMonth(state) {
   a.ledger = newLedger();
   a.centralQuality = {};
   a.serviceDone = false;
+  a.sundays = {};
   a.monthLog = [];
   const tut = isTutorial(state);
 
@@ -493,11 +551,26 @@ export function advanceDay(state, { away = false } = {}) {
   const a = state.active;
   if (!a) throw new Error('No hay sucursal activa.');
   if (a.day >= SERVICE_DAY) throw new Error('Hoy toca el servicio festivo.');
+  if (serviceToday(state) === 'domingo') throw new Error('Hoy toca el servicio de domingo.');
   const reg = region(state);
   let revenue = 0, sold = 0, lost = 0;
   const missing = new Set();
+  const byDish = [];
   const reserve = reserveFor(state);
-  reg.dishes.forEach((_, di) => {
+  const sunday = (a.sundays || {})[a.day];
+  // El domingo con servicio, la venta del día es lo que se sirvió en cocina.
+  if (sunday) {
+    revenue = sunday.revenue + sunday.tips;
+    sold = sunday.served * GROUP;
+    lost = sunday.cancelled * GROUP;
+    reg.dishes.forEach(() => byDish.push({ sold: 0, lost: 0, revenue: 0 }));
+    for (const o of sunday.outcomes || []) {
+      byDish[o.di].sold += o.ok ? GROUP : 0;
+      byDish[o.di].lost += o.ok ? 0 : GROUP;
+      byDish[o.di].revenue += o.ok ? GROUP * a.prices[o.di] : 0;
+    }
+  }
+  if (!sunday) reg.dishes.forEach((_, di) => {
     let d = dailyDemand(state, di) * (away ? 0.65 : 1);
     const weekday = (a.day - 1) % 7;
     if (weekday >= 5) d *= 1.25; // fin de semana
@@ -506,11 +579,14 @@ export function advanceDay(state, { away = false } = {}) {
     revenue += r.sold * a.prices[di];
     sold += r.sold;
     lost += r.lost;
+    byDish.push({ sold: r.sold, lost: r.lost, revenue: r.sold * a.prices[di] });
     r.missing.forEach((m) => missing.add(m));
   });
   const merma = applyMerma(state);
-  if (lost) a.rep = clamp(a.rep - Math.min(lost * 0.3, 3), 0, 100);
-  else a.rep = clamp(a.rep + 0.1, 0, 100);
+  if (!sunday) {
+    if (lost) a.rep = clamp(a.rep - Math.min(lost * 0.3, 3), 0, 100);
+    else a.rep = clamp(a.rep + 0.1, 0, 100);
+  }
 
   const day = a.day;
   if (day === 15 || day === 29) {
@@ -530,22 +606,23 @@ export function advanceDay(state, { away = false } = {}) {
   }
   maybeAlert(state);
 
-  const entry = { day, revenue, sold, lost, merma: merma.units, away, missing: [...missing] };
+  const entry = { day, revenue, sold, lost, merma: merma.units, away, missing: [...missing], byDish, service: !!sunday };
   a.monthLog.push(entry);
   if (missing.size) {
     news(state, `Día ${day}: desabasto de ${[...missing].map((m) => INGREDIENTS[m].n).join(', ')}. ${lost} ventas perdidas.`, 'bad');
   }
   a.day += 1;
-  if (a.day === SERVICE_DAY && isTutorial(state)) {
-    // Fase asistida: bonificación para que el día festivo siempre sea jugable.
-    const need = serviceNeeds(state);
+  const kind = serviceToday(state);
+  if (kind && isTutorial(state)) {
+    // Fase asistida: bonificación para que cada servicio siempre sea jugable.
+    const need = serviceNeeds(state, serviceOrders(state, kind));
     let value = 0;
     for (const [ing, q] of Object.entries(need)) {
       const add = Math.max(0, q - (a.inventory[ing] || 0));
       a.inventory[ing] = (a.inventory[ing] || 0) + add;
       value += add * marketPrice(state, ing);
     }
-    if (value) news(state, `Fase asistida: insumos bonificados para el día festivo por ${money(value)}.`, 'good');
+    if (value) news(state, `Fase asistida: insumos bonificados para el ${kind === 'domingo' ? 'servicio de domingo' : 'día festivo'} por ${money(value)}.`, 'good');
   }
   checkSolvency(state);
   return entry;
@@ -603,16 +680,18 @@ function gauss(rng) {
 }
 
 // Agenda de comandas: minutos de juego (0 = 8:00, 480 = 16:00) y platillo.
-export function planOrders(state) {
+export function planOrders(state, kind = serviceToday(state) || 'festivo') {
   const reg = region(state);
-  const n = expectedOrders(state);
+  const n = serviceOrders(state, kind);
   const demand = reg.dishes.map((_, i) => dailyDemand(state, i));
   const total = demand.reduce((s, v) => s + v, 0);
   const orders = [];
   for (let i = 0; i < n; i++) {
     let t;
     const u = rand(state.rng);
-    if (reg.rhythm === 'metro') t = u < 0.45 ? 90 + gauss(state.rng) * 28 : 320 + gauss(state.rng) * 40;
+    // Domingo: llegadas parejas desde el arranque (sin huecos muertos), con un poco de azar.
+    if (kind === 'domingo') t = 12 + (i + 0.15 + rand(state.rng) * 0.7) * (370 / n);
+    else if (reg.rhythm === 'metro') t = u < 0.45 ? 90 + gauss(state.rng) * 28 : 320 + gauss(state.rng) * 40;
     else if (reg.rhythm === 'mixto') t = u < 0.6 ? 290 + gauss(state.rng) * 60 : 15 + rand(state.rng) * 420;
     else t = 15 + rand(state.rng) * 420;
     t = clamp(t, 8, 440);
@@ -630,7 +709,8 @@ export function applyServiceResults(state, res, { replay = false } = {}) {
   earn(state, 'propinas', res.tips);
   a.ledger.cogs += res.cogs;
   a.ledger.merma += res.mermaValue;
-  a.rep = clamp(a.rep + res.served * 0.5 - res.cancelled * 1.5, 0, 100);
+  const repW = res.kind === 'domingo' ? SUNDAY_REP : 1; // el domingo pesa menos en la reputación
+  a.rep = clamp(a.rep + (res.served * 0.5 - res.cancelled * 1.5) * repW, 0, 100);
   for (const o of res.outcomes) {
     a.dishStats[o.di][o.ok ? 'served' : 'cancelled'] += 1;
     updateModel(state, o.di, o.ok ? 1 : 0, 1);
@@ -638,6 +718,10 @@ export function applyServiceResults(state, res, { replay = false } = {}) {
   if (replay) {
     a.replayed[res.replayMonth] = true;
     news(state, `Repetición correctiva de ${MONTHS[res.replayMonth - 1]}: ${money(res.revenue + res.tips)} de ingreso.`);
+  } else if (res.kind === 'domingo') {
+    (a.sundays ||= {})[a.day] = { served: res.served, cancelled: res.cancelled, revenue: res.revenue, tips: res.tips,
+      outcomes: res.outcomes.map((o) => ({ di: o.di, ok: o.ok })) };
+    news(state, `Domingo de servicio: ${res.served} mesas servidas, ${money(res.revenue + res.tips)} de ingreso.`, res.cancelled > res.served ? 'bad' : 'good');
   } else {
     a.serviceDone = true;
     a.lastService = { served: res.served, cancelled: res.cancelled, revenue: res.revenue, tips: res.tips };

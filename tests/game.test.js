@@ -2,13 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../src/core/economy.js';
 import { REGIONS, REGION_BY_ID } from '../src/data/regions.js';
-import { Kitchen } from '../src/kitchen/kitchen.js';
+import { Kitchen, autoChef } from '../src/kitchen/kitchen.js';
 import { applyRating, createCrew, tierFor } from '../src/core/crew.js';
 
 const kitchenFor = (s, extra = {}) => new Kitchen({
   region: E.region(s), prices: s.active.prices, inventory: s.active.inventory, upgrades: s.active.upgrades,
   crew: [], plan: [], shiftSeconds: 480, rng: s.rng, group: E.GROUP, priceOf: (i) => E.marketPrice(s, i), ...extra,
 });
+
+// Avanza hasta el día dado; los domingos con servicio se juegan con un resultado fijo.
+const advanceTo = (s, day, res = { served: 0, cancelled: 0, revenue: 0, tips: 0, cogs: 0, mermaValue: 0, outcomes: [] }) => {
+  while (s.active.day < day) {
+    if (E.serviceToday(s) === 'domingo') E.applyServiceResults(s, { ...res, kind: 'domingo' });
+    else E.advanceDay(s);
+  }
+};
 
 test('mapa: 33 regiones, posiciones únicas y 396 niveles', () => {
   assert.equal(REGIONS.length, 33);
@@ -23,7 +31,7 @@ test('fase asistida: el subsidio evita números rojos en los niveles 1-4', () =>
   E.openBranch(s, 'NL');
   s.capital = 100;
   E.advanceDay(s);
-  while (s.active.day < E.SERVICE_DAY) E.advanceDay(s);
+  advanceTo(s, E.SERVICE_DAY);
   assert.ok(s.capital >= 0);
   assert.equal(s.needsLoan, false);
 });
@@ -72,6 +80,9 @@ test('cocina: el chef prepara, emplata y entrega una mesa completa', () => {
   for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 40;
   const k = kitchenFor(s);
   const order = k.spawnOrder(2);
+  assert.equal(order.status, 'calling');
+  assert.equal(k.act(k.bots[0] || { isBot: true }, k.stations.find((x) => x.kind === 'register')).ok, false); // sólo el chef toma órdenes
+  assert.ok(k.act(k.player, k.stations.find((x) => x.kind === 'register')).ok);
   k.assignSlots();
   const p = k.player;
   const tabla = k.stations.find((x) => x.kind === 'tabla');
@@ -94,7 +105,7 @@ test('cocina: sin insumos la comanda se cancela de inmediato por desabasto', () 
   E.openBranch(s, 'BC');
   for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 0;
   const k = kitchenFor(s);
-  const o = k.spawnOrder(0);
+  const o = k.takeOrder(k.spawnOrder(0));
   assert.equal(o.status, 'cancelled');
   assert.match(o.reason, /Desabasto/);
 });
@@ -118,10 +129,20 @@ test('bots: el nivel Super Hard sirve más mesas que el nivel Fácil', () => {
     for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 200;
     s.crew.forEach((b) => { b.tier = tier; });
     const k = kitchenFor(s, { crew: s.crew, plan: E.planOrders(s) });
-    while (!k.ended) k.update(1 / 20, {});
+    while (!k.ended) { autoChef(k, 1 / 20); k.update(1 / 20, {}); }
     return k.res.served;
   };
   assert.ok(run(4) > run(1));
+});
+
+test('comandero: sin chef no entra ninguna comanda y los clientes se van', () => {
+  const s = E.newGame(12);
+  E.openBranch(s, 'PUE');
+  for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 200;
+  const k = kitchenFor(s, { crew: s.crew, plan: E.planOrders(s) });
+  while (!k.ended) k.update(1 / 20, {});
+  assert.equal(k.res.served, 0);
+  assert.ok(k.res.cancelled > 0);
 });
 
 test('calificaciones: suben experiencia, nivel y memoria táctica', () => {
@@ -143,7 +164,7 @@ test('un año completo pasa la sucursal a régimen pasivo', () => {
   E.openBranch(s, 'AGS');
   s.capital = 1e7;
   for (let m = 0; m < 12; m++) {
-    while (s.active.day < E.SERVICE_DAY) E.advanceDay(s);
+    advanceTo(s, E.SERVICE_DAY);
     E.applyServiceResults(s, { served: 15, cancelled: 1, revenue: 9000, tips: 300, cogs: 2500, mermaValue: 100, outcomes: [] });
     E.closeMonth(s);
   }
@@ -167,4 +188,31 @@ test('balance: el experto gana más que el promedio y el descuidado pierde', asy
     assert.ok(bad.postTutorial < 0, `${id}: el descuidado debe perder`);
     assert.ok(avg.capital > avg.nextCost, `${id}: el promedio puede pagar la siguiente plaza`);
   }
+});
+
+test('domingos: servicio los días 7, 14 y 21; el festivo cierra el mes', () => {
+  const s = E.newGame(9);
+  E.openBranch(s, 'OAX');
+  advanceTo(s, 7);
+  assert.equal(E.serviceToday(s), 'domingo');
+  assert.throws(() => E.advanceDay(s), /domingo/);
+  assert.ok(E.serviceOrders(s) < E.expectedOrders(s));
+  // Ritmo del domingo: 7-11 mesas, la primera llega pronto y no hay huecos muertos.
+  const plan = E.planOrders({ ...s, rng: { ...s.rng } }, 'domingo');
+  assert.ok(plan.length >= 7 && plan.length <= 11);
+  assert.ok(plan[0].t < 60);
+  plan.slice(1).forEach((p, i) => assert.ok(p.t - plan[i].t < 90));
+  assert.ok(plan.at(-1).t <= 390);
+  const level = s.level;
+  E.applyServiceResults(s, { kind: 'domingo', served: 6, cancelled: 1, revenue: 3000, tips: 120, cogs: 900, mermaValue: 0, outcomes: [{ di: 0, ok: true }] });
+  assert.equal(E.serviceToday(s), null);
+  assert.equal(s.level, level); // el domingo no sube de nivel
+  const entry = E.advanceDay(s);
+  assert.equal(entry.service, true);
+  assert.equal(entry.revenue, 3120);
+  advanceTo(s, 28);
+  assert.equal(E.serviceToday(s), null); // el 28 se descansa
+  advanceTo(s, E.SERVICE_DAY);
+  assert.equal(E.serviceToday(s), 'festivo');
+  assert.equal(Object.keys(s.active.sundays).length, 3);
 });

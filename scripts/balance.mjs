@@ -2,7 +2,7 @@
 // Uso: node scripts/balance.mjs [REGIONES separadas por coma] [--perfil=experto|promedio|descuidado]
 import * as E from '../src/core/economy.js';
 import { REGIONS } from '../src/data/regions.js';
-import { Kitchen } from '../src/kitchen/kitchen.js';
+import { Kitchen, autoChef } from '../src/kitchen/kitchen.js';
 import { applyRating } from '../src/core/crew.js';
 
 const PROFILES = {
@@ -16,10 +16,10 @@ const PROFILES = {
   descuidado: { buys: [[1, 1]], topUpService: false, rating: 5, chef: 0 },
 };
 
-function playService(s, prof) {
+function playService(s, prof, kind = 'festivo') {
   const k = new Kitchen({ region: E.region(s), prices: s.active.prices, inventory: s.active.inventory, upgrades: s.active.upgrades,
-    crew: s.crew, plan: E.planOrders(s), shiftSeconds: 480, rng: s.rng, group: E.GROUP, priceOf: (i) => E.marketPrice(s, i) });
-  while (!k.ended) k.update(1 / 15, {});
+    crew: s.crew, plan: E.planOrders(s, kind), maxOrders: E.maxOrders(s), drinks: E.drinksFor(kind), shiftSeconds: kind === 'domingo' ? 480 * E.SUNDAY_SHIFT : 480, rng: s.rng, group: E.GROUP, priceOf: (i) => E.marketPrice(s, i) });
+  while (!k.ended) { autoChef(k, 1 / 15); k.update(1 / 15, {}); }
   const res = k.results();
   // El chef humano rescata una fracción de las mesas que los bots no alcanzaron (si había insumos).
   const rescued = Math.round(res.outcomes.filter((o) => !o.ok).length * prof.chef);
@@ -31,11 +31,13 @@ function playService(s, prof) {
     dish.c.forEach((c) => { s.active.inventory[c.ing] -= E.GROUP; });
     o.ok = true; n++;
     res.served++; res.cancelled--;
-    res.revenue += s.active.prices[o.di] * E.GROUP;
-    res.cogs += dish.c.reduce((t, c) => t + E.marketPrice(s, c.ing) * E.GROUP, 0);
+    const D = E.drinksFor(kind);
+    res.revenue += s.active.prices[o.di] * E.GROUP + E.GROUP * D.rounds * D.price;
+    res.cogs += dish.c.reduce((t, c) => t + E.marketPrice(s, c.ing) * E.GROUP, 0) + E.GROUP * D.rounds * D.cost;
   }
+  res.kind = kind;
   E.applyServiceResults(s, res);
-  for (const b of res.bots) applyRating(s.crew.find((c) => c.id === b.id), prof.rating, b);
+  for (const b of res.bots) applyRating(s.crew.find((c) => c.id === b.id), prof.rating, b, kind === 'domingo' ? E.SUNDAY_XP : 1);
   return res;
 }
 
@@ -48,6 +50,13 @@ export function simulateYear(regionId, profileName, seed = 1234) {
   for (let m = 1; m <= 12 && !s.bankrupt; m++) {
     let served = 0, orders = 0;
     while (s.active.day < E.SERVICE_DAY && !s.bankrupt) {
+      if (E.serviceToday(s) === 'domingo') {
+        if (prof.topUpService) { try { E.buyMissingForService(s); } catch { /* sin capital */ } }
+        const r = playService(s, prof, 'domingo');
+        served += r.served; orders += r.served + r.cancelled;
+        if (s.needsLoan) { E.takeLoan(s); loans++; }
+        continue;
+      }
       if (prof.central?.includes(s.active.day)) {
         const needs = E.forecastNeeds(s);
         for (const [ing, q] of Object.entries(needs)) {

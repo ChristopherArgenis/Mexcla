@@ -1,356 +1,336 @@
-// Fase macro: escritorio ejecutivo con módulos aislados por pestaña (GDD §3.1 y §7.1).
+// Fase macro: oficina con menú lateral, escena de la fonda y módulos por sección (GDD §3.1 y §7.1).
 import { h, modal, pct, sign } from './dom.js';
-import { topbar } from './topbar.js';
+import { sidebar, hud, SECTIONS } from './shell.js';
+import { shopScene } from './scene.js';
+import { upgradeSvg, dishArt, cookSvg } from './art.js';
+import { icon } from './icons.js';
+import { miChef } from './mychef.js';
+import { abasto, inventario, cartas, cuadrilla, red, analitica, secHead, chip } from './sections.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
 import { MONTHS, regionIngredients, REGION_BY_ID } from '../data/regions.js';
-import { TIERS, TIER_XP, FEATURES } from '../core/crew.js';
+import { TIERS, TIER_XP, FEATURES, RANKS, TRAINING, trainLevel, trainCost, ensureTraining } from '../core/crew.js';
+import { chefSvg } from './chefArt.js';
 
-const TABS = [
-  ['operacion', 'Operación'], ['abasto', 'Abastecimiento'], ['inventario', 'Inventario'], ['cartas', 'Cartas'],
-  ['mejoras', 'Mejoras'], ['cuadrilla', 'Cuadrilla'], ['red', 'Red de sucursales'], ['analitica', 'Analítica'],
-];
 
 export function officeScreen(app, params) {
   const s = app.state;
   if (!s.active) { setTimeout(() => app.go('map')); return h('div'); }
   const tab = params.tab || 'operacion';
-  const body = { operacion, abasto, inventario, cartas, mejoras, cuadrilla, red, analitica }[tab](app, params);
-  return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
-    topbar(app, [h('button.small.sec', { style: { background: 'transparent', color: '#fff', borderColor: '#fff8' }, onclick: () => app.go('map') }, 'Mapa')]),
-    h('div.screen', {},
-      h('div.office', {},
-        h('div.office-main', {},
-          calendar(s),
-          h('div.tabs', {}, TABS.map(([id, n]) => h(`button${tab === id ? '.on' : ''}`, { onclick: () => app.refresh({ tab: id }) },
-            n, id === 'analitica' && !E.biUnlocked(s) ? h('span.lock', {}, ' 🔒BI') : null))),
-          h('div.card', {}, body)),
-        h('div', {},
-          h('h3', {}, 'Bitácora'),
-          h('div.news', {}, s.news.slice(0, 40).map((n) => h(`div.${n.tone}`, {}, h('small', {}, n.t), n.text))))),
-    ),
-  );
-}
-
-function calendar(s) {
-  const a = s.active;
-  const cells = [];
-  for (let d = 1; d <= E.DAYS; d++) {
-    const cls = d === E.SERVICE_DAY ? 'fest' : d === a.day ? 'today' : d < a.day ? 'past' : '';
-    const mark = d === 1 || d === 15 || d === 29;
-    cells.push(h(`div${cls ? '.' + cls : ''}${mark ? '.mark' : ''}`, {
-      title: d === E.SERVICE_DAY ? `Servicio: ${E.festiveName(s)}` : d === 1 ? 'Renta' : mark ? 'Quincena' : '',
-    }, d === E.SERVICE_DAY ? '★' : d));
-  }
-  return h('div', {},
-    h('div.row', { style: { marginBottom: '6px' } },
-      h('b', {}, `${MONTHS[a.month - 1]} · mes ${a.month}/12`),
-      h('span.muted', {}, `Día de servicio: ${E.festiveName(s)} (día 30)`),
-      h('span.muted', {}, '● renta día 1 · quincenas 15 y 29')),
-    h('div.calendar', {}, cells));
+  const body = { operacion, abasto, inventario, cartas, mejoras, cuadrilla, chef: miChef, red, analitica }[tab](app, params);
+  return h('div.shell', {},
+    sidebar(app, tab),
+    h('div.shell-main', {},
+      hud(app),
+      h(`div.shell-body${tab === 'operacion' ? '' : '.is-sec'}`, {}, body)));
 }
 
 // ───────────────────────── Operación ─────────────────────────
-function operacion(app) {
+const CLOCHE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a8 8 0 0 1 16 0z" fill="#f28c28"/><path d="M3 17h18M12 9V7"/></svg>';
+
+function operacion(app, params) {
   const s = app.state;
   const a = s.active;
-  const sum = E.monthSummary(s);
-  const atService = a.day >= E.SERVICE_DAY;
   const reg = E.region(s);
-
-  const advance = (n) => {
-    let stopped = null;
-    for (let i = 0; i < n && a.day < E.SERVICE_DAY; i++) {
-      const seen = new Set(a.monthLog.flatMap((x) => x.missing));
-      const e = E.advanceDay(s);
-      if (s.needsLoan || s.alerts.length || s.bankrupt) { stopped = 'evento'; break; }
-      if (n > 1 && e.missing.some((m) => !seen.has(m))) { stopped = 'desabasto'; break; }
-    }
-    app.refresh({ stopped });
-  };
-
-  const tables = E.servableTables(s);
-  const need = E.serviceNeeds(s);
-  const missingCost = Object.entries(need).reduce((t, [ing, q]) => t + Math.max(0, q - (a.inventory[ing] || 0)) * E.directPrice(s, ing), 0);
+  const sum = E.monthSummary(s);
+  const kind = E.serviceToday(s);
+  const prev = s.history.filter((x) => x.regionId === a.regionId).slice(-1)[0];
   const replay = E.replayableMonths(s);
 
-  return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
-    E.isTutorial(s) ? h('div.banner', {}, h('b', {}, `Fase asistida · nivel ${s.level} de ${E.TUTORIAL_LEVELS}. `),
-      'Recibes insumos bonificados al inicio de cada mes y el subsidio cubre cualquier déficit. Desde el nivel 5 todo corre por tu cuenta.') : null,
-    app.params.stopped === 'desabasto' ? h('div.banner.bad', {}, 'Avance detenido: apareció un desabasto nuevo y se perdieron ventas. Revisa Abastecimiento o sigue avanzando.') : null,
-    h('div.grid4', {},
-      kpi('Ventas del mes', money(sum.ventas + sum.servicio + sum.propinas)),
-      kpi('Platillos vendidos / perdidos', `${sum.vendidos} / ${sum.perdidos}`, sum.perdidos ? 'bad' : ''),
-      kpi('Merma del mes', money(sum.merma), sum.merma > sum.ventas * 0.08 ? 'warn' : ''),
-      kpi('Utilidad operativa', money(sum.operativa), sum.operativa < 0 ? 'bad' : 'good')),
-    atService
-      ? h('div.card', { style: { background: '#fff0f7', borderColor: '#f5b5d6' } },
-        h('h2', {}, `★ Día de servicio: ${E.festiveName(s)}`),
-        a.serviceDone
-          ? h('div', {}, h('p', {}, 'El servicio de este mes ya terminó.'), h('button.big.verde', { onclick: () => app.go('monthEnd') }, 'Liquidación mensual'))
-          : h('div', {},
-            h('p', {}, `Turno de 8:00 AM a 4:00 PM (~${Math.round(s.settings.shiftSeconds / 60)} min reales). Se esperan ~${E.expectedOrders(s)} comandas; cada una es una mesa de ${E.GROUP} comensales.`),
-            h('table', { style: { margin: '8px 0' } },
-              h('tr', {}, h('th', {}, 'Platillo'), h('th.num', {}, 'Mesas posibles con tu inventario')),
-              reg.dishes.map((d, i) => h(`tr${tables[i] < 3 ? '.low' : ''}`, {}, h('td', {}, d.n), h(`td.num${tables[i] < 3 ? '.bad' : ''}`, {}, tables[i])))),
-            h('div.row', {},
-              h('button.big.rosa', { onclick: () => app.go('service', {}) }, 'Iniciar servicio'),
-              missingCost > 0 ? h('button.sec', { disabled: s.capital < missingCost, onclick: () => { E.buyMissingForService(s); app.refresh(); } },
-                `Comprar faltante en directa (${money(missingCost)})`) : h('span.good', {}, '✓ Inventario suficiente para las mesas esperadas'))))
-      : h('div.row', {},
-        h('button', { onclick: () => advance(1) }, 'Avanzar 1 día'),
-        h('button.sec', { onclick: () => advance(7) }, 'Avanzar 7 días'),
-        h('button.sec', { onclick: () => advance(30) }, 'Avanzar al día de servicio'),
-        h('span.muted', {}, `Faltan ${E.SERVICE_DAY - a.day} días para ${E.festiveName(s)}.`)),
-    replay.length ? h('div.banner.bad', {},
-      h('b', {}, 'Repetición correctiva disponible. '), 'Mientras tengas deuda puedes rejugar servicios del año para amortizarla (usa tu inventario actual):',
-      h('div.row', { style: { marginTop: '6px' } }, replay.map((m) => h('button.small.rosa', { onclick: () => app.go('service', { replay: m }) }, MONTHS[m - 1])))) : null,
-    h('h3', {}, 'Bitácora diaria del mes'),
-    a.monthLog.length ? h('table', {},
-      h('tr', {}, h('th', {}, 'Día'), h('th.num', {}, 'Ingresos'), h('th.num', {}, 'Vendidos'), h('th.num', {}, 'Perdidos'), h('th.num', {}, 'Merma (porc.)'), h('th', {}, 'Notas')),
-      a.monthLog.slice(-10).reverse().map((e) => h(`tr${e.lost ? '.low' : ''}`, {},
-        h('td', {}, e.day), h('td.num', {}, money(e.revenue)), h('td.num', {}, e.sold), h('td.num', {}, e.lost), h('td.num', {}, e.merma),
-        h('td', {}, [e.away ? 'Compra en central' : '', e.missing.length ? `Desabasto: ${e.missing.map((m) => INGREDIENTS[m].n).join(', ')}` : ''].filter(Boolean).join(' · ')))))
-      : h('p.muted', {}, 'Aún no avanzas ningún día este mes. Revisa tu inventario y compra insumos antes de operar.'),
-  );
+  const advance = () => { E.advanceDay(s); app.refresh({ bar: null }); };
+
+  const banners = [
+    E.isTutorial(s) ? h('div.assist', {},
+      h('span.assist-ico', { html: KPI_ART.escudo }),
+      h('b', {}, 'Fase asistida'),
+      h('span.pips', {}, Array.from({ length: E.TUTORIAL_LEVELS }, (_, i) => h(`span${i < s.level ? '.on' : ''}`))),
+      h('span.muted', {}, `Nivel ${s.level} de ${E.TUTORIAL_LEVELS}: insumos bonificados cada mes y subsidio si hay déficit. Desde el nivel ${E.TUTORIAL_LEVELS + 1}, todo corre por tu cuenta.`)) : null,
+    replay.length ? h('div.banner.bad', {}, h('b', {}, 'Repetición correctiva disponible. '), 'Mientras tengas deuda puedes rejugar servicios del año para amortizarla: ',
+      replay.map((m) => h('button.small.rosa', { style: { marginLeft: '6px' }, onclick: () => app.go('service', { replay: m }) }, MONTHS[m - 1]))) : null,
+  ].filter(Boolean);
+
+  const delta = (now, before) => (prev && before ? `${now >= before ? '▲' : '▼'} ${pct(Math.abs(now - before) / Math.abs(before))} vs mes pasado` : null);
+  const kpis = h('div.kpis', {},
+    kpi('moneda', '#fff3c4', 'Ventas', money(sum.ventas + sum.servicio + sum.propinas), delta(sum.ventas + sum.servicio + sum.propinas, prev?.ingresos) || 'Primer mes aquí'),
+    kpi('plato', '#ffe3dc', 'Platillos', String(sum.vendidos), `${sum.perdidos} perdidos`, sum.perdidos ? 'bad' : 'good'),
+    kpi('bote', '#e9edf6', 'Merma', money(sum.merma), sum.ventas ? `${pct(sum.merma / sum.ventas)} de ventas` : '—', sum.merma > sum.ventas * 0.08 ? 'warn' : ''),
+    kpi('sube', '#dff3e4', 'Utilidad', money(sum.operativa), delta(sum.operativa, prev?.operativa) || 'Utilidad operativa', sum.operativa < 0 ? 'bad' : 'good'));
+
+  const center = kind ? servicePanel(app, kind) : incomeChart(app, params);
+
+  return h('div.op', {},
+    h('div.op-main', {}, banners, shopScene(s), kpis, center),
+    h('aside.op-side', {},
+      weekCalendar(s),
+      goals(s, sum),
+      crewCard(s),
+      pendientes(app),
+      h('div.grow'),
+      bigButton(app, kind, advance)));
 }
 
-function kpi(label, value, tone = '') {
-  return h('div.kpi', {}, h('small', {}, label), h(`b${tone ? '.' + tone : ''}`, {}, value));
+// Íconos pequeños de las fichas de resultados (lienzo 24 × 24).
+const KPI_ART = (() => {
+  const s = (inner) => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0d1a40" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+  return {
+    moneda: s('<circle cx="12" cy="12" r="9" fill="#f2c14e"/><circle cx="12" cy="12" r="6" fill="#ffd96b" stroke-width="1.2"/><path d="M14 9.5c-1-1-4-1-4 .8s4 1.2 4 3c0 1.8-3 1.8-4 .8M12 7.5v1.2M12 15.3v1.2"/>'),
+    plato: s('<ellipse cx="12" cy="14" rx="10" ry="6" fill="#fff"/><ellipse cx="12" cy="13" rx="6" ry="3.2" fill="#d6452f" stroke-width="1.2"/><path d="M9 12.5c1-.8 2-.8 3 0M13 13.5c1-.6 1.6-.6 2.4 0" stroke="#fff" stroke-width="1.2"/>'),
+    bote: s('<path d="M5 7h14l-1.5 13h-11z" fill="#9aa3bd"/><path d="M3.5 7h17M9 7V4.5h6V7M9.5 10.5l.5 6.5M14.5 10.5l-.5 6.5"/>'),
+    sube: s('<path d="M3 20h18" /><path d="M4 16l5-5 4 3 6-7" stroke="#2fa84f" stroke-width="2.6"/><path d="M15 7h4v4" stroke="#2fa84f" stroke-width="2.6"/>'),
+    escudo: s('<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" fill="#7fb2ff"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
+    mesa: s('<ellipse cx="12" cy="9" rx="9" ry="3.5" fill="#f2c14e"/><path d="M5 10.5v9M19 10.5v9M12 12.5v7"/>'),
+  };
+})();
+
+function kpi(art, bg, label, value, note, tone = '') {
+  return h('div.kpi-tile', {},
+    h('div.kpi-head', {}, h('span.kpi-ico', { html: KPI_ART[art], style: { background: bg } }), h('span', {}, label)),
+    h('b', {}, value),
+    h(`small${tone ? '.' + tone : ''}`, {}, note));
 }
 
-// ───────────────────────── Abastecimiento ─────────────────────────
-function abasto(app) {
+function incomeChart(app, params) {
+  const a = app.state.active;
+  const log = a.monthLog;
+  const max = Math.max(1, ...log.map((e) => e.revenue)) * 1.12;
+  const sel = log.find((e) => e.day === params.bar) || log[log.length - 1];
+  const avg = log.length ? log.reduce((x, e) => x + e.revenue, 0) / log.length : 0;
+  const best = log.reduce((m, e) => (!m || e.revenue > m.revenue ? e : m), null);
+  const tip = sel
+    ? [h('b', {}, `Día ${sel.day}`), ` · ${money(sel.revenue)} · ${sel.sold} vendidos`,
+      sel.lost ? h('span.bad', {}, ` · ${sel.lost} perdidos${sel.missing.length ? ` (sin ${sel.missing.map((m) => INGREDIENTS[m].n.toLowerCase()).join(', ')})` : ''}`) : null,
+      sel.away ? ' · compra en central' : null]
+    : 'Aún no avanzas ningún día este mes. Revisa el abasto y luego pulsa «Siguiente día».';
+  const bars = [];
+  for (let d = 1; d <= E.DAYS; d++) {
+    const e = log.find((x) => x.day === d);
+    const pay = d === 15 || d === 29;
+    if (d === E.SERVICE_DAY) bars.push(h('div.bar-col.fest', { title: E.festiveName(app.state) }, h('em', {}, '★'), h('i', { style: { height: '92%' } })));
+    else if (e) {
+      bars.push(h(`button.bar-col${e.service ? '.svc' : ''}${e.lost && !e.service ? '.lost' : ''}${sel && sel.day === d ? '.sel' : ''}${pay ? '.pay' : ''}`, {
+        title: `Día ${d}: ${money(e.revenue)}`, 'aria-label': `Día ${d}`, onclick: () => app.refresh({ bar: d }),
+      }, best && best.day === d && log.length > 2 ? h('em', {}, '★') : null, h('i', { style: { height: `${Math.max(4, (e.revenue / max) * 100)}%` } })));
+    } else bars.push(h(`div.bar-col.future${pay ? '.pay' : ''}`, {}, E.SUNDAYS.includes(d) ? h('em.q.sun', { html: CLOCHE }) : pay ? h('em.q', {}, '$') : null, h('i', { style: { height: '5%' } })));
+  }
+  return h('section.panel.chart-panel', {},
+    h('div.panel-head', {}, h('h2', {}, 'Ingresos del mes'),
+      h('div.legend', {}, h('span', {}, h('i.l-ok'), 'Vendido'), h('span', {}, h('i.l-lost'), 'Con pérdidas'), h('span', {}, h('i.l-svc'), 'Domingo de servicio'), h('span', {}, h('i.l-avg'), avg ? `Promedio ${money(avg)}` : 'Promedio'))),
+    h('div.day-tip', {}, tip),
+    h('div.bars-wrap', {},
+      avg ? h('div.avg-line', { style: { bottom: `${(avg / max) * 100}%` } }) : null,
+      h('div.bars', {}, bars)),
+    h('div.axis', {}, ['Día 1', '5', '10', '15', '20', '25', '30'].map((t) => h('span', {}, t))));
+}
+
+function servicePanel(app, kind) {
+  const s = app.state;
+  const a = s.active;
+  const reg = E.region(s);
+  const tables = E.servableTables(s);
+  const expected = E.serviceOrders(s, kind);
+  const need = E.serviceNeeds(s, expected);
+  const missingCost = Object.entries(need).reduce((t, [ing, q]) => t + Math.max(0, q - (a.inventory[ing] || 0)) * E.directPrice(s, ing), 0);
+  const top = Math.max(expected, ...tables, 1);
+  return h('section.panel.chart-panel', {},
+    h('div.panel-head', {}, h('h2', {}, `${kind === 'domingo' ? '' : '★ '}${E.serviceName(s, kind)}: mesas posibles`), h('small', {}, `Se esperan ~${expected} mesas de ${E.GROUP}`)),
+    h('div.svc-rows', {}, reg.dishes.map((d, i) => {
+      const ok = tables[i] >= 3;
+      const show = Math.min(tables[i], 10);
+      return h(`div.svc-row${ok ? '' : '.bad'}`, {},
+        h('span.svc-art', { html: dishArt(d, 84) }),
+        h('div.grow', {},
+          h('div.dish-row', {}, h('b', {}, d.n), h(`span.${ok ? 'good' : 'bad'}`, {}, `${tables[i]} mesas`)),
+          h('div.mesas', {}, Array.from({ length: show }, () => h('span.mesa', { html: KPI_ART.mesa })),
+            tables[i] > show ? h('small', {}, `+${tables[i] - show}`) : null,
+            !tables[i] ? h('small.bad', {}, 'Sin insumos para una sola mesa') : null)));
+    })),
+    missingCost > 0
+      ? h('button.sec', { disabled: s.capital < missingCost, onclick: () => { E.buyMissingForService(s); app.refresh(); } }, `Comprar faltante en directa (${money(missingCost)})`)
+      : h('p.good', {}, '✓ Inventario suficiente para las mesas esperadas'));
+}
+
+// Lo que conviene revisar hoy, con atajo a cada sección.
+function pendientes(app) {
   const s = app.state;
   const a = s.active;
   const reg = E.region(s);
   const needs = E.forecastNeeds(s);
-  const ings = regionIngredients(reg);
-  const qty = {};
-  const err = (e) => modal((close) => h('div', {}, h('h2', {}, 'No se pudo comprar'), h('p', {}, e.message), h('button', { onclick: close }, 'Entendido')));
-
-  const suggested = (ing) => Math.max(0, needs[ing] - (a.inventory[ing] || 0) - (a.cart[ing] || 0));
-  const directAll = ings.reduce((t, i) => t + suggested(i) * E.directPrice(s, i), 0);
-  const cartAll = ings.reduce((t, i) => t + suggested(i) * E.centralPrice(s, i), 0);
-
-  const rows = ings.map((ing) => {
-    const info = INGREDIENTS[ing];
-    qty[ing] = suggested(ing);
-    const input = h('input', { type: 'number', min: 0, value: qty[ing], oninput: (e) => { qty[ing] = Math.max(0, +e.target.value || 0); } });
-    const trend = E.nextMonthTrend(s, ing);
-    return h(`tr${(a.inventory[ing] || 0) < needs[ing] * 0.3 ? '.low' : ''}`, {},
-      h('td', {}, `${info.e} ${info.n}`, h('div.muted', { style: { fontSize: '11px' } }, CATEGORIES[info.cat].n)),
-      h('td.num', {}, a.inventory[ing] || 0),
-      h('td.num', {}, needs[ing], h('span.muted', { style: { fontSize: '11px' } }, ` (${Math.min(E.forecastHorizon(s, ing), E.SERVICE_DAY - a.day)} d)`)),
-      h('td.num', {}, money(E.centralPrice(s, ing))),
-      h('td.num', {}, money(E.directPrice(s, ing))),
-      h(`td.num.${trend > 0.08 ? 'bad' : trend < -0.08 ? 'good' : 'muted'}`, {}, sign(trend)),
-      h('td', {}, input),
-      h('td', {}, h('div.row', { style: { gap: '4px', flexWrap: 'nowrap' } },
-        h('button.small', { onclick: () => { try { E.buyDirect(s, ing, qty[ing]); app.refresh(); } catch (e) { err(e); } } }, 'Directa'),
-        h('button.small.sec', { onclick: () => { if (qty[ing] > 0) { a.cart[ing] = (a.cart[ing] || 0) + Math.floor(qty[ing]); app.refresh(); } } }, '+ Central'))),
-    );
-  });
-
-  const cartItems = Object.entries(a.cart).filter(([, q]) => q > 0);
-  const atService = a.day >= E.SERVICE_DAY;
-
-  return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
-    h('div.grid2', {},
-      h('div.banner.info', {}, h('b', {}, 'Compra directa: '), `entrega garantizada hoy mismo en almacén con recargo logístico de intermediario (+${Math.round((E.DIRECT_SURCHARGE - 1) * 100)}%). Ahorra tiempo operativo.`),
-      h('div.banner.info', {}, h('b', {}, 'Compra manual en central: '), `${Math.round((1 - E.CENTRAL_FACTOR) * 100)}% más barata y mejor selección (−30% de merma este mes), pero el chef se ausenta: consume el día y bajan las ventas.`)),
-    h('div.row', {},
-      h('button', { disabled: !directAll, onclick: () => { try { ings.forEach((i) => E.buyDirect(s, i, suggested(i))); app.refresh(); } catch (e) { err(e); app.refresh(); } } },
-        `Comprar lo sugerido en directa (${money(directAll)})`),
-      h('button.sec', { disabled: !cartAll || atService, onclick: () => { ings.forEach((i) => { const q = suggested(i); if (q) a.cart[i] = (a.cart[i] || 0) + q; }); app.refresh(); } },
-        `Agregar lo sugerido al carrito (${money(cartAll)})`),
-      h('span.muted', {}, 'La necesidad cubre los próximos días según qué tan perecedero es cada insumo (los mariscos, ~10 días; los granos, el mes) y la reserva del servicio cuando ya está cerca. Vuelve a comprar cuando se acabe la cobertura.')),
-    h('table', {},
-      h('tr', {}, h('th', {}, 'Insumo'), h('th.num', {}, 'Existencia'), h('th.num', {}, 'Necesidad (días)'), h('th.num', {}, 'Central'), h('th.num', {}, 'Directa'),
-        h('th.num', {}, 'Próx. mes'), h('th', {}, 'Cantidad'), h('th', {}, '')),
-      rows),
-    h('div.card', {},
-      h('h3', {}, '🧺 Carrito para la Central de Abasto'),
-      cartItems.length
-        ? h('div', {},
-          h('div', {}, cartItems.map(([ing, q]) => h('span.step', {}, `${INGREDIENTS[ing].n} ×${q}`))),
-          h('div.row', { style: { marginTop: '8px' } },
-            h('b', {}, `Total: ${money(E.cartTotal(s))}`),
-            h('button.verde', { disabled: atService, onclick: () => { try { E.checkoutCentral(s); app.refresh(); } catch (e) { err(e); } } },
-              'Ir a la Central (consume el día)'),
-            h('button.small.sec', { onclick: () => { a.cart = {}; app.refresh(); } }, 'Vaciar')),
-          atService ? h('p.bad', {}, 'Hoy es el día de servicio: sólo queda la compra directa.') : null)
-        : h('p.muted', {}, 'Vacío. Agrega insumos con “+ Central”.')),
-  );
+  const low = regionIngredients(reg).filter((i) => (a.inventory[i] || 0) < needs[i] * 0.3);
+  const thin = reg.dishes.filter((d, i) => (a.prices[i] - E.dishCost(s, d)) / a.prices[i] < 0.4);
+  const cheap = Object.keys(E.UPGRADES).filter((k) => E.upLevel(a, k) < E.UPGRADES[k].max && E.upgradeCost(s, k) <= s.capital * 0.25);
+  const items = [
+    low.length ? ['abasto', `${low.length} insumo${low.length > 1 ? 's' : ''} bajo${low.length > 1 ? 's' : ''}`, low.slice(0, 2).map((i) => INGREDIENTS[i].n).join(', '), 'bad'] : null,
+    thin.length ? ['cartas', `Margen bajo en ${thin.length} platillo${thin.length > 1 ? 's' : ''}`, thin[0].n, 'warn'] : null,
+    !a.reserve && a.day >= E.RESERVE_FROM_DAY - 3 && a.day < E.SERVICE_DAY ? ['inventario', 'Reserva apagada', `Aparta insumos para ${E.festiveName(s)}`, 'warn'] : null,
+    cheap.length ? ['mejoras', 'Mejora a tu alcance', E.UPGRADES[cheap[0]].n, 'good'] : null,
+  ].filter(Boolean);
+  return h('section.panel.todo', {},
+    h('div.panel-head', {}, h('h2', {}, 'Pendientes'), h('small', {}, items.length ? `${items.length} por revisar` : 'Todo listo')),
+    items.length
+      ? items.map(([tab, title, sub, tone]) => h(`button.todo-row.${tone}`, { onclick: () => app.go('office', { tab }) },
+        icon(tab, 26, 'ico'), h('span.grow', {}, h('b', {}, title), h('small', {}, sub)), h('span.go', {}, '›')))
+      : h('p.muted', {}, 'Nada urgente. Avanza el día cuando quieras.'));
 }
 
-// ───────────────────────── Inventario ─────────────────────────
-function inventario(app) {
-  const s = app.state;
+function weekCalendar(s) {
   const a = s.active;
-  const reg = E.region(s);
-  const usage = {};
-  reg.dishes.forEach((d, i) => { for (const c of d.c) usage[c.ing] = (usage[c.ing] || 0) + E.dailyDemand(s, i); });
-  const reserve = E.serviceNeeds(s);
-  return h('div', {},
-    h('p.muted', {}, `Niveles de bodega. En el día de servicio cada comanda consume ${E.GROUP} porciones por componente (mesa de ${E.GROUP}).`),
-    h('label.row', { style: { margin: '0 0 10px', cursor: 'pointer' } },
-      h('input', { type: 'checkbox', checked: a.reserve, onchange: (e) => { a.reserve = e.target.checked; app.refresh(); } }),
-      h('span', {}, h('b', {}, 'Apartar insumos para el día de servicio. '), `Desde el día ${E.RESERVE_FROM_DAY}, las ventas ordinarias no tocan lo que necesitará el día festivo (pueden perderse ventas si no compras de más).`)),
-    h('table', {},
-      h('tr', {}, h('th', {}, 'Insumo'), h('th.num', {}, 'Existencia'), h('th.num', {}, 'Mesas'), h('th.num', {}, 'Uso diario'), h('th.num', {}, 'Cobertura'),
-        h('th.num', {}, 'Reserva servicio'), h('th.num', {}, 'Stock de seguridad'), h('th.num', {}, 'Merma diaria'), h('th', {}, 'Estado')),
-      regionIngredients(reg).map((ing) => {
-        const info = INGREDIENTS[ing];
-        const stock = a.inventory[ing] || 0;
-        const use = usage[ing] || 0.01;
-        const safety = Math.ceil(use * 3 + E.GROUP * 4);
-        const rate = (info.perish / 1.05 ** a.upgrades.refri) * (a.centralQuality[ing] ? 0.7 : 1);
-        const st = stock === 0 ? ['bad', 'Agotado'] : stock < safety ? ['warn', 'Bajo'] : ['ok', 'OK'];
-        return h(`tr${stock < safety ? '.low' : ''}`, {},
-          h('td', {}, `${info.e} ${info.n}`),
-          h('td.num', {}, stock), h('td.num', {}, Math.floor(stock / E.GROUP)), h('td.num', {}, use.toFixed(1)),
-          h('td.num', {}, `${(stock / use).toFixed(1)} días`), h('td.num', {}, a.reserve ? reserve[ing] : '—'), h('td.num', {}, safety), h('td.num', {}, pct(rate)),
-          h('td', {}, h(`span.pill.${st[0]}`, {}, st[1]), a.centralQuality[ing] ? h('span.pill.azul', { style: { marginLeft: '4px' } }, 'Central') : null));
-      })),
-    h('p', {}, `Merma registrada este mes: ${money(a.ledger.merma)}.`),
-  );
+  const cell = (d) => {
+    if (d === E.SERVICE_DAY) return h(`span.cal.fest${d === a.day ? '.today' : ''}`, { title: E.festiveName(s) }, '★');
+    if (E.SUNDAYS.includes(d)) {
+      const done = (a.sundays || {})[d];
+      return h(`span.cal.sun${d === a.day ? '.today' : ''}${done ? '.done' : ''}`, { title: 'Domingo de servicio', html: done ? '✓' : CLOCHE });
+    }
+    if (d === a.day) return h('span.cal.today', {}, d);
+    if (d < a.day) return h('span.cal.past', { title: `Día ${d}` }, '✓');
+    if (d === 15 || d === 29) return h('span.cal.pay', { title: 'Quincena' }, '$');
+    return h('span.cal', {}, d);
+  };
+  const weeks = [0, 1, 2, 3, 4].map((w) => h('div.week', {}, Array.from({ length: 7 }, (_, i) => w * 7 + i + 1).filter((d) => d <= E.DAYS).map(cell)));
+  return h('section.panel', {},
+    h('div.panel-head', {}, h('h2', {}, `${MONTHS[a.month - 1]} · día ${Math.min(a.day, E.DAYS)}`), h('small', {}, `mes ${a.month}/12`)),
+    weeks,
+    h('small.muted.cal-legend', {}, '$ quincena · ', h('span', { html: CLOCHE }), ` domingo de servicio · ★ ${E.festiveName(s)}`));
 }
 
-// ───────────────────────── Cartas ─────────────────────────
-function cartas(app) {
-  const s = app.state;
+function goals(s, sum) {
   const a = s.active;
   const reg = E.region(s);
-  return h('div', {},
-    h('p.muted', {}, 'Costeo de platillos, margen bruto y precio de venta. El marcador de color resume la probabilidad de éxito estimada por el motor analítico.'),
-    h('table', {},
-      h('tr', {}, h('th', {}, ''), h('th', {}, 'Platillo'), h('th.num', {}, 'Costo'), h('th', {}, 'Precio'), h('th.num', {}, 'Sugerido'), h('th.num', {}, 'Margen'),
-        h('th.num', {}, 'Demanda/día'), h('th', {}, 'Alertas')),
-      reg.dishes.map((d, i) => {
-        const risk = E.dishRisk(s, i);
-        const input = h('input', { type: 'number', min: 5, value: a.prices[i], onchange: (e) => { E.setPrice(s, i, +e.target.value || a.prices[i]); app.refresh(); } });
-        return h('tr', {},
-          h('td', {}, h(`span.dot.${risk.level}`, { title: `Éxito estimado ${pct(risk.p)}` })),
-          h('td', {}, h('b', {}, d.n), h('div', {}, d.c.map((c) => h('span.step', {}, `${INGREDIENTS[c.ing].e} ${c.steps.map((p) => PROCESSES[p].n.toLowerCase()).join('→')}`)))),
-          h('td.num', {}, money(risk.cost)),
-          h('td', {}, input),
-          h('td.num.muted', {}, money(E.refPrice(d))),
-          h(`td.num.${risk.margin < 0.3 ? 'bad' : risk.margin < 0.45 ? 'warn' : 'good'}`, {}, pct(risk.margin)),
-          h('td.num', {}, `${E.dailyDemand(s, i).toFixed(1)} / ${(E.baseDaily(reg, d) * 2).toFixed(1)}`),
-          h('td', { style: { fontSize: '12px' } }, risk.flags.length ? risk.flags.join(' · ') : h('span.muted', {}, '—')));
-      })),
-    h('p.muted', { style: { fontSize: '12px' } }, `Demanda/día muestra la actual y el techo operativo (2.0x la línea base). Crecimiento orgánico acumulado: ${sign(a.growth - 1)} (máx. +30%).`),
-  );
+  const okMargins = reg.dishes.filter((d, i) => (a.prices[i] - E.dishCost(s, d)) / a.prices[i] >= 0.4).length;
+  const n = reg.dishes.length;
+  const row = (label, text, w, ok) => h('div.goal', {},
+    h('div.goal-row', {}, h('span', {}, label), h(`b.${ok ? 'good' : 'bad'}`, {}, text)),
+    h('div.meter', {}, h(`i.${ok ? 'ok' : 'bad'}`, { style: { width: `${Math.min(100, w * 100)}%` } })));
+  return h('section.panel', {},
+    h('div.panel-head', {}, h('h2', {}, 'Mes balanceado'), h('small', {}, '+5% clientes')),
+    row(`Margen ≥ 40% en los ${n} platillos`, `${okMargins} / ${n}`, okMargins / n, okMargins === n),
+    row('Máximo 3 platillos perdidos', `${sum.perdidos} / 3`, Math.max(sum.perdidos, 0.0001) / 3, sum.perdidos <= 3));
+}
+
+function crewCard(s) {
+  return h('section.panel.crew-mini', {}, s.crew.map((b) => {
+    const lo = TIER_XP[b.tier];
+    const hi = TIER_XP[b.tier + 1];
+    const avg = b.ratings.length ? (b.ratings.reduce((x, y) => x + y, 0) / b.ratings.length).toFixed(1) : '—';
+    return h('div.crew-row', {},
+      h('span.crew-face', { html: cookSvg(b.color, b.name === s.crew[0].name ? '#c98a5c' : '#a8704a', 40) }),
+      h('div.grow', {},
+        h('div', {}, h('b', {}, b.name), ' ', h('span.lvl-txt', { style: { color: b.color } }, `Nv ${b.tier}`)),
+        h('div.meter.thin', {}, h('i', { style: { width: `${hi ? Math.min(100, ((b.xp - lo) / (hi - lo)) * 100) : 100}%`, background: b.color } })),
+        h('small.muted', {}, `${RANKS[b.tier]} · nota ${avg}`)));
+  }));
+}
+
+function bigButton(app, kind, advance) {
+  const s = app.state;
+  const a = s.active;
+  if (!kind && !(a.day >= E.SERVICE_DAY && a.serviceDone)) {
+    const next = E.nextServiceDay(s);
+    const left = next - a.day;
+    const what = next === E.SERVICE_DAY ? E.festiveName(s) : 'Domingo de servicio';
+    return h('button.big-go', { onclick: advance },
+      h('span.play'), h('span', {}, h('b', {}, 'SIGUIENTE DÍA'), h('small', {}, left === 1 ? `Mañana: ${what}` : `${what} en ${left} días`)));
+  }
+  if (kind) {
+    return h(`button.big-go.${kind === 'domingo' ? 'naranja' : 'rosa'}`, { onclick: () => app.go('service', {}) },
+      h('span.play'), h('span', {}, h('b', {}, '¡A COCINAR!'), h('small', {}, `${E.serviceName(s, kind)} · ~${E.serviceOrders(s, kind)} mesas`)));
+  }
+  return h('button.big-go.azul', { onclick: () => app.go('monthEnd') },
+    h('span.play'), h('span', {}, h('b', {}, 'CERRAR EL MES'), h('small', {}, 'Ver la liquidación mensual')));
 }
 
 // ───────────────────────── Mejoras ─────────────────────────
-function mejoras(app) {
+const UP_BG = { refri: '#dff3ff', cuchillos: '#fff0dc', estufa: '#ffe6e6', servicio: '#fff7d6', letrero: '#fde3ee', proveedor: '#f3e6cf', capacitacion: '#e6efff' };
+// Efecto actual → siguiente nivel, en palabras de cocina.
+function upEffect(s, key, lvl) {
+  const x = (b, n) => `${(b ** n).toFixed(2)}x`;
+  switch (key) {
+    case 'refri': return [`Merma en bodega ${x(1 / 1.05, lvl)}`, 'Los insumos duran más días'];
+    case 'cuchillos': return [`Corte y molienda ${x(1.1, lvl)}`, 'Las recetas con molienda salen antes'];
+    case 'estufa': return [`Cocción ${x(1.05, lvl)}`, 'Menos mesas impacientes en el servicio'];
+    case 'servicio': return [`Paciencia de las mesas ${x(1.05, lvl)}`, 'Los comensales esperan más'];
+    case 'letrero': return [`Demanda diaria ${x(1.03, lvl)}`, 'Sin pasar del techo operativo (2.0x)'];
+    case 'proveedor': return [`Recargo de compra directa +${Math.round((E.directSurcharge(s) - 1) * 100)}%`, 'Comprar el mismo día sale más barato'];
+    case 'capacitacion': return [`Experiencia por servicio ${x(1.1, lvl)}`, 'Lupita y Beto suben de rango antes'];
+    default: return ['', ''];
+  }
+}
+
+// Íconos de entrenamiento (SVG, se ven igual en cualquier equipo).
+const TRAIN_ICON = {
+  piernas: '<path d="M8 6c4 0 6 3 6 8v10h12c4 0 6 2 6 5v3H8z" fill="#f28c28" stroke="#0d1a40" stroke-width="2.5" stroke-linejoin="round"/><path d="M8 26h24M14 18h5M14 22h5" stroke="#0d1a40" stroke-width="2.5"/><path d="M2 12h4M0 18h6M2 24h4" stroke="#5fd38a" stroke-width="3" stroke-linecap="round"/>',
+  manos: '<path d="M6 30L24 12l4 4-18 18z" fill="#c9d2e3" stroke="#0d1a40" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 12l6-6 4 4-6 6z" fill="#8a5a2e" stroke="#0d1a40" stroke-width="2.5" stroke-linejoin="round"/><circle cx="12" cy="28" r="1.5" fill="#0d1a40"/>',
+  cabeza: '<path d="M18 4c-8 0-13 5-13 12 0 4 2 7 5 9v7h14v-5h4l2-6-3-3c0-8-4-14-9-14z" fill="#ff9fc8" stroke="#0d1a40" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 12c2-2 5-2 6 0M16 18c2-2 5-2 6 0" stroke="#0d1a40" stroke-width="2" stroke-linecap="round"/>',
+  foco: '<circle cx="18" cy="18" r="14" fill="#fff" stroke="#0d1a40" stroke-width="2.5"/><circle cx="18" cy="18" r="9" fill="#e4007c" stroke="#0d1a40" stroke-width="2"/><circle cx="18" cy="18" r="4" fill="#fff" stroke="#0d1a40" stroke-width="2"/><path d="M18 18L32 4" stroke="#0d1a40" stroke-width="2.5"/><path d="M28 4h4v4" stroke="#0d1a40" stroke-width="2.5" fill="none"/>',
+};
+const TRAIN_EFFECT = {
+  piernas: (l) => `Camina ${(1.07 ** l).toFixed(2)}x`,
+  manos: (l) => `Trabaja ${(1.07 ** l).toFixed(2)}x`,
+  cabeza: (l) => `Dudas ${Math.round((1 - 0.75 ** l) * 100)}% menos`,
+  foco: (l) => `Errores ${Math.round((1 - 0.78 ** l) * 100)}% menos`,
+};
+const BOT_LOOK = { b1: { skin: 'canela', hair: 'negro' }, b2: { skin: 'morena', hair: 'castano' } };
+
+function upCard(app, key) {
   const s = app.state;
   const a = s.active;
-  return h('div', {},
-    h('p.muted', {}, 'Mejoras progresivas con rangos marginales reales: nada de multiplicadores fantásticos.'),
-    h('div.grid2', {}, Object.entries(E.UPGRADES).map(([key, u]) => {
-      const lvl = a.upgrades[key];
-      const cost = E.upgradeCost(s, key);
-      const maxed = lvl >= u.max;
-      return h('div.kpi', {},
-        h('div.row', {}, h('b', {}, u.n), h('span.pill.azul', {}, `Nivel ${lvl}/${u.max}`)),
-        h('p.muted', { style: { margin: '6px 0' } }, u.desc),
-        h('button', { disabled: maxed || s.capital < cost, onclick: () => { E.buyUpgrade(s, key); app.refresh(); } }, maxed ? 'Al máximo' : `Instalar (${money(cost)})`));
-    })),
-  );
+  const u = E.UPGRADES[key];
+  const lvl = E.upLevel(a, key);
+  const cost = E.upgradeCost(s, key);
+  const maxed = lvl >= u.max;
+  const [eff, note] = upEffect(s, key, lvl);
+  return h('div.up-card', {},
+    h('div.up-art', { style: { background: UP_BG[key] } }, h('span.flota-y', { html: upgradeSvg(key, 84) }), h('b', {}, `Nivel ${lvl}/${u.max}`)),
+    h('div.up-body', {},
+      h('h3', {}, u.n),
+      h('p.muted', {}, u.desc),
+      h('div.pips', {}, Array.from({ length: u.max }, (_, i) => h(`span${i < lvl ? '.on' : ''}`))),
+      h('div.up-eff', {}, h('b', {}, eff), h('small', {}, note)),
+      h('div.grow'),
+      h(`button.up-buy${maxed ? '.max' : ''}`, { disabled: maxed || s.capital < cost, onclick: () => { E.buyUpgrade(s, key); app.refresh(); } },
+        maxed ? 'AL MÁXIMO ★' : `INSTALAR · ${money(cost)}`)));
 }
 
-// ───────────────────────── Cuadrilla ─────────────────────────
-function cuadrilla(app) {
+function trainCard(app, bot) {
   const s = app.state;
-  return h('div', {},
-    h('p.muted', {}, 'Tu cuadrilla es fija: no hay despidos ni reemplazos. Su competencia depende de cómo la califiques al final de cada servicio (1 a 10).'),
-    h('div.grid2', {}, s.crew.map((b) => {
-      const t = TIERS[b.tier];
-      const next = TIER_XP[b.tier + 1];
-      const avg = b.ratings.length ? (b.ratings.reduce((x, y) => x + y, 0) / b.ratings.length).toFixed(1) : '—';
-      return h('div.kpi', {},
-        h('div.row', {}, h('span.dot', { style: { background: b.color } }), h('b', { style: { fontSize: '18px' } }, b.name), h('span.pill.rosa', {}, `Nivel ${b.tier}: ${t.n}`)),
-        h('p', { style: { margin: '6px 0' } }, h('b', {}, 'Motor: '), t.engine),
-        h('p.muted', { style: { margin: '0 0 6px' } }, t.behavior),
-        h('div', { style: { fontSize: '12px' } }, next ? `Experiencia ${b.xp}/${next}` : `Experiencia ${b.xp} (nivel máximo)`),
-        h('div.bar', {}, h('i', { style: { width: `${next ? Math.min(100, (b.xp / next) * 100) : 100}%` } })),
-        h('p', { style: { fontSize: '12px' } }, `Calificación promedio: ${avg} · Tácticas indexadas: ${b.memory.length}`),
-        h('div.weights', {}, FEATURES.map((f, i) => {
-          const w = b.w[i];
-          const width = Math.min(50, Math.abs(w) * 12.5);
-          return [h('span', {}, f), h('div.wbar', {}, h(`i${w < 0 ? '.neg' : ''}`, { style: w >= 0 ? { left: '50%', width: `${width}%` } : { left: `${50 - width}%`, width: `${width}%` } })),
-            h('span.muted', {}, w.toFixed(2))];
-        })));
-    })),
-  );
+  ensureTraining(s.crew);
+  const spent = Object.keys(TRAINING).reduce((t, k) => t + trainLevel(bot, k), 0);
+  return h('div.tr-card', { style: { '--c': bot.color } },
+    h('div.tr-who', {},
+      h('span.tr-face', { html: chefSvg({ outfit: 'chef', apron: bot.color, ...(BOT_LOOK[bot.id] || {}) }, 150) }),
+      h('b', {}, bot.name), h('small', {}, `${RANKS[bot.tier]} · ${spent}/20 entrenamientos`)),
+    h('div.tr-rows', {}, Object.entries(TRAINING).map(([key, t]) => {
+      const lvl = trainLevel(bot, key);
+      const maxed = lvl >= t.max;
+      const cost = trainCost(bot, key);
+      return h('div.tr-row', {},
+        h('span.tr-ico', { html: `<svg viewBox="0 0 36 36" width="40" height="40">${TRAIN_ICON[key]}</svg>` }),
+        h('div.tr-info', {},
+          h('b', {}, t.n),
+          h('small.muted', {}, t.desc),
+          h('div.tr-line', {}, h('div.pips', {}, Array.from({ length: t.max }, (_, i) => h(`span${i < lvl ? '.on' : ''}`))),
+            h('small.tr-eff', {}, maxed ? TRAIN_EFFECT[key](lvl) : `${TRAIN_EFFECT[key](lvl)} → ${TRAIN_EFFECT[key](lvl + 1).replace(/^\S+ /, '')}`))),
+        h(`button.tr-buy${maxed ? '.max' : ''}`, {
+          disabled: maxed || s.capital < cost,
+          onclick: () => { try { E.trainBot(s, bot.id, key); } catch (e) { return; } app.refresh(); },
+        }, maxed ? '★ MÁX' : [h('span', {}, 'ENTRENAR'), h('small', {}, money(cost))]));
+    })));
 }
 
-// ───────────────────────── Red de sucursales ─────────────────────────
-function red(app) {
+function mejoras(app, params = {}) {
   const s = app.state;
-  const label = { active: ['Activa (1)', 'rosa'], monitor: ['Monitoreo cercano (2)', 'warn'], auto: ['Automatizada (3+)', 'azul'] };
-  return h('div', {},
-    h('p.muted', {}, 'Regla del 1 + 2: un estado activo, las dos últimas sucursales concluidas en monitoreo cercano (envían alertas) y el resto automatizado con reportes cada 3 semanas.'),
-    h('table', {},
-      h('tr', {}, h('th', {}, 'Región'), h('th', {}, 'Régimen'), h('th.num', {}, 'Residual/mes'), h('th.num', {}, 'Reputación')),
-      s.branches.map((b) => h('tr', {},
-        h('td', {}, REGION_BY_ID[b.regionId].n),
-        h('td', {}, h(`span.pill.${label[b.status][1]}`, {}, label[b.status][0])),
-        h('td.num', {}, b.status === 'active' ? '—' : money(b.residual)),
-        h('td.num', {}, Math.round(b.status === 'active' ? s.active.rep : b.rep))))),
-    h('p', {}, `Dividendos acumulados para el próximo reporte: ${money(s.dividendPool)}. Próxima apertura: ${money(E.expansionCost(s))}.`),
-  );
-}
-
-// ───────────────────────── Analítica ─────────────────────────
-function analitica(app) {
-  const s = app.state;
-  const hist = s.history.filter((x) => x.regionId === s.active.regionId);
-  const basic = h('div', {},
-    h('h3', {}, 'Números brutos por mes'),
-    hist.length ? h('table', {},
-      h('tr', {}, h('th', {}, 'Mes'), h('th.num', {}, 'Ingresos'), h('th.num', {}, 'Costo variable'), h('th.num', {}, 'Merma'), h('th.num', {}, 'Margen bruto'),
-        h('th.num', {}, 'Vendidos'), h('th.num', {}, 'Perdidos'), h('th.num', {}, 'Utilidad op.')),
-      hist.map((m) => h('tr', {}, h('td', {}, MONTHS[m.month - 1]), h('td.num', {}, money(m.ingresos)), h('td.num', {}, money(m.cogs)), h('td.num', {}, money(m.merma)),
-        h('td.num', {}, pct(m.margenBruto)), h('td.num', {}, m.vendidos), h('td.num', {}, m.perdidos), h(`td.num.${m.operativa < 0 ? 'bad' : 'good'}`, {}, money(m.operativa)))))
-      : h('p.muted', {}, 'Cierra tu primer mes para ver datos.'));
-  if (!E.biUnlocked(s)) {
-    return h('div', {}, h('div.banner.info', {}, `🔒 Business Intelligence se desbloquea en la etapa corporativa (estado ${E.BI_UNLOCK_STATES}). Llevas ${s.branches.length}.`), basic);
-  }
-  const c1 = h('canvas.chart', { width: 800, height: 220 });
-  const c2 = h('canvas.chart', { width: 800, height: 220 });
-  setTimeout(() => { lineChart(c1, s.history.map((x) => x.operativa)); scatter(c2, hist); });
-  return h('div', {}, h('h3', {}, 'Utilidad operativa de toda la red'), c1, h('h3', {}, 'Sensibilidad precio–demanda'), c2, basic);
-}
-
-function lineChart(cv, ys) {
-  const g = cv.getContext('2d');
-  const W = cv.width, H = cv.height, P = 30;
-  if (!ys.length) return;
-  const max = Math.max(...ys, 1), min = Math.min(...ys, 0);
-  const X = (i) => P + (i / Math.max(1, ys.length - 1)) * (W - 2 * P);
-  const Y = (v) => H - P - ((v - min) / (max - min || 1)) * (H - 2 * P);
-  g.strokeStyle = '#ccc'; g.beginPath(); g.moveTo(P, Y(0)); g.lineTo(W - P, Y(0)); g.stroke();
-  g.strokeStyle = '#1d4e89'; g.lineWidth = 2.5; g.beginPath();
-  ys.forEach((v, i) => (i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v))));
-  g.stroke();
-}
-
-function scatter(cv, hist) {
-  const g = cv.getContext('2d');
-  const W = cv.width, H = cv.height, P = 30;
-  const pts = hist.flatMap((m) => m.prices.map((p, i) => [p, m.demand[i], i]));
-  if (!pts.length) return;
-  const mx = Math.max(...pts.map((p) => p[0])), my = Math.max(...pts.map((p) => p[1]));
-  const colors = ['#e4007c', '#0b7a3e', '#f28c28'];
-  for (const [x, y, i] of pts) {
-    g.fillStyle = colors[i % 3];
-    g.beginPath();
-    g.arc(P + (x / mx) * (W - 2 * P), H - P - (y / my) * (H - 2 * P), 5, 0, Math.PI * 2);
-    g.fill();
-  }
+  const sub = params.sub === 'fonda' ? 'fonda' : 'cuadrilla';
+  const fondaKeys = Object.keys(E.UPGRADES).filter((k) => k !== 'capacitacion');
+  const tabs = h('div.up-tabs', {},
+    [['cuadrilla', 'Cuadrilla', 'Entrena a cada cocinero'], ['fonda', 'Fonda', 'Equipo y local']].map(([id, n, d]) =>
+      h(`button.up-tab${sub === id ? '.on' : ''}`, { onclick: () => app.go('office', { tab: 'mejoras', sub: id }) }, h('b', {}, n), h('small', {}, d))));
+  const body = sub === 'cuadrilla'
+    ? h('div.tr-wrap', {},
+      h('div.tr-grid', {}, s.crew.map((b) => trainCard(app, b))),
+      h('h2.tr-team', {}, 'Para toda la cuadrilla'),
+      h('div.up-grid', {}, upCard(app, 'capacitacion')))
+    : h('div.up-grid', {}, fondaKeys.map((k) => upCard(app, k)));
+  return h('div.sec', {},
+    secHead('mejoras', 'Cocina', 'Mejoras', chip(sub === 'cuadrilla' ? 'Lo entrenado se queda con ellos en todas tus fondas' : `${fondaKeys.length} mejoras reales, sin multiplicadores mágicos`, 'line')),
+    tabs, body);
 }

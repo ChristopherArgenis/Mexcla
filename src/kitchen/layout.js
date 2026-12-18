@@ -51,7 +51,11 @@ export function buildLayout(region) {
   const rest = [...slots.left, ...slots.right, ...slots.bottom];
   for (const kind of overflow) { const s = rest.shift(); if (s) add(kind, s[0], s[1]); }
 
-  add('window', 8, 9);
+  // Comandero (recibir) y ventanilla (entregar) separados por dos barras libres,
+  // y la ventanilla con dos espacios para que no quede angosta.
+  add('register', 6, 9); // comandero: aquí el chef recibe a cada cliente
+  add('window', 9, 9, { pass: 0 });
+  add('window', 10, 9, { pass: 1 });
   add('trash', 14, 9);
 
   // Isla central de emplatado: 4 platos con comanda.

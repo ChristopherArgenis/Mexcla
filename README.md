@@ -16,6 +16,22 @@ Abre <http://localhost:8080>. La partida se guarda sola en el navegador.
 
 Flujo de un platillo: caja de insumo → estación(es) de proceso → plato con comanda en la isla central → plato completo → 🛎️ ventanilla.
 
+**Arte:** cada uno de los 99 platillos tiene ilustración propia con aspecto real (`src/ui/dishes.js`), y la cocina tiene efectos vivos (`src/kitchen/fx.js`): flamas, aceite que salpica, vapor y burbujas, cuchillo picando, humo al quemarse, el platillo que rebota al completarse, monedas al servir y rachas.
+
+**Mi chef:** en la oficina (Cocina → Mi chef) eliges tono de piel, cabello y atuendo; así sales a la cocina. Hay 13 atuendos (`src/data/outfits.js`): los trajes típicos se ganan abriendo fonda en su estado (charro, china poblana, tehuana, jarocha, jarocho, huipil, rarámuri), la guayabera y el traje de gala se compran, el smoking y el vestido de noche piden 80 de reputación y el chef ejecutivo llega con la primera franquicia.
+
+**Bienvenida:** cada partida nueva abre con un video de 31 s en papel recortado (`src/ui/intro.js`): voz mexicana generada con ElevenLabs (`assets/audio/intro-voz.mp3`), subtítulos sincronizados palabra por palabra y escenas que explican el juego. Cubre toda la pantalla y no se puede saltar. El menú de inicio usa el mismo estilo: papel picado, logo recortado y la fonda con tu chef.
+
+**Mejoras en dos pestañas:** en *Cuadrilla* entrenas a Lupita y Beto por separado en rapidez, destreza, inteligencia y concentración (5 niveles cada una; lo entrenado se queda con ellos en todas tus fondas); en *Fonda* siguen el equipo y el local.
+
+**Primera persona en los niveles:** antes de arrancar cada nivel eliges desde dónde juegas (desde arriba, o desde los ojos del chef o de cualquiera de tus cocineros) y esa vista se queda todo el nivel. En primera persona juegas en la misma fonda y con las estaciones en el mismo orden (`src/kitchen/fp3d.js`). `W`/`S` avanzan, `A`/`D` giran, arrastrar mira alrededor y tocar una estación te lleva a ella. Si eliges a un cocinero, tú cocinas con sus manos y el chef recibe y entrega solo (la ley de la casa no cambia). Por la ventana se ve la calle con los clientes, y un minimapa te ubica en la cocina.
+
+**Turno del Chef (prueba):** desde el menú de inicio, un minuto en primera persona con comal, tabla y molcajete (`src/ui/turno.js`).
+
+**Ganancia del día:** el marcador del servicio muestra lo que de verdad te queda: ventas (precio de carta × 4 comensales por mesa) + propinas − insumos de lo servido − merma en cocina. Cada comanda dice su precio (p. ej. `4 × $110 = $440`) y al entregar sale el recibo de la mesa; la evaluación repite la misma cuenta.
+
+**Ritmo de la cocina:** máximo 4 comandas en marcha a la vez los primeros tres meses (5 después); si la cocina está llena, el comandero no deja recibir más. El comandero y la ventanilla están separados por dos barras, y la ventanilla tiene dos espacios para entregar.
+
 ## Pruebas
 
 ```bash
@@ -30,10 +46,10 @@ Las pruebas corren en Node sin navegador: economía, préstamos y strikes, techo
 |---|---|
 | §1.2 Abastecimiento finito | Inventario por insumo; cada acción en cocina consume porciones reales. Sin stock la comanda se cancela de inmediato. |
 | §1.2 Economía realista | Precios mensuales por región: base, temporada (aguacate, limón, jitomate…), red de proveedores, sobrecosto logístico en cárnicos/cítricos/mariscos, volatilidad e inflación. |
-| §2.1 Mapa | Cartograma con 33 regiones (31 estados, CDMX y zona especial insular/fronteriza), 3 platillos regionales cada una, 12 meses = 396 niveles. Selección inicial libre. |
+| §2.1 Mapa | Mapa real de México (siluetas de los estados) con 33 regiones (31 estados, CDMX y zona especial insular/fronteriza), 3 platillos regionales cada una, 12 meses = 396 niveles. Selección inicial libre. |
 | §2.2 Expediente de viabilidad | Complejidad de recetas, red de proveedores, ritmo de comensales, volatilidad y renta por región. |
-| §3.1 Fase macro | Calendario de 30 días (días 1–29 administrativos, día 30 festivo), renta el día 1, quincenas los días 15 y 29, compra directa (+15%) vs. central de abasto (−10%, consume el día), cartas y precios, mejoras de 1.05x / 1.10x. |
-| §3.2 Fase micro | Turno 8:00 AM–4:00 PM en 5, 8 o 10 minutos reales, ~12–22 comandas (cada una es una mesa de 4), ritmos metropolitano / turístico / mixto. |
+| §3.1 Fase macro | Calendario de 30 días (días administrativos, domingos 7, 14 y 21 con servicio jugable más corto, y día 30 festivo; el domingo 28 se descansa para preparar la fiesta), renta el día 1, quincenas los días 15 y 29, compra directa (+15%) vs. central de abasto (−10%, consume el día), cartas y precios, siete mejoras marginales (refrigeración, cuchillería, comales, comandero, letrero, convenio con proveedores y capacitación). El tiempo avanza un solo día por clic. |
+| §3.2 Fase micro | Turno 8:00 AM–4:00 PM en 5, 8 o 10 minutos reales, ~12–22 comandas (cada una es una mesa de 4), ritmos metropolitano / turístico / mixto. Ley de la casa: cada cliente llega al comandero y sólo el chef le toma la orden (si nadie lo atiende en ~30 s, se va), y sólo el chef entrega en la ventanilla. Los bots cocinan al 70% de ritmo: sin la ayuda del chef sacan cerca del 40% de las mesas. Durante el turno la cuadrilla platica entre sí, bromea y avisa al chef (clientes esperando, platos listos, cocina saturada). |
 | §4.1 Tutorial | Niveles 1–4 con insumos bonificados y subsidio contra la quiebra. |
 | §4.3 Bancarrota | Préstamo de emergencia a 3 meses, strike por pagaré vencido, refinanciamiento, repetición correctiva de servicios mientras haya deuda, quiebra al tercer strike. |
 | §5 Franquicias | Al cerrar 12 meses la sucursal pasa a gerente con ingreso residual; regla 1 + 2 (alertas de desabasto/huelga en las dos últimas, dividendos cada 3 semanas en las automatizadas); cuotas de expansión crecientes. |
@@ -45,16 +61,16 @@ Las pruebas corren en Node sin navegador: economía, préstamos y strikes, techo
 
 ## Balance
 
-`npm run balance` simula un año en las 33 regiones con cuatro perfiles de jugador. El servicio festivo lo juega la simulación real de la cocina con los bots, y un chef humano rescata una fracción de las mesas. Objetivos actuales (medianas de los meses 5 a 12):
+`npm run balance` simula un año en las 33 regiones con cuatro perfiles de jugador. Los domingos de servicio y el festivo los juega la simulación real de la cocina con los bots y un chef automático que atiende el comandero y la ventanilla; además, el chef rescata cocinando una fracción de las mesas. Objetivos actuales (medianas de los meses 5 a 12):
 
 | Perfil | Cómo compra | Utilidad/mes | Capital al cerrar el año | Quiebras |
 |---|---|---|---|---|
-| Experto | Central los días 1, 11 y 21; directa a media semana | ~$13k | ~$239k | 0/33 |
-| Promedio | Lo sugerido cada ~10 días y completa el servicio | ~$10k | ~$169k | 0/33 |
-| Irregular | Dos veces al mes, sin completar el servicio | ~−$4k | ~$22k | 6/33 (costas) |
-| Descuidado | Una vez al mes, ignora el desabasto | ~−$16k | quiebra o deuda | 26/33 |
+| Experto | Central los días 1, 11 y 21; directa a media semana | ~$22k | ~$350k | 0/33 |
+| Promedio | Lo sugerido cada ~10 días y completa el servicio | ~$16k | ~$245k | 0/33 |
+| Irregular | Dos veces al mes, sin completar el servicio | ~−$2k | ~$65k | 0/33 |
+| Descuidado | Una vez al mes, ignora el desabasto | ~−$16k | quiebra o deuda | 13/33 |
 
-Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y sobrecosto logístico); el tamaño del mercado crece con los costos fijos de la plaza; la compra sugerida cubre un horizonte según la perecibilidad; la reserva del servicio sólo se aparta en la última semana; la siguiente plaza cuesta $60k + $45k por sucursal abierta. La prueba `balance` de `npm test` vigila que estos objetivos no se rompan.
+Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y sobrecosto logístico); el tamaño del mercado crece con los costos fijos de la plaza; la compra sugerida cubre un horizonte según la perecibilidad; la reserva del servicio sólo se aparta en la última semana; los domingos de servicio son una racha de 4 minutos con 7 a 11 mesas que llegan parejas desde el arranque (jugar bien paga más que un día normal: con sólo los bots un domingo deja ~$1,350 y el festivo ~$1,700, contra ~$1,000 de un día normal), cada mesa toma una ronda de agua fresca ($25 por comensal, $7 de costo); lo ya emplatado de una mesa que se va pasa a la siguiente del mismo platillo si llega en menos de 45 segundos (si no, se enfría y es merma); pesan 15% en la reputación, dan media experiencia y no suben de nivel; la siguiente plaza cuesta $60k + $45k por sucursal abierta. La prueba `balance` de `npm test` vigila que estos objetivos no se rompan.
 
 ## Estructura
 
@@ -62,8 +78,9 @@ Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y
 index.html, styles.css
 src/data/        insumos, procesos, estaciones y las 33 regiones con sus recetas
 src/core/        economía (sin DOM), cuadrilla y aprendizaje, aleatoriedad determinista
-src/kitchen/     distribución generada por receta, simulación del servicio y bots
-src/ui/          pantallas: título, mapa, oficina, servicio, evaluación y cierres
+src/kitchen/     distribución generada por receta, simulación del servicio, bots, dibujo 3/4, vista en primera persona y pláticas de la cuadrilla
+src/ui/          pantallas: título, mapa, oficina (sidebar + HUD + tienda animada), servicio, evaluación y cierres; audio.js (música y sonido)
+assets/audio/    música de oficina y de servicio, y un bucle por proceso de cocina (cortar, moler, asar, cocer, freír, hornear)
 tests/           pruebas con node:test
 scripts/         banco de pruebas de balance
 ```
@@ -71,7 +88,12 @@ scripts/         banco de pruebas de balance
 ## Pendiente / siguientes pasos
 
 - Balance de la etapa media y tardía de la red (residuales, alertas, mejoras) con jugadores reales.
-- Arte y audio propios (hoy la cocina usa formas y emoji).
 - Precios conectados a índices reales (SEDECO, centrales de abasto); hoy son simulados.
 - Recetas con más pasos para dificultades altas y estaciones compartidas más complejas.
 - Más profundidad en las alertas de sucursales en monitoreo y en la crítica culinaria de la etapa BI.
+
+## Créditos
+
+- Geometría de los estados: paquete npm `datamaps` 0.5.10 (licencia MIT), derivado de Natural Earth (dominio público). Convertida a trazos SVG en `src/data/mexicoMap.js`.
+- Música y sonidos de cocina: generados con ElevenLabs (música v2.5 y efectos v3), recortados y normalizados con ffmpeg. Los sonidos de interfaz (comanda, servido, cancelado, clic) se sintetizan con Web Audio.
+- Tipografías: Lilita One y Nunito (SIL Open Font License), servidas localmente desde `assets/fonts/`.
