@@ -47,6 +47,9 @@ export class Kitchen {
     this.manualSpeed = 1.1 ** (opts.upgrades.cuchillos || 0);
     this.autoSpeed = 1.05 ** (opts.upgrades.estufa || 0);
     this.patienceMult = 1.05 ** (opts.upgrades.servicio || 0);
+    this.burnMult = 1.25 ** (opts.upgrades.extractor || 0);
+    this.spareLife = SPARE_LIFE + 20 * (opts.upgrades.banomaria || 0);
+    this.tipMult = 1.15 ** (opts.upgrades.rockola || 0);
     // Tope de comandas en marcha (aceptadas y sin servir): más de esto sería un caos en una fonda chica.
     this.maxOrders = opts.maxOrders || Infinity;
     // Aguas frescas: cada mesa servida pide bebida por comensal (rondas según el día). Margen alto.
@@ -257,7 +260,7 @@ export class Kitchen {
   deliver(o) {
     o.status = 'served';
     const ratio = Math.max(0, o.left / o.patience);
-    const tip = Math.round(o.price * 0.15 * ratio);
+    const tip = Math.round(o.price * 0.15 * ratio * this.tipMult);
     this.res.served++;
     this.res.revenue += o.price;
     this.res.tips += tip;
@@ -399,9 +402,9 @@ export class Kitchen {
     if (this.ended || this.paused) return;
     dt = Math.min(dt, 0.1);
     this.time += dt;
-    if (this.spare.length && this.spare[0].t + SPARE_LIFE < this.time) {
-      const cold = this.spare.filter((x) => x.t + SPARE_LIFE < this.time);
-      this.spare = this.spare.filter((x) => x.t + SPARE_LIFE >= this.time);
+    if (this.spare.length && this.spare[0].t + this.spareLife < this.time) {
+      const cold = this.spare.filter((x) => x.t + this.spareLife < this.time);
+      this.spare = this.spare.filter((x) => x.t + this.spareLife >= this.time);
       for (const x of cold) this.wasteValue(x.ing);
       this.toast(`Se enfrió lo que sobró de una mesa (${cold.length}): a la merma`, 'bad');
     }
@@ -430,7 +433,7 @@ export class Kitchen {
       if (it.burned) continue;
       if (it.hot === proc) {
         it.over += dt;
-        if (it.over >= PROCESSES[proc].burn) {
+        if (it.over >= PROCESSES[proc].burn * this.burnMult) {
           it.burned = true;
           this.float(st.x + 0.5, st.y, '¡Se quemó!', '#ff6b6b');
           this.emit('burn');
@@ -498,23 +501,30 @@ export class Kitchen {
   }
 
   // Mueve a un agente con el teclado/clic. En primera persona (input.fp) arriba/abajo avanzan y
-  // izquierda/derecha giran la vista; input.look es giro extra (arrastrar con el mouse).
+  // izquierda/derecha giran la vista; input.look es giro extra (mouse). Con input.strafe (mouse capturado)
+  // izquierda/derecha caminan de lado e input.pitch inclina la mirada.
   driveAgent(p, dt, input) {
     let mx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     let my = (input.down ? 1 : 0) - (input.up ? 1 : 0);
 
     if (input.click) this.handleClick(input.click, p);
 
+    const side = input.fp && input.strafe ? mx : 0;
+    if (side) mx = 0;
     const turning = input.fp && (mx || input.look);
     if (input.fp) {
       p.yaw += mx * dt * 2.6 + (input.look || 0);
+      if (input.pitch) p.pitch = Math.max(-0.3, Math.min(0.45, (p.pitch || 0) + input.pitch));
       const walk = -my;
-      if (turning || walk) { p.fx = Math.cos(p.yaw); p.fy = Math.sin(p.yaw); }
+      if (turning || walk || side) { p.fx = Math.cos(p.yaw); p.fy = Math.sin(p.yaw); }
       mx = 0; my = 0;
-      if (walk) {
+      if (walk || side) {
         p.path = []; p.pathTarget = null; p.working = null;
         p.walking = true;
-        this.moveCircle(p, p.fx * walk * PLAYER_SPEED * 0.85 * dt, p.fy * walk * PLAYER_SPEED * 0.85 * dt);
+        // Adelante/atrás sobre la mirada y de lado sobre su perpendicular (como en cualquier juego en primera persona).
+        const len = Math.hypot(walk, side);
+        const vx = (p.fx * walk - p.fy * side) / len, vy = (p.fy * walk + p.fx * side) / len;
+        this.moveCircle(p, vx * PLAYER_SPEED * 0.85 * dt, vy * PLAYER_SPEED * 0.85 * dt);
       } else p.walking = false;
     }
     if (mx || my) {

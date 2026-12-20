@@ -43,7 +43,8 @@ function makeCam(a, t) {
   const bob = a.walking || (a.path && a.path.length) ? Math.sin(t * 11) * 0.035 : 0;
   const yaw = a.yaw ?? Math.atan2(a.fy, a.fx);
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
-  return { x: a.x - cos * BACK, y: a.y - sin * BACK, z: EYE + bob, yaw, cos, sin, cp: Math.cos(PITCH), sp: Math.sin(PITCH) };
+  const pitch = PITCH + (a.pitch || 0);
+  return { x: a.x - cos * BACK, y: a.y - sin * BACK, z: EYE + bob, yaw, cos, sin, cp: Math.cos(pitch), sp: Math.sin(pitch) };
 }
 // Mundo (x, y en casillas; z hacia arriba) → espacio de cámara [derecha, fondo, arriba].
 function toCam(c, wx, wy, wz) {
@@ -690,6 +691,9 @@ export function drawFirstPerson(k, ctx, S, opts = {}) {
   k.fpProj = proj;
   return { picks };
 }
+
+// Centro de la mira en el lienzo lógico (con el mouse capturado se apunta con ella).
+export const FP_AIM = { x: CX, y: CY };
 
 // Estación bajo un punto del lienzo lógico (la más cercana dibujada encima).
 export function pickStation(view, lx, ly) {

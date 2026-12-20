@@ -5,7 +5,8 @@ import { money } from '../core/rng.js';
 import { RANKS } from '../core/crew.js';
 import { INGREDIENTS } from '../data/ingredients.js';
 import { regionIngredients } from '../data/regions.js';
-import { cookSvg, customerSvg, dishArt } from './art.js';
+import { customerSvg, dishArt } from './art.js';
+import { crewSvg } from './chefArt.js';
 
 const W = 680, H = 250;
 const SKINS = ['#c98a5c', '#a8704a', '#e0ac7e', '#8d5a3b', '#d9a06f'];
@@ -95,12 +96,12 @@ export function shopScene(s) {
   }));
   const badge = (b, side) => h(`div.lvl-badge.${side}`, { style: { background: b.color } }, `Nv ${b.tier} ${'★'.repeat(b.tier)}`);
   const bubble = (l, side) => h(`div.bubble.${side}${l.alert ? '.alert' : ''}`, {}, h('b', {}, `${l.who}: `), l.text, h('i'));
-  const cook = (b, side, skin) => h(`div.cook-at.${side}`, { html: cookSvg(b.color, skin, 100) });
+  const cook = (b, side, idx) => h(`div.cook-at.${side}`, { html: crewSvg(idx, b.color, 110) });
   return h(`section.scene${atService ? '.fiesta' : ''}`, {},
     h('div', { html: shopSvg('FONDA MEXCLA', a.serviceDone ? 'CERRADO' : 'ABIERTO'), style: { position: 'absolute', inset: '0' } }),
     vitrina(reg.dishes, 'l', 0), vitrina(reg.dishes, 'r', 1),
     guests,
-    cook(s.crew[0], 'left', '#c98a5c'), cook(s.crew[1], 'right', '#a8704a'),
+    cook(s.crew[0], 'left', 0), cook(s.crew[1], 'right', 1),
     bubble(t.left, 'left'), bubble(t.right, 'right'),
     badge(s.crew[0], 'left'), badge(s.crew[1], 'right'),
     t.coin && !a.serviceDone ? h('div.coin', {}, t.coin) : null);

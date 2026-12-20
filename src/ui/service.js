@@ -8,9 +8,9 @@ import { Chatter } from '../kitchen/chatter.js';
 import { INGREDIENTS, PROCESSES } from '../data/ingredients.js';
 import { MONTHS } from '../data/regions.js';
 import { loadSprites, stationSvg, toImg } from '../kitchen/sprites.js';
-import { chefSvg } from './chefArt.js';
+import { chefSvg, BOT_LOOK } from './chefArt.js';
 import { ensureLook, SKINS, sleeveOf } from '../data/outfits.js';
-import { drawFirstPerson, pickStation } from '../kitchen/fp3d.js';
+import { drawFirstPerson, pickStation, FP_AIM } from '../kitchen/fp3d.js';
 import { VIEW, drawKitchen, paintBackdrop, screenToTile } from '../kitchen/render.js';
 import { KitchenFx } from '../kitchen/fx.js';
 import { ingSvg, dishArt } from './art.js';
@@ -58,7 +58,7 @@ export function serviceScreen(app, params) {
     crew: s.crew,
     plan: E.planOrders(s, kind),
     maxOrders: E.maxOrders(s),
-    drinks: E.drinksFor(replay ? 'festivo' : kind),
+    drinks: E.drinksFor(replay ? 'festivo' : kind, a.upgrades),
     shiftSeconds: s.settings.shiftSeconds * (kind === 'domingo' ? E.SUNDAY_SHIFT : 1),
     rng: s.rng,
     group: E.GROUP,
@@ -73,7 +73,6 @@ export function serviceScreen(app, params) {
   kitchen.sprites = sprites;
   // Cada quien con su ropa: el jugador con su look; los cocineros con filipina y mandil de su color.
   const look = ensureLook(s);
-  const BOT_LOOK = [{ skin: 'canela', hair: 'negro' }, { skin: 'morena', hair: 'castano' }];
   kitchen.chefImgs = new Map(kitchen.agents.map((ag, i) => [ag, toImg(chefSvg(ag.isBot
     ? { outfit: 'chef', apron: ag.color, ...BOT_LOOK[(i - 1) % 2] }
     : { ...look, apron: ag.color }, 170))]));
@@ -114,6 +113,7 @@ export function serviceScreen(app, params) {
     kitchen.paused = false;
     last = performance.now();
     blip('click');
+    if (v !== 'top' && canLock) lockMouse();
   };
   const chooser = h('div.pov-pick', {},
     h('div.pov-card', {},
@@ -190,53 +190,80 @@ export function serviceScreen(app, params) {
   const sunEl = h('span.clock-ico', {});
   const held = h('div.held2', {});
   const toasts = h('div.toasts2', {});
+  // Mouse capturado en primera persona (ver los eventos del lienzo más abajo).
+  const canLock = !!canvas.requestPointerLock && matchMedia('(pointer: fine)').matches;
+  const locked = () => document.pointerLockElement === canvas;
+  const sens = () => (s.settings.mouseSens ?? 1);
+  let lockPausedAt = -1e9;
+  const lockMouse = () => { try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); r?.catch?.(() => canvas.requestPointerLock()); } catch { canvas.requestPointerLock(); } };
   const pauseLayer = h('div.pause-layer', { style: { display: 'none' } },
     h('div.pause-card', {},
       h('h2', {}, 'Pausa'),
       h('p.muted', {}, `${title} · el reloj de la cocina está detenido.`),
-      h('button.big-go.verde', { onclick: () => togglePause(false) }, h('span.play'), h('span', {}, h('b', {}, 'CONTINUAR'), h('small', {}, 'Volver a la cocina'))),
+      h('button.big-go.verde', { onclick: () => { togglePause(false); if (pov !== 'top' && canLock) lockMouse(); } }, h('span.play'), h('span', {}, h('b', {}, 'CONTINUAR'), h('small', {}, 'Volver a la cocina'))),
       h('div.howto', {},
         h('b', {}, 'Cómo se arma un platillo'),
         h('ol', {}, h('li', {}, 'Toma el insumo de su caja.'), h('li', {}, 'Llévalo a la estación que pide la comanda (tabla, molcajete, comal…).'),
           h('li', {}, 'Déjalo en el plato con su número.'), h('li', {}, 'Plato completo a la ventanilla verde: sólo tú entregas.')),
         h('p', {}, h('b', {}, 'Ley de la casa: '), 'cada cliente llega al comandero (barra rosa con campana) y sólo tú le tomas la orden. Si nadie lo atiende, se va. Tus cocineros cocinan, pero sin tu ayuda no se dan abasto.'),
         h('p', {}, h('kbd', {}, 'WASD'), ' mover ', h('kbd', {}, 'E'), ' acción ', h('kbd', {}, 'Esc'), ' pausa · o haz clic en una estación'),
-        h('p', {}, h('b', {}, 'Primera persona: '), h('kbd', {}, 'W'), h('kbd', {}, 'S'), ' avanzar ', h('kbd', {}, 'A'), h('kbd', {}, 'D'), ' girar · arrastra para mirar')),
+        h('p', {}, h('b', {}, 'Primera persona: '), 'haz clic en la cocina y mira con el mouse; ', h('kbd', {}, 'WASD'), ' moverte, clic acción, clic derecho ir a la estación que apuntas. ', h('kbd', {}, 'Esc'), ' suelta el mouse.')),
+      canLock ? h('label.sens-row', {}, h('span', {}, 'Sensibilidad del mouse (primera persona)'),
+        h('input', { type: 'range', min: '0.3', max: '2.5', step: '0.1', value: String(sens()), oninput: (e) => { s.settings.mouseSens = +e.target.value; } })) : null,
       h('p.muted', {}, 'Vista de este nivel: ', viewTag),
       soundToggles(),
       h('button.sec', { onclick: () => { togglePause(false); kitchen.finish(); } }, 'Cerrar el turno ahora (se cancelan las comandas pendientes)')));
 
-  const input = { up: false, down: false, left: false, right: false, interact: false, click: null, fp: false, look: 0 };
+  const input = { up: false, down: false, left: false, right: false, interact: false, click: null, fp: false, look: 0, pitch: 0, strafe: false };
   const togglePause = (v = !kitchen.paused) => { kitchen.paused = v; pauseLayer.style.display = v ? 'flex' : 'none'; };
 
   const onKey = (down) => (e) => {
     if (KEYMAP[e.code]) { input[KEYMAP[e.code]] = down; e.preventDefault(); }
     if ((e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') && down && !e.repeat) { input.interact = true; e.preventDefault(); }
     if (choosing) return;
-    if (e.code === 'Escape' && down) togglePause();
+    if (e.code === 'Escape' && down && performance.now() - lockPausedAt > 400) togglePause();
   };
   const kd = onKey(true), ku = onKey(false);
   window.addEventListener('keydown', kd);
   window.addEventListener('keyup', ku);
   const onVis = () => { if (document.hidden && !choosing) togglePause(true); };
   document.addEventListener('visibilitychange', onVis);
-  // En primera persona: arrastrar gira la vista; un toque sin arrastrar va a la estación tocada.
+  // En primera persona con mouse: un clic captura el puntero y el mouse mueve la cámara (izquierda/derecha
+  // y arriba/abajo); clic izquierdo = acción, clic derecho = ir a la estación de la mira, A/D caminan de lado.
+  // Esc suelta el mouse y pausa. En pantallas táctiles: arrastrar gira y un toque va a la estación tocada.
   let drag = null;
   const logical = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * VIEW.CW, ((e.clientY - r.top) / r.height) * VIEW.CH]; };
+  canvas.addEventListener('contextmenu', (e) => { if (pov !== 'top') e.preventDefault(); });
   canvas.addEventListener('pointerdown', (e) => {
     if (choosing) return;
     const [lx, ly] = logical(e);
     if (pov === 'top') { input.click = screenToTile(kitchen, lx, ly); return; }
+    if (locked()) {
+      if (e.button === 2) { const st = pickStation(fpView, FP_AIM.x, FP_AIM.y); if (st) input.click = { x: st.x + 0.5, y: st.y + 0.5 }; }
+      else input.interact = true;
+      return;
+    }
+    if (canLock && e.pointerType === 'mouse') { lockMouse(); return; }
     drag = { x: e.clientX, moved: 0, lx, ly };
     canvas.setPointerCapture?.(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (locked()) {
+      input.look += e.movementX * 0.0032 * sens();
+      input.pitch += e.movementY * 0.0026 * sens();
+      return;
+    }
     if (!drag) return;
     const dx = e.clientX - drag.x;
     drag.x = e.clientX;
     drag.moved += Math.abs(dx);
     input.look += dx * 0.006;
   });
+  const onLock = () => {
+    input.strafe = locked();
+    if (!locked() && pov !== 'top' && !choosing && !kitchen.ended && !kitchen.paused) { togglePause(true); lockPausedAt = performance.now(); }
+  };
+  document.addEventListener('pointerlockchange', onLock);
   const endDrag = () => {
     if (drag && drag.moved < 8) {
       const st = pickStation(fpView, drag.lx, drag.ly);
@@ -279,11 +306,12 @@ export function serviceScreen(app, params) {
     input.interact = false;
     input.click = null;
     input.look = 0;
+    input.pitch = 0;
     // Un error de dibujo pierde ese cuadro, pero no congela la cocina.
     try {
       kitchen.visual.update(kitchen, dt);
       if (pov === 'top') drawKitchen(kitchen, ctx, sprites, backdrop);
-      else fpView = drawFirstPerson(kitchen, ctx, sprites, { look: handLook.get(kitchen.ctrl), hint: 'W avanzar · A/D girar · arrastra para mirar · E acción' });
+      else fpView = drawFirstPerson(kitchen, ctx, sprites, { look: handLook.get(kitchen.ctrl), hint: locked() ? 'Mouse mirar · WASD moverte · clic acción · clic der. ir a la estación · Esc pausa' : canLock ? 'Haz clic para mirar con el mouse · W avanzar · A/D girar · E acción' : 'W avanzar · A/D girar · arrastra para mirar · E acción' });
     } catch (err) {
       if (!drawErr) { drawErr = true; console.error('Error al dibujar la cocina:', err); }
     }
@@ -321,8 +349,8 @@ export function serviceScreen(app, params) {
     coinVal.textContent = money(gain);
     coinVal.classList.toggle('neg', gain < 0);
     balEl.innerHTML = '';
-    balEl.append(h('span', {}, 'Ventas ', h('b', {}, money(r.revenue))), h('span', {}, 'Propinas ', h('b', {}, money(r.tips))),
-      h('span.out', {}, 'Insumos ', h('b', {}, r.cogs ? `−${money(r.cogs)}` : money(0))), r.mermaValue ? h('span.out', {}, 'Merma ', h('b', {}, `−${money(r.mermaValue)}`)) : null);
+    balEl.append(...[h('span', {}, 'Ventas ', h('b', {}, money(r.revenue))), h('span', {}, 'Propinas ', h('b', {}, money(r.tips))),
+      h('span.out', {}, 'Insumos ', h('b', {}, r.cogs ? `−${money(r.cogs)}` : money(0))), r.mermaValue ? h('span.out', {}, 'Merma ', h('b', {}, `−${money(r.mermaValue)}`)) : null].filter(Boolean));
     coinSub.innerHTML = '';
     coinSub.append(h('span', { html: ICONS.ok }), h('b', {}, r.served), h('span', { html: ICONS.no }), h('b', {}, r.cancelled),
       h('span', { html: ICONS.bell }), h('b', {}, kitchen.o.plan.length - kitchen.planIdx), h('small', {}, 'por llegar'),
@@ -419,6 +447,8 @@ export function serviceScreen(app, params) {
       window.removeEventListener('keydown', kd);
       window.removeEventListener('keyup', ku);
       document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener('pointerlockchange', onLock);
+      if (locked()) document.exitPointerLock();
     },
   };
 }

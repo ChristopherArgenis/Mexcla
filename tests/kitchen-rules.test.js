@@ -108,3 +108,31 @@ test('mesa que se va: lo emplatado pasa a la siguiente igual y, si se enfría, e
   assert.equal(k.spare.length, 0);
   assert.ok(k.res.mermaValue > 0);
 });
+
+test('primera persona con mouse: A/D caminan de lado y la mirada sube y baja con tope', () => {
+  const s = E.newGame(26);
+  E.openBranch(s, 'JAL');
+  const k = kitchenFor(s, { crew: [] });
+  const p = k.player;
+  p.yaw = 0; p.fx = 1; p.fy = 0;
+  const [x0, y0] = [p.x, p.y];
+  // Mirando hacia +x, "derecha" es +y en la cuadrícula: se mueve de lado sin girar.
+  for (let i = 0; i < 3; i++) k.update(0.1, { fp: true, strafe: true, right: true });
+  assert.equal(p.yaw, 0);
+  assert.ok(Math.abs(p.x - x0) < 0.01 && p.y - y0 > 0.5);
+  k.update(0.05, { fp: true, pitch: 5 });
+  assert.equal(p.pitch, 0.45);
+  k.update(0.05, { fp: true, pitch: -5 });
+  assert.equal(p.pitch, -0.3);
+});
+
+test('mejoras nuevas: vitroleros suben el agua, rockola la propina, baño maría y extractor dan más tiempo', () => {
+  const s = E.newGame(27);
+  E.openBranch(s, 'JAL');
+  assert.equal(E.drinksFor('domingo', { vitroleros: 2 }).price, E.DRINK_PRICE + 2 * E.DRINK_UP);
+  const k0 = kitchenFor(s, { crew: [] });
+  const k1 = kitchenFor(s, { crew: [], upgrades: { extractor: 1, banomaria: 2, rockola: 1 } });
+  assert.ok(k1.burnMult > k0.burnMult);
+  assert.equal(k1.spareLife, k0.spareLife + 40);
+  assert.ok(k1.tipMult > 1);
+});

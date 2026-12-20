@@ -83,6 +83,10 @@ const OUT = {
     P('M40 36c-8-30 10-38 20-24 10-14 30-6 20 24z', '#fff', OL) + R(40, 32, 40, 8, 3, '#fff', OL) + P('M50 24v8M60 20v12M70 24v8', 'none', S('#d8dbe6', 1.6)),
 };
 
+// Lupita y Beto se ven igual en todas las pantallas que en la cocina: filipina de chef y mandil de su color.
+export const BOT_LOOK = [{ skin: 'canela', hair: 'negro' }, { skin: 'morena', hair: 'castano' }];
+export const crewSvg = (idx, color, size = 170) => chefSvg({ outfit: 'chef', apron: color, ...BOT_LOOK[((idx % 2) + 2) % 2] }, size);
+
 // SVG del chef. apron: color del mandil y la pañoleta del chef clásico (los cocineros lo usan con su color).
 export function chefSvg({ outfit = 'chef', skin = 'canela', hair = 'negro', apron = '#2fa84f' } = {}, size = 170) {
   const [sk, skd] = SKINS[skin] || SKINS.canela;

@@ -2,16 +2,16 @@
 import { h, modal, pct, sign } from './dom.js';
 import { icon } from './icons.js';
 import { cookTip } from './shell.js';
-import { ingSvg, CAT_BG, dishArt, truckSvg, basketSvg, jarSvg, cookSvg } from './art.js';
+import { ingSvg, CAT_BG, dishArt, truckSvg, basketSvg, jarSvg } from './art.js';
+import { crewSvg } from './chefArt.js';
 import { networkMapSvg, NET_COLORS } from './map.js';
 import { bodegaView } from './bodega.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
 import { MONTHS, regionIngredients, REGION_BY_ID } from '../data/regions.js';
-import { TIERS, TIER_XP, FEATURES, RANKS } from '../core/crew.js';
+import { TIER_XP, RANKS } from '../core/crew.js';
 
-const SKINS = ['#c98a5c', '#a8704a'];
 const ICON_KEY = { abasto: 'abasto', inventario: 'inventario', cartas: 'cartas', mejoras: 'mejoras', cuadrilla: 'cuadrilla', chef: 'chef', red: 'red', analitica: 'analitica' };
 
 // ───────── Piezas comunes ─────────
@@ -40,11 +40,12 @@ export function abasto(app) {
   const s = app.state;
   const a = s.active;
   const reg = E.region(s);
-  const needs = E.forecastNeeds(s);
+  const status = E.stockStatus(s);
+  const needs = Object.fromEntries(Object.entries(status).map(([i, x]) => [i, x.need]));
   const ings = regionIngredients(reg);
   const qty = {};
   const atService = !!E.serviceToday(s);
-  const suggested = (ing) => Math.max(0, needs[ing] - (a.inventory[ing] || 0) - (a.cart[ing] || 0));
+  const suggested = (ing) => status[ing]?.missing || 0;
   const directAll = ings.reduce((t, i) => t + suggested(i) * E.directPrice(s, i), 0);
   const cartAll = ings.reduce((t, i) => t + suggested(i) * E.centralPrice(s, i), 0);
   const horizon = Math.max(...ings.map((i) => Math.min(E.forecastHorizon(s, i), E.SERVICE_DAY - a.day)), 1);
@@ -68,8 +69,8 @@ export function abasto(app) {
     const info = INGREDIENTS[ing];
     const stock = a.inventory[ing] || 0;
     const need = needs[ing] || 0;
-    const cov = need ? stock / need : 1;
-    const low = need > 0 && cov < 0.6;
+    const { cov, st } = status[ing];
+    const low = st !== 'OK';
     const trend = E.nextMonthTrend(s, ing);
     qty[ing] = suggested(ing);
     return h(`div.ing-tile${low ? '.low' : ''}`, {},
@@ -77,6 +78,7 @@ export function abasto(app) {
         h('div.ing-name', {}, h('b', {}, info.n), h('small', {}, `${CATEGORIES[info.cat].n} · tienes ${stock}`)),
         h(`span.trend.${trend > 0.08 ? 'bad' : trend < -0.08 ? 'good' : 'muted'}`, { title: 'Tendencia del próximo mes' }, sign(trend))),
       h('div.ing-cov', {}, meter(cov, coverColor(cov), 'thin'), h('small', {}, `${stock}/${need}`)),
+      h(`small.ing-miss${suggested(ing) ? '' : '.ok'}`, {}, suggested(ing) ? `Faltan ${suggested(ing)}` : status[ing].cart ? `Cubierto con el carrito (+${status[ing].cart})` : 'Cubierto'),
       h('div.ing-buy', {},
         h('small', {}, `${money(E.centralPrice(s, ing))} central · ${money(E.directPrice(s, ing))} dir.`),
         stepper(qty[ing], (v) => { qty[ing] = v; })),
@@ -122,15 +124,14 @@ export function inventario(app) {
   reg.dishes.forEach((d, i) => { for (const c of d.c) usage[c.ing] = (usage[c.ing] || 0) + E.dailyDemand(s, i); });
   const reserve = E.serviceNeeds(s);
   const ings = regionIngredients(reg);
+  const status = E.stockStatus(s);
   const rows = ings.map((ing) => {
     const info = INGREDIENTS[ing];
-    const stock = a.inventory[ing] || 0;
+    const { stock, need, missing, cart, st } = status[ing];
     const use = usage[ing] || 0.01;
-    const safety = Math.ceil(use * 3 + E.GROUP * 4);
     const rate = (info.perish / 1.05 ** E.upLevel(a, 'refri')) * (a.centralQuality[ing] ? 0.7 : 1);
     const days = stock / use;
-    const st = stock === 0 ? 'Agotado' : stock < safety ? 'Bajo' : 'OK';
-    return { ing, info, stock, use, safety, rate, days, st };
+    return { ing, info, stock, use, need, missing, cart, rate, days, st };
   });
   const lows = rows.filter((r) => r.st !== 'OK');
   const avgDays = rows.reduce((t, r) => t + Math.min(r.days, 30), 0) / rows.length;
@@ -226,17 +227,19 @@ export function cartas(app) {
 }
 
 // ───────── Cuadrilla ─────────
+// Lo que el jugador necesita saber de cada rango, en una línea.
+const TIER_NOTE = { 1: 'Todavía se tarda y a veces duda: échale la mano.', 2: 'Ya se sabe la cocina; se equivoca de vez en cuando.', 3: 'Rápido y seguro: casi no necesita ayuda.', 4: 'Chef: va solo y cubre a los demás.' };
+
 export function cuadrilla(app) {
   const s = app.state;
   const cards = s.crew.map((b, idx) => {
-    const t = TIERS[b.tier];
     const lo = TIER_XP[b.tier] || 0;
     const hi = TIER_XP[b.tier + 1];
     const last6 = b.ratings.slice(-6);
     return h('div.crew-card', {},
       h('div.crew-stage', {},
         h('span.crew-badge', { style: { background: b.color } }, `Nv ${b.tier} `, h('span', {}, '★'.repeat(b.tier)), h('span.dim', {}, '★'.repeat(4 - b.tier))),
-        h('span', { html: cookSvg(b.color, SKINS[idx % 2], 150) }),
+        h('span', { html: crewSvg(idx, b.color, 165) }),
         h('b', {}, b.name), h('small', { style: { color: b.color } }, RANKS[b.tier])),
       h('div.crew-body', {},
         h('div', {}, h('div.row-between', {}, h('span', {}, 'Experiencia'), h('b', {}, hi ? `${b.xp} / ${hi} XP` : `${b.xp} XP · máximo`)),
@@ -245,13 +248,7 @@ export function cuadrilla(app) {
         h('div', {}, h('small.lbl', {}, `Tus calificaciones (últimos ${last6.length || 0} servicios)`),
           last6.length ? h('div.rate-bars', {}, last6.map((r) => h('div', {}, h('small', {}, r), h('i', { style: { height: `${r * 6}px`, background: b.color } }))))
             : h('p.muted', {}, 'Todavía no la calificas. Hazlo al cerrar el servicio del día 30.')),
-        h('p.brain', {}, h('b', {}, 'Cerebro: '), t.engine, '. ', h('span.muted', {}, t.behavior)),
-        h('div', {}, h('small.lbl', {}, `Instintos aprendidos · ${b.memory.length} tácticas`),
-          h('div.instincts', {}, FEATURES.map((f, i) => {
-            const w = b.w[i];
-            const width = Math.min(50, Math.abs(w) * 12.5);
-            return [h('span', {}, f), h('div.wbar', {}, h(`i${w < 0 ? '.neg' : ''}`, { style: w >= 0 ? { left: '50%', width: `${width}%` } : { left: `${50 - width}%`, width: `${width}%` } }))];
-          })))));
+        h('p.muted.crew-note', {}, TIER_NOTE[b.tier])));
   });
   const top = Math.max(...s.crew.map((b) => b.tier));
   const ladder = h('section.panel.ladder', {}, h('h2', {}, 'Rangos'),

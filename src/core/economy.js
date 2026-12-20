@@ -30,7 +30,8 @@ export const GROUP = 4; // cada comanda del día de servicio es una mesa de 4 co
 // Aguas frescas en los servicios: cada comensal pide una (domingo) o dos rondas (festivo).
 export const DRINK_PRICE = 25;
 export const DRINK_COST = 7;
-export const drinksFor = () => ({ rounds: 1, price: DRINK_PRICE, cost: DRINK_COST });
+export const DRINK_UP = 4; // pesos más por vaso por nivel de vitroleros
+export const drinksFor = (kind, upgrades = {}) => ({ rounds: 1, price: DRINK_PRICE + DRINK_UP * (upgrades.vitroleros || 0), cost: DRINK_COST });
 
 export const UPGRADES = {
   refri: { n: 'Refrigeración', desc: 'Velocidad de refrigeración 1.05x: menos merma en bodega.', base: 6000, max: 5 },
@@ -39,6 +40,10 @@ export const UPGRADES = {
   servicio: { n: 'Comandero y ventanilla', desc: 'Paciencia de comensales 1.05x.', base: 4000, max: 5 },
   letrero: { n: 'Letrero y fachada', desc: 'Más gente voltea a ver la fonda: demanda diaria 1.03x.', base: 5000, max: 5 },
   proveedor: { n: 'Convenio con proveedores', desc: 'El recargo de la compra directa baja 2 puntos (de 15% hasta 5%).', base: 4500, max: 5 },
+  extractor: { n: 'Campana extractora', desc: 'Se ve mejor el punto: lo que está al fuego tarda 1.25x más en quemarse.', base: 5500, max: 3 },
+  banomaria: { n: 'Baño maría', desc: 'Lo ya emplatado de una mesa que se fue aguanta 20 s más caliente para la siguiente.', base: 4000, max: 3 },
+  vitroleros: { n: 'Vitroleros de aguas frescas', desc: 'Aguas de sabor de la casa: cada vaso se cobra $4 más.', base: 3000, max: 3 },
+  rockola: { n: 'Rockola y mesas pintadas', desc: 'La gente sale contenta: las propinas suben 1.15x.', base: 4500, max: 3 },
   capacitacion: { n: 'Capacitación de la cuadrilla', desc: 'La cuadrilla gana 1.10x de experiencia por servicio.', base: 3500, max: 3 },
 };
 export const upLevel = (a, key) => a.upgrades[key] || 0;
@@ -215,6 +220,24 @@ export function forecastHorizon(state, ing) {
   const daysLeft = Math.max(0, SERVICE_DAY - state.active.day);
   return clamp(Math.round(0.35 / INGREDIENTS[ing].perish), 10, Math.max(10, daysLeft));
 }
+
+// Una sola cuenta de lo que hay y lo que falta, para que Abastecimiento e Inventario digan lo mismo.
+// need: lo que se ocupa para estar cubierto hasta la siguiente compra (incluye la reserva del servicio cuando toca).
+export function stockStatus(state) {
+  const a = state.active;
+  const needs = forecastNeeds(state);
+  const out = {};
+  for (const ing of Object.keys(needs)) {
+    const stock = a.inventory[ing] || 0;
+    const need = needs[ing] || 0;
+    const cart = a.cart[ing] || 0;
+    const cov = need ? stock / need : 1;
+    const st = need > 0 && stock === 0 ? 'Agotado' : cov < LOW_COVER ? 'Bajo' : 'OK';
+    out[ing] = { stock, need, cart, missing: Math.max(0, need - stock - cart), cov, st };
+  }
+  return out;
+}
+export const LOW_COVER = 0.6;
 
 export function forecastNeeds(state) {
   const a = state.active;

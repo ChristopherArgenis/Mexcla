@@ -55,7 +55,7 @@ function container(kind, ing, f) {
 const cobweb = '<path d="M120 0L84 0Q94 18 120 30zM120 0L100 20M120 0L108 34M120 0L90 10" stroke="#fff" stroke-width="1.6" fill="rgba(255,255,255,.35)" opacity=".8"/>';
 
 function slot(r, opts) {
-  const f = r.stock ? Math.min(1, r.stock / (r.safety * 2)) : 0;
+  const f = r.stock ? (r.need ? Math.min(1, r.stock / r.need) : 1) : 0;
   const kind = KIND[r.info.cat] || 'huacal';
   const tone = r.st === 'OK' ? 'ok' : r.st === 'Bajo' ? 'low' : 'out';
   const days = r.stock ? (r.days >= 99 ? '99+' : r.days.toFixed(r.days < 10 ? 1 : 0)) : '0';
@@ -65,7 +65,8 @@ function slot(r, opts) {
     h('span', {}, h('i', {}, 'Alcanza para'), h('em', {}, `${Math.floor(r.stock / opts.group)} mesas`)),
     h('span', {}, h('i', {}, 'Dura'), h('em', {}, `${r.days.toFixed(1)} días`)),
     h('span', {}, h('i', {}, 'Merma'), h('em', {}, `${opts.pct(r.rate)} al día`)),
-    h('span', {}, h('i', {}, 'Mínimo sano'), h('em', {}, `${r.safety}`)),
+    h('span', {}, h('i', {}, 'Para estar cubierto'), h('em', {}, `${r.need}`)),
+    h('span', {}, h('i', {}, 'Falta comprar'), h('em', {}, r.missing ? `${r.missing}` : r.cart ? 'en el carrito' : 'nada')),
     opts.reserve ? h('span', {}, h('i', {}, 'Reserva'), h('em', {}, `${opts.reserve}`)) : null,
     opts.central ? h('small', {}, 'Comprado en la central: se echa a perder menos') : null);
   const el = h(`button.bd-slot.${tone}`, {

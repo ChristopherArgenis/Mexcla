@@ -2,7 +2,7 @@
 import { h, modal, pct, sign } from './dom.js';
 import { sidebar, hud, SECTIONS } from './shell.js';
 import { shopScene } from './scene.js';
-import { upgradeSvg, dishArt, cookSvg } from './art.js';
+import { upgradeSvg, dishArt } from './art.js';
 import { icon } from './icons.js';
 import { miChef } from './mychef.js';
 import { abasto, inventario, cartas, cuadrilla, red, analitica, secHead, chip } from './sections.js';
@@ -11,7 +11,7 @@ import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
 import { MONTHS, regionIngredients, REGION_BY_ID } from '../data/regions.js';
 import { TIERS, TIER_XP, FEATURES, RANKS, TRAINING, trainLevel, trainCost, ensureTraining } from '../core/crew.js';
-import { chefSvg } from './chefArt.js';
+import { chefSvg, crewSvg } from './chefArt.js';
 
 
 export function officeScreen(app, params) {
@@ -213,7 +213,7 @@ function crewCard(s) {
     const hi = TIER_XP[b.tier + 1];
     const avg = b.ratings.length ? (b.ratings.reduce((x, y) => x + y, 0) / b.ratings.length).toFixed(1) : '—';
     return h('div.crew-row', {},
-      h('span.crew-face', { html: cookSvg(b.color, b.name === s.crew[0].name ? '#c98a5c' : '#a8704a', 40) }),
+      h('span.crew-face', { html: crewSvg(s.crew.indexOf(b), b.color, 46) }),
       h('div.grow', {},
         h('div', {}, h('b', {}, b.name), ' ', h('span.lvl-txt', { style: { color: b.color } }, `Nv ${b.tier}`)),
         h('div.meter.thin', {}, h('i', { style: { width: `${hi ? Math.min(100, ((b.xp - lo) / (hi - lo)) * 100) : 100}%`, background: b.color } })),
@@ -240,7 +240,7 @@ function bigButton(app, kind, advance) {
 }
 
 // ───────────────────────── Mejoras ─────────────────────────
-const UP_BG = { refri: '#dff3ff', cuchillos: '#fff0dc', estufa: '#ffe6e6', servicio: '#fff7d6', letrero: '#fde3ee', proveedor: '#f3e6cf', capacitacion: '#e6efff' };
+const UP_BG = { extractor: '#e9edf5', banomaria: '#fff0e0', vitroleros: '#e3f8ee', rockola: '#f1e6ff', refri: '#dff3ff', cuchillos: '#fff0dc', estufa: '#ffe6e6', servicio: '#fff7d6', letrero: '#fde3ee', proveedor: '#f3e6cf', capacitacion: '#e6efff' };
 // Efecto actual → siguiente nivel, en palabras de cocina.
 function upEffect(s, key, lvl) {
   const x = (b, n) => `${(b ** n).toFixed(2)}x`;
@@ -251,6 +251,10 @@ function upEffect(s, key, lvl) {
     case 'servicio': return [`Paciencia de las mesas ${x(1.05, lvl)}`, 'Los comensales esperan más'];
     case 'letrero': return [`Demanda diaria ${x(1.03, lvl)}`, 'Sin pasar del techo operativo (2.0x)'];
     case 'proveedor': return [`Recargo de compra directa +${Math.round((E.directSurcharge(s) - 1) * 100)}%`, 'Comprar el mismo día sale más barato'];
+    case 'extractor': return [`Margen antes de quemarse ${x(1.25, lvl)}`, 'Más tiempo para sacar lo del comal'];
+    case 'banomaria': return [`Lo que sobra de una mesa aguanta ${45 + 20 * lvl} s`, 'Menos merma cuando una mesa se va'];
+    case 'vitroleros': return [`Agua fresca a $${E.DRINK_PRICE + E.DRINK_UP * lvl} el vaso`, 'Cada mesa toma una ronda'];
+    case 'rockola': return [`Propinas ${x(1.15, lvl)}`, 'Las mesas atendidas a tiempo dejan más'];
     case 'capacitacion': return [`Experiencia por servicio ${x(1.1, lvl)}`, 'Lupita y Beto suben de rango antes'];
     default: return ['', ''];
   }
@@ -269,7 +273,6 @@ const TRAIN_EFFECT = {
   cabeza: (l) => `Dudas ${Math.round((1 - 0.75 ** l) * 100)}% menos`,
   foco: (l) => `Errores ${Math.round((1 - 0.78 ** l) * 100)}% menos`,
 };
-const BOT_LOOK = { b1: { skin: 'canela', hair: 'negro' }, b2: { skin: 'morena', hair: 'castano' } };
 
 function upCard(app, key) {
   const s = app.state;
@@ -297,7 +300,7 @@ function trainCard(app, bot) {
   const spent = Object.keys(TRAINING).reduce((t, k) => t + trainLevel(bot, k), 0);
   return h('div.tr-card', { style: { '--c': bot.color } },
     h('div.tr-who', {},
-      h('span.tr-face', { html: chefSvg({ outfit: 'chef', apron: bot.color, ...(BOT_LOOK[bot.id] || {}) }, 150) }),
+      h('span.tr-face', { html: crewSvg(bot.id === 'b2' ? 1 : 0, bot.color, 150) }),
       h('b', {}, bot.name), h('small', {}, `${RANKS[bot.tier]} · ${spent}/20 entrenamientos`)),
     h('div.tr-rows', {}, Object.entries(TRAINING).map(([key, t]) => {
       const lvl = trainLevel(bot, key);
