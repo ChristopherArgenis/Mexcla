@@ -38,7 +38,7 @@ Flujo de un platillo: caja de insumo → estación(es) de proceso → plato con 
 
 ## Entrar con Google (Supabase)
 
-El código ya está (`src/core/cloud.js`, cliente de Supabase en `src/vendor/`), pero se activa sólo cuando `src/config.js` tiene la URL y la *anon key* del proyecto. Mientras estén vacías, el botón de Google aparece desactivado y todo se guarda en el navegador.
+El proyecto de Supabase **Mexcla** (organización *Mexcla's Game*) ya tiene las tablas y reglas de `supabase/migrations/0001_mexcla_cloud.sql`, y `src/config.js` ya trae su URL y clave publicable. La nube se enciende sólo en los dominios de `CLOUD_HOSTS` (GitHub Pages y localhost); en cualquier otro lugar el botón de Google sale desactivado y todo se guarda en el navegador. Jugadores con cuenta: partida, trofeos y estadísticas en la nube (y copia en el navegador). Sin cuenta: sólo en el navegador.
 
 Pasos para encenderlo:
 

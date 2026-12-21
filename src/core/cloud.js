@@ -1,12 +1,13 @@
 // Nube con Supabase: entrar con Google y guardar perfil, trofeos y partida.
 // Si src/config.js no tiene URL y clave, todo esto queda apagado y el juego guarda sólo en el navegador.
 // La librería (src/vendor/supabase.js) se carga sólo cuando hace falta.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, CLOUD_HOSTS } from '../config.js';
 
 let client = null;
 let loading = null;
 
-export const cloudAvailable = () => !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+export const cloudAvailable = () => !!(SUPABASE_URL && SUPABASE_ANON_KEY)
+  && typeof location !== 'undefined' && CLOUD_HOSTS.includes(location.hostname);
 
 function loadLib() {
   if (globalThis.supabase?.createClient) return Promise.resolve(globalThis.supabase);

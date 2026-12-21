@@ -75,7 +75,7 @@ function whoPanel(app) {
     if (mode === 'start') {
       put(h('b.tt-who-t', {}, 'Crea tu jugador'),
         h('button.tt-google', { disabled: !cloudOn || busy, onclick: google }, h('span', { html: GOOGLE_G }), busy ? 'Abriendo Google…' : 'Registrarme o entrar con Google'),
-        h('small.tt-who-note', {}, cloudOn ? 'Tu partida y tus trofeos se guardan en la nube: juega desde cualquier compu.' : 'Entrar con Google se activa cuando el juego esté conectado a la nube (Supabase).'),
+        h('small.tt-who-note', {}, cloudOn ? 'Tu partida y tus trofeos se guardan en la nube: juega desde cualquier compu.' : 'Entrar con Google funciona en la página oficial: christopherargenis.github.io/Mexcla'),
         h('div.tt-or', {}, h('span', {}, 'o')),
         h('button.tt-who-new', { disabled: list.filter((p) => p.provider !== 'google').length >= MAX_PROFILES, onclick: () => { mode = 'local-name'; chosen = null; paint(); } }, 'Jugar sin cuenta (sólo en este navegador)'),
         list.length ? h('button.tt-who-back', { onclick: () => { mode = 'list'; paint(); } }, '← Volver') : null);
