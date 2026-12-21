@@ -24,11 +24,30 @@ Flujo de un platillo: caja de insumo → estación(es) de proceso → plato con 
 
 **Mejoras en dos pestañas:** en *Cuadrilla* entrenas a Lupita y Beto por separado en rapidez, destreza, inteligencia y concentración (5 niveles cada una; lo entrenado se queda con ellos en todas tus fondas); en *Fonda* siguen el equipo y el local, más cuatro nuevas: campana extractora (más margen antes de quemarse), baño maría (lo que sobra de una mesa aguanta más), vitroleros de aguas frescas (el vaso se cobra más) y rockola (más propina).
 
-**Primera persona en los niveles:** antes de arrancar cada nivel eliges desde dónde juegas (desde arriba, o desde los ojos del chef o de cualquiera de tus cocineros) y esa vista se queda todo el nivel. En primera persona juegas en la misma fonda y con las estaciones en el mismo orden (`src/kitchen/fp3d.js`). Con mouse, un clic en la cocina lo captura: el mouse mueve la cámara (también arriba y abajo), `WASD` caminan (A/D de lado), clic es acción y clic derecho te lleva a la estación que apuntas; `Esc` suelta el mouse y pausa, y en la pausa se ajusta la sensibilidad. Con teclado solo, `A`/`D` giran; en pantallas táctiles arrastrar mira alrededor y tocar una estación te lleva a ella. Si eliges a un cocinero, tú cocinas con sus manos y el chef recibe y entrega solo (la ley de la casa no cambia). Por la ventana se ve la calle con los clientes, y un minimapa te ubica en la cocina.
+**Primera persona en los niveles:** antes de arrancar cada nivel eliges desde dónde juegas (desde arriba, o desde los ojos del chef o de cualquiera de tus cocineros) y esa vista se queda todo el nivel. En primera persona juegas en la misma fonda y con las estaciones en el mismo orden (`src/kitchen/fp3d.js`). Cada estación lleva su letrero flotante, lo lejano se ve más apagado para leer la profundidad, la mira se vuelve aro amarillo cuando tienes una acción enfrente y los cocineros se vuelven transparentes si te los topas de frente. Con mouse, un clic en la cocina lo captura: el mouse mueve la cámara (también arriba y abajo), `WASD` caminan (A/D de lado), clic es acción y clic derecho te lleva a la estación que apuntas; `Esc` suelta el mouse y pausa, y en la pausa se ajusta la sensibilidad. Con teclado solo, `A`/`D` giran; en pantallas táctiles arrastrar mira alrededor y tocar una estación te lleva a ella. Si eliges a un cocinero, tú cocinas con sus manos y el chef recibe y entrega solo (la ley de la casa no cambia). Por la ventana se ve la calle con los clientes, y un minimapa te ubica en la cocina.
 
 **Ganancia del día:** el marcador del servicio muestra lo que de verdad te queda: ventas (precio de carta × 4 comensales por mesa) + propinas − insumos de lo servido − merma en cocina. Cada comanda dice su precio (p. ej. `4 × $110 = $440`) y al entregar sale el recibo de la mesa; la evaluación repite la misma cuenta.
 
 **Ritmo de la cocina:** máximo 4 comandas en marcha a la vez los primeros tres meses (5 después); si la cocina está llena, el comandero no deja recibir más. El comandero y la ventanilla están separados por dos barras, y la ventanilla tiene dos espacios para entregar.
+
+**Jugadores:** al abrir el juego eliges quién va a cocinar o creas un jugador nuevo con un nombre de una lista (sin nombres libres, para evitar nombres raros). Hasta 4 jugadores por navegador, cada uno con su propia partida; la partida de antes de las sesiones pasa al primer jugador que se cree.
+
+**Tu cuadrilla:** en *Cuadrilla → Personalizar* eliges para cada cocinero su nombre (de una lista), el color de su mandil, piel, cabello y una especialidad: *Cuchillo veloz* (corta 1.25x), *Mano de metate* (muele 1.25x), *Pies ligeros* (camina 1.12x) o *Manos cuidadosas* (35% menos descuidos). Dos cocineros no pueden compartir nombre ni color. La ficha muestra sus características entrenadas y su especialidad.
+
+## Sesión y guardado en la nube (siguiente paso)
+
+`src/core/session.js` separa *quién juega* de *dónde se guarda*. Hoy usa `localBackend` (localStorage). Para guardar en la nube se agrega otro backend con los mismos métodos (`listProfiles`, `writeProfiles`, `currentId`, `setCurrent`, `readSave`, `writeSave`, `removeSave`) y el resto del juego no cambia. Con Supabase la propuesta es: Auth para la identidad (correo o enlace mágico) y dos tablas con RLS para que cada quien sólo lea lo suyo:
+
+```sql
+create table profiles (id uuid primary key references auth.users, name text not null, created_at timestamptz default now());
+create table saves (user_id uuid references auth.users, slot text default 'main', data jsonb not null, updated_at timestamptz default now(), primary key (user_id, slot));
+alter table profiles enable row level security;
+alter table saves enable row level security;
+create policy "own profile" on profiles for all using (auth.uid() = id) with check (auth.uid() = id);
+create policy "own saves" on saves for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+```
+
+El nombre del perfil se sigue eligiendo de `PLAYER_NAMES`; conviene validarlo también en la base (un `check` o una tabla de nombres permitidos).
 
 ## Pruebas
 

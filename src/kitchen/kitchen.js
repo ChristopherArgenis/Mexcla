@@ -3,7 +3,7 @@
 import { INGREDIENTS, PROCESSES, STATIONS } from '../data/ingredients.js';
 import { buildLayout, adjacentFloor, findPath, W, H } from './layout.js';
 import { Bot } from './bots.js';
-import { TIERS } from '../core/crew.js';
+import { TIERS, specBonus } from '../core/crew.js';
 
 export const SHIFT_MINUTES = 480;
 const PLAYER_SPEED = 4.6;
@@ -564,7 +564,7 @@ export class Kitchen {
 
     if (p.working) {
       if (!this.nearStation(p, p.working, 1.45)) p.working = null;
-      else this.work(p, p.working, dt, 1);
+      else this.work(p, p.working, dt, p.isBot ? specBonus(p.def, STATION_PROC[p.working.kind]) : 1); // con las manos de un cocinero, su especialidad cuenta
     }
   }
 

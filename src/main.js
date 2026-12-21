@@ -5,14 +5,14 @@ import { money } from './core/rng.js';
 import { titleScreen } from './ui/title.js';
 import { music } from './ui/audio.js';
 import { ensureLook } from './data/outfits.js';
-import { ensureTraining } from './core/crew.js';
+import { ensureCrew } from './core/crew.js';
+import { createSession } from './core/session.js';
 import { mapScreen } from './ui/map.js';
 import { officeScreen } from './ui/office.js';
 import { introScreen } from './ui/intro.js';
 import { serviceScreen } from './ui/service.js';
 import { evaluationScreen, monthEndScreen, yearEndScreen, bankruptScreen } from './ui/evaluation.js';
 
-const SAVE_KEY = 'mexcla.save.v1';
 const SCREENS = { title: titleScreen, intro: introScreen, map: mapScreen, office: officeScreen, service: serviceScreen,
   evaluation: evaluationScreen, monthEnd: monthEndScreen, yearEnd: yearEndScreen, bankrupt: bankruptScreen };
 
@@ -21,21 +21,30 @@ export const app = {
   screen: null,
   params: {},
   cleanup: null,
+  // Quién juega: cada jugador tiene su propia partida (src/core/session.js).
+  session: createSession(),
 
   save() {
     if (!this.state) return;
     if (this.state.bankrupt) { this.clearSave(); return; }
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); } catch { /* almacenamiento lleno o bloqueado */ }
+    this.session.writeSave(JSON.stringify(this.state));
   },
   load() {
     try {
-      const st = JSON.parse(localStorage.getItem(SAVE_KEY));
-      if (st) { ensureLook(st); ensureTraining(st.crew); }
+      const st = JSON.parse(this.session.readSave());
+      if (st) { ensureLook(st); ensureCrew(st.crew); }
       return st;
     } catch { return null; }
   },
-  hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } },
-  clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch { /* sin almacenamiento */ } },
+  hasSave() { return !!this.session.readSave(); },
+  clearSave() { this.session.clearSave(); },
+  // Cambiar de jugador: se cierra la partida en curso y se vuelve al inicio.
+  switchPlayer(id = null) {
+    this.save();
+    this.state = null;
+    if (id) this.session.signIn(id); else this.session.signOut();
+    this.go('title');
+  },
 
   go(name, params = {}) {
     if (this.cleanup) { this.cleanup(); this.cleanup = null; }

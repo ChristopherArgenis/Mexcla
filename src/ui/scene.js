@@ -96,12 +96,12 @@ export function shopScene(s) {
   }));
   const badge = (b, side) => h(`div.lvl-badge.${side}`, { style: { background: b.color } }, `Nv ${b.tier} ${'★'.repeat(b.tier)}`);
   const bubble = (l, side) => h(`div.bubble.${side}${l.alert ? '.alert' : ''}`, {}, h('b', {}, `${l.who}: `), l.text, h('i'));
-  const cook = (b, side, idx) => h(`div.cook-at.${side}`, { html: crewSvg(idx, b.color, 110) });
+  const cook = (b, side) => h(`div.cook-at.${side}`, { html: crewSvg(b, 110) });
   return h(`section.scene${atService ? '.fiesta' : ''}`, {},
     h('div', { html: shopSvg('FONDA MEXCLA', a.serviceDone ? 'CERRADO' : 'ABIERTO'), style: { position: 'absolute', inset: '0' } }),
     vitrina(reg.dishes, 'l', 0), vitrina(reg.dishes, 'r', 1),
     guests,
-    cook(s.crew[0], 'left', 0), cook(s.crew[1], 'right', 1),
+    cook(s.crew[0], 'left'), cook(s.crew[1], 'right'),
     bubble(t.left, 'left'), bubble(t.right, 'right'),
     badge(s.crew[0], 'left'), badge(s.crew[1], 'right'),
     t.coin && !a.serviceDone ? h('div.coin', {}, t.coin) : null);

@@ -990,3 +990,54 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .coin-bal b { display: inline; font: 900 12px Nunito, sans-serif; text-shadow: none; }
 .coin-bal .out b { color: #ffc4c4; }
 .tk-price { display: block; text-align: center; font-size: 10px; font-weight: 900; color: #2fa84f; margin: -3px 0 3px; }
+
+/* ───────── Cuadrilla: características y editor ───────── */
+.crew-edit { margin-top: 6px; padding: 4px 12px; font-size: 12px; font-weight: 900; border-radius: 999px; background: #fff6e6; color: var(--azul-osc); border: 2px solid var(--azul-osc); box-shadow: 0 2px 0 var(--azul-osc); }
+.crew-traits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; margin-top: 4px; }
+.crew-trait { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 800; }
+.crew-trait > span { white-space: nowrap; }
+.crew-trait .pips { gap: 3px; flex: none; }
+.crew-trait .pips span { width: 10px; height: 8px; }
+.crew-spec { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; padding: 6px 10px; background: #fff6e6; border: 2px dashed var(--azul-osc); border-radius: 10px; font-size: 13px; }
+.crew-spec small { color: var(--gris); font-weight: 700; }
+.modal:has(.ced) { max-width: 860px; width: min(94vw, 860px); max-height: 92vh; overflow: auto; }
+.ced { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; }
+.ced-stage { border: var(--borde); border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; gap: 2px; align-self: start; position: sticky; top: 0; }
+.ced-stage > b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 26px; color: var(--azul-osc); }
+.ced-stage > small { font-weight: 900; }
+.ced-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ced-body h2 { margin: 0 0 4px; }
+.ced-names { display: flex; flex-wrap: wrap; gap: 5px; }
+.ced-chip { padding: 3px 9px; font-size: 12px; font-weight: 800; border-radius: 999px; background: #fff; color: var(--azul-osc); border: 2px solid var(--azul-osc); box-shadow: none; min-width: 0; }
+.ced-chip.on { background: var(--azul-osc); color: #fff; }
+.ced-chip:disabled { opacity: .3; text-decoration: line-through; cursor: not-allowed; }
+.ced-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 2px; }
+.ced-sw { display: flex; gap: 5px; margin-top: 3px; }
+.ced-sw .ced-chip { width: 25px; height: 25px; padding: 0; border-radius: 50%; }
+.ced-sw .ced-chip.on { outline: 3px solid var(--rosa); outline-offset: 2px; }
+.ced-specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ced-spec { text-align: left; padding: 6px 10px; border-radius: 12px; background: #fff; color: var(--azul-osc); border: 2px solid var(--azul-osc); box-shadow: 0 3px 0 var(--azul-osc); display: flex; flex-direction: column; gap: 2px; }
+.ced-spec small { font-weight: 700; color: var(--gris); font-size: 12px; }
+.ced-spec.on { background: var(--c); color: #fff; }
+.ced-spec.on small { color: #fff; opacity: .9; }
+
+/* ───────── Inicio: sesión del jugador ───────── */
+.tt-session { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; padding: 6px 8px 6px 14px; background: rgba(255, 246, 230, .14); color: #fff6e6; border-radius: 999px; font-weight: 800; font-size: 14px; }
+.tt-session b { color: #f2c14e; }
+.tt-session button { padding: 4px 12px; font-size: 12px; font-weight: 900; border-radius: 999px; background: #fff6e6; color: #1f3c88; border: 0; box-shadow: none; }
+.tt-who { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; color: #1f3c88; background: #fff6e6; border-radius: 6px; box-shadow: 6px 8px 0 rgba(40, 15, 5, .3); rotate: -.5deg; max-width: 560px; }
+.tt-who-t { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 26px; color: #e4007c; }
+.tt-who-note { color: #5a6380; font-weight: 700; }
+.tt-who-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tt-who-p { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 4px; text-align: left; background: #fff; color: #1f3c88; border: 3px solid #1f3c88; border-radius: 12px; box-shadow: 0 3px 0 #1f3c88; height: 76px; overflow: hidden; }
+.tt-who-p span { display: flex; flex-direction: column; min-width: 0; }
+.tt-who-p b { font-size: 17px; }
+.tt-who-p small { font-size: 11px; font-weight: 700; color: #5a6380; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-who-face { flex: none; width: 46px; height: 70px; overflow: hidden; }
+.tt-who-new { align-self: flex-start; padding: 6px 14px; font-weight: 900; border-radius: 999px; background: transparent; color: #1f3c88; border: 2px dashed #1f3c88; box-shadow: none; }
+.tt-names { display: flex; flex-wrap: wrap; gap: 6px; }
+.tt-name { padding: 5px 12px; font-weight: 800; font-size: 14px; border-radius: 999px; background: #fff; color: #1f3c88; border: 2px solid #1f3c88; box-shadow: none; }
+.tt-name.on { background: #e4007c; border-color: #e4007c; color: #fff; }
+.tt-who-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tt-btn.tt-btn-s { font-size: 22px; padding: 10px 20px; }
+.tt-btn:disabled { opacity: .5; cursor: not-allowed; }

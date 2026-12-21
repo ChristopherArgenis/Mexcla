@@ -1,7 +1,7 @@
 // Bots de cocina: eligen tareas con una política softmax sobre rasgos lineales (pesos aprendidos
 // con las calificaciones del chef) y las ejecutan como una pequeña máquina de estados.
 import { rand } from '../core/rng.js';
-import { trainedTier, memoryBonus } from '../core/crew.js';
+import { trainedTier, memoryBonus, specBonus } from '../core/crew.js';
 import { PROCESSES, INGREDIENTS } from '../data/ingredients.js';
 import { adjacentFloor, findPath } from './layout.js';
 import { BOT_PACE } from './pace.js';
@@ -14,6 +14,9 @@ export class Bot {
     this.k = kitchen;
     this.name = def.name;
     this.color = def.color;
+    this.look = def.look;
+    this.spec = def.spec || null;
+    this.def = def;
     this.isBot = true;
     this.x = spawn[0];
     this.y = spawn[1];
@@ -247,7 +250,7 @@ export class Bot {
         if (PROCESSES[proc].manual) {
           if (!this.goTo(st)) return;
           this.working = st;
-          k.work(this, st, dt, this.skill);
+          k.work(this, st, dt, this.skill * specBonus(this.def, proc));
           return;
         }
         // Estación automática: esperar (o aprovechar el tiempo si el nivel lo permite).

@@ -213,7 +213,7 @@ function crewCard(s) {
     const hi = TIER_XP[b.tier + 1];
     const avg = b.ratings.length ? (b.ratings.reduce((x, y) => x + y, 0) / b.ratings.length).toFixed(1) : '—';
     return h('div.crew-row', {},
-      h('span.crew-face', { html: crewSvg(s.crew.indexOf(b), b.color, 46) }),
+      h('span.crew-face', { html: crewSvg(b, 46) }),
       h('div.grow', {},
         h('div', {}, h('b', {}, b.name), ' ', h('span.lvl-txt', { style: { color: b.color } }, `Nv ${b.tier}`)),
         h('div.meter.thin', {}, h('i', { style: { width: `${hi ? Math.min(100, ((b.xp - lo) / (hi - lo)) * 100) : 100}%`, background: b.color } })),
@@ -255,7 +255,7 @@ function upEffect(s, key, lvl) {
     case 'banomaria': return [`Lo que sobra de una mesa aguanta ${45 + 20 * lvl} s`, 'Menos merma cuando una mesa se va'];
     case 'vitroleros': return [`Agua fresca a $${E.DRINK_PRICE + E.DRINK_UP * lvl} el vaso`, 'Cada mesa toma una ronda'];
     case 'rockola': return [`Propinas ${x(1.15, lvl)}`, 'Las mesas atendidas a tiempo dejan más'];
-    case 'capacitacion': return [`Experiencia por servicio ${x(1.1, lvl)}`, 'Lupita y Beto suben de rango antes'];
+    case 'capacitacion': return [`Experiencia por servicio ${x(1.1, lvl)}`, 'Tu cuadrilla sube de rango antes'];
     default: return ['', ''];
   }
 }
@@ -300,7 +300,7 @@ function trainCard(app, bot) {
   const spent = Object.keys(TRAINING).reduce((t, k) => t + trainLevel(bot, k), 0);
   return h('div.tr-card', { style: { '--c': bot.color } },
     h('div.tr-who', {},
-      h('span.tr-face', { html: crewSvg(bot.id === 'b2' ? 1 : 0, bot.color, 150) }),
+      h('span.tr-face', { html: crewSvg(bot, 150) }),
       h('b', {}, bot.name), h('small', {}, `${RANKS[bot.tier]} · ${spent}/20 entrenamientos`)),
     h('div.tr-rows', {}, Object.entries(TRAINING).map(([key, t]) => {
       const lvl = trainLevel(bot, key);

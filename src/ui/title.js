@@ -1,7 +1,8 @@
 // Menú de inicio en papel recortado: papel picado, logo de letras recortadas y la fonda con su gente.
 import { h, modal } from './dom.js';
 import { picado, star, sun } from './intro.js';
-import { chefSvg } from './chefArt.js';
+import { chefSvg, crewSvg } from './chefArt.js';
+import { MAX_PROFILES } from '../core/session.js';
 import { realDishSvg } from './dishes.js';
 import { money } from '../core/rng.js';
 import { REGION_BY_ID, MONTHS } from '../data/regions.js';
@@ -27,18 +28,52 @@ const facade = () => `<svg viewBox="0 0 560 420" width="560" height="420" class=
   ${[90, 150, 410, 470].map((x) => `<circle cx="${x}" cy="326" r="13" fill="#f28c28"/><path d="M${x - 16} 340h32l-5 22h-22z" fill="#c65d3b"/>`).join('')}
 </svg>`;
 
-function saveInfo(app) {
-  const st = app.hasSave() ? app.load() : null;
-  const a = st?.active;
+const describe = (st) => {
   if (!st) return null;
+  const a = st.active;
   const where = a ? `${REGION_BY_ID[a.regionId]?.n || a.regionId} · ${MONTHS[(a.month || 1) - 1]}, día ${a.day}` : 'En el mapa';
-  return { where, cash: money(st.capital || 0), look: st.look };
+  return { where, cash: money(st.capital || 0), look: st.look, crew: st.crew };
+};
+function saveInfo(app) { return app.session.user() && app.hasSave() ? describe(app.load()) : null; }
+
+// ¿Quién va a cocinar? Jugadores de este navegador y alta de uno nuevo con nombre de la lista.
+function whoPanel(app) {
+  const ses = app.session;
+  const list = ses.profiles();
+  let picking = !list.length;
+  let chosen = null;
+  const box = h('div.tt-who');
+  const paint = () => {
+    box.innerHTML = '';
+    if (!picking) {
+      box.append(h('b.tt-who-t', {}, '¿Quién va a cocinar?'),
+        h('div.tt-who-list', {}, list.map((p) => {
+          const info = describe(ses.saveInfoOf(p.id));
+          return h('button.tt-who-p', { onclick: () => app.switchPlayer(p.id) },
+            h('span.tt-who-face', { html: chefSvg({ ...(info?.look || {}) }, 64) }),
+            h('span', {}, h('b', {}, p.name), h('small', {}, info ? `${info.where} · ${info.cash}` : 'Sin partida todavía')));
+        })),
+        list.length < MAX_PROFILES ? h('button.tt-who-new', { onclick: () => { picking = true; paint(); } }, '+ Nuevo jugador') : h('small.tt-who-note', {}, `Máximo ${MAX_PROFILES} jugadores en este navegador.`));
+      return;
+    }
+    const free = ses.freeNames();
+    box.append(h('b.tt-who-t', {}, 'Elige tu nombre de chef'),
+      h('small.tt-who-note', {}, 'Así te van a llamar en la fonda. Luego podrás guardar tu partida en la nube con este jugador.'),
+      h('div.tt-names', {}, free.map((n) => h(`button.tt-name${chosen === n ? '.on' : ''}`, { onclick: () => { chosen = n; paint(); } }, n))),
+      h('div.tt-who-row', {},
+        h('button.tt-btn.rosa.tt-btn-s', { disabled: !chosen, onclick: () => { ses.create(chosen); app.go('title'); } }, chosen ? `Entrar como ${chosen}` : 'Elige un nombre'),
+        list.length ? h('button.tt-who-new', { onclick: () => { picking = false; paint(); } }, 'Volver') : null));
+  };
+  paint();
+  return box;
 }
 
 export function titleScreen(app) {
   let shift = 480;
+  const user = app.session.user();
   const info = saveInfo(app);
   const look = info?.look || {};
+  const [c1, c2] = info?.crew || [];
 
   const durButtons = DURATIONS.map((d) => h(`button.tt-chip${d.s === shift ? '.on' : ''}`, {
     onclick: (e) => {
@@ -63,8 +98,8 @@ export function titleScreen(app) {
   const scene = h('div.tt-scene', {
     html: `${facade()}
       <span class="tt-p tt-me">${chefSvg({ ...look }, 250)}</span>
-      <span class="tt-p tt-lupe">${chefSvg({ outfit: 'chef', apron: '#e4007c', skin: 'canela', hair: 'negro' }, 190)}</span>
-      <span class="tt-p tt-beto">${chefSvg({ outfit: 'chef', apron: '#1d6fb8', skin: 'morena', hair: 'castano' }, 190)}</span>
+      <span class="tt-p tt-lupe">${crewSvg(c1 || { id: 'b1', color: '#e4007c' }, 190)}</span>
+      <span class="tt-p tt-beto">${crewSvg(c2 || { id: 'b2', color: '#1d6fb8' }, 190)}</span>
       <span class="tt-p tt-dish">${realDishSvg('Pozole rojo', 190)}</span>
       <i class="tt-steam"></i><i class="tt-steam" style="animation-delay:.5s;margin-left:34px"></i>`,
   });
@@ -75,11 +110,13 @@ export function titleScreen(app) {
       h('div.tt-left', {},
         h('div.tt-logo', {}, LETTERS.map(([c, col], i) => h('span', { style: { color: col, animationDelay: `${i * 0.08}s` } }, c))),
         h('div.tt-strip', {}, 'De una fonda de pueblo a franquicias por todo México'),
-        h('div.tt-actions', {},
+        user ? h('div.tt-session', {}, h('span', {}, 'Jugando como ', h('b', {}, user.name)),
+          h('button', { onclick: () => app.switchPlayer() }, 'Cambiar de jugador')) : null,
+        user ? h('div.tt-actions', {},
           h('button.tt-btn.rosa', { onclick: start }, h('span', { html: `<svg viewBox="0 0 60 60" width="34" height="34">${star(30, 30, 28, '#f2c14e')}</svg>` }), 'Nueva partida'),
           info ? h('button.tt-btn.verde', { onclick: () => app.continueGame() },
-            h('span.tt-btn-txt', {}, 'Continuar', h('small', {}, `${info.where} · ${info.cash}`))) : null),
-        h('div.tt-card', {},
+            h('span.tt-btn-txt', {}, 'Continuar', h('small', {}, `${info.where} · ${info.cash}`))) : null) : whoPanel(app),
+        !user ? null : h('div.tt-card', {},
           h('div.tt-row', {}, h('b', {}, 'Día de servicio'), h('small', {}, '8:00 AM – 4:00 PM, en tiempo real')),
           h('div.tt-chips', {}, durButtons),
           h('b.tt-sub', {}, 'En la cocina'),
@@ -89,6 +126,6 @@ export function titleScreen(app) {
             h('span', {}, h('kbd', {}, 'Clic'), ' ir a una estación'),
             h('span', {}, h('kbd', {}, 'Esc'), ' pausa')))),
       scene),
-    h('p.tt-foot', {}, '33 regiones · 99 platillos · Se guarda solo en este navegador'),
+    h('p.tt-foot', {}, '33 regiones · 99 platillos · Cada jugador guarda su partida en este navegador'),
   );
 }

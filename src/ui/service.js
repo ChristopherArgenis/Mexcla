@@ -8,7 +8,7 @@ import { Chatter } from '../kitchen/chatter.js';
 import { INGREDIENTS, PROCESSES } from '../data/ingredients.js';
 import { MONTHS } from '../data/regions.js';
 import { loadSprites, stationSvg, toImg } from '../kitchen/sprites.js';
-import { chefSvg, BOT_LOOK } from './chefArt.js';
+import { chefSvg, crewLook } from './chefArt.js';
 import { ensureLook, SKINS, sleeveOf } from '../data/outfits.js';
 import { drawFirstPerson, pickStation, FP_AIM } from '../kitchen/fp3d.js';
 import { VIEW, drawKitchen, paintBackdrop, screenToTile } from '../kitchen/render.js';
@@ -74,11 +74,11 @@ export function serviceScreen(app, params) {
   // Cada quien con su ropa: el jugador con su look; los cocineros con filipina y mandil de su color.
   const look = ensureLook(s);
   kitchen.chefImgs = new Map(kitchen.agents.map((ag, i) => [ag, toImg(chefSvg(ag.isBot
-    ? { outfit: 'chef', apron: ag.color, ...BOT_LOOK[(i - 1) % 2] }
+    ? { outfit: 'chef', apron: ag.color, ...crewLook(ag.def) }
     : { ...look, apron: ag.color }, 170))]));
   // Manos en primera persona: tono de piel y manga de quien controlas.
   const handLook = new Map(kitchen.agents.map((ag, i) => {
-    const lk = ag.isBot ? { outfit: 'chef', ...BOT_LOOK[(i - 1) % 2] } : look;
+    const lk = ag.isBot ? { outfit: 'chef', ...crewLook(ag.def) } : look;
     const [skin, skinDark] = SKINS[lk.skin] || SKINS.canela;
     return [ag, { skin, skinDark, sleeve: sleeveOf(lk.outfit) }];
   }));
@@ -104,7 +104,7 @@ export function serviceScreen(app, params) {
     viewTag.textContent = povName(v);
   };
   const viewTag = h('b', {});
-  const POV_ICON = (ag) => ag ? chefSvg(ag.isBot ? { outfit: 'chef', apron: ag.color, ...BOT_LOOK[(kitchen.agents.indexOf(ag) - 1) % 2] } : { ...look, apron: ag.color }, 64)
+  const POV_ICON = (ag) => ag ? chefSvg(ag.isBot ? { outfit: 'chef', apron: ag.color, ...crewLook(ag.def) } : { ...look, apron: ag.color }, 64)
     : '<svg width="64" height="64" viewBox="0 0 64 64"><rect x="6" y="10" width="52" height="44" rx="6" fill="#f3d9b1" stroke="#0d1a40" stroke-width="3"/><rect x="12" y="16" width="40" height="8" fill="#c98b4f"/><rect x="12" y="40" width="40" height="8" fill="#c98b4f"/><rect x="24" y="28" width="16" height="6" fill="#fff" stroke="#0d1a40" stroke-width="2"/><circle cx="20" cy="34" r="3" fill="#2fa84f"/><circle cx="44" cy="30" r="3" fill="#e4007c"/></svg>';
   const startWith = (v) => {
     setPov(v);
@@ -195,6 +195,7 @@ export function serviceScreen(app, params) {
   const locked = () => document.pointerLockElement === canvas;
   const sens = () => (s.settings.mouseSens ?? 1);
   let lockPausedAt = -1e9;
+  let lockedAtK = -1e9; // cuándo se capturó el mouse (reloj de la cocina): la ayuda se muestra unos segundos
   const lockMouse = () => { try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); r?.catch?.(() => canvas.requestPointerLock()); } catch { canvas.requestPointerLock(); } };
   const pauseLayer = h('div.pause-layer', { style: { display: 'none' } },
     h('div.pause-card', {},
@@ -261,6 +262,7 @@ export function serviceScreen(app, params) {
   });
   const onLock = () => {
     input.strafe = locked();
+    if (locked()) lockedAtK = kitchen.time;
     if (!locked() && pov !== 'top' && !choosing && !kitchen.ended && !kitchen.paused) { togglePause(true); lockPausedAt = performance.now(); }
   };
   document.addEventListener('pointerlockchange', onLock);
@@ -311,7 +313,7 @@ export function serviceScreen(app, params) {
     try {
       kitchen.visual.update(kitchen, dt);
       if (pov === 'top') drawKitchen(kitchen, ctx, sprites, backdrop);
-      else fpView = drawFirstPerson(kitchen, ctx, sprites, { look: handLook.get(kitchen.ctrl), hint: locked() ? 'Mouse mirar · WASD moverte · clic acción · clic der. ir a la estación · Esc pausa' : canLock ? 'Haz clic para mirar con el mouse · W avanzar · A/D girar · E acción' : 'W avanzar · A/D girar · arrastra para mirar · E acción' });
+      else fpView = drawFirstPerson(kitchen, ctx, sprites, { look: handLook.get(kitchen.ctrl), locked: locked(), hint: locked() ? (kitchen.time - lockedAtK < 10 ? 'Mouse mirar · WASD moverte · clic acción · clic der. ir a la estación · Esc pausa' : null) : canLock ? 'Haz clic para mirar con el mouse · W avanzar · A/D girar · E acción' : 'W avanzar · A/D girar · arrastra para mirar · E acción' });
     } catch (err) {
       if (!drawErr) { drawErr = true; console.error('Error al dibujar la cocina:', err); }
     }

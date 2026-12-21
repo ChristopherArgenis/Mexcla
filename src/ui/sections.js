@@ -10,7 +10,8 @@ import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
 import { MONTHS, regionIngredients, REGION_BY_ID } from '../data/regions.js';
-import { TIER_XP, RANKS } from '../core/crew.js';
+import { TIER_XP, RANKS, TRAINING, trainLevel, SPECIALTIES, CREW_NAMES, CREW_COLORS, CREW_SKINS, CREW_HAIRS, customizeCook } from '../core/crew.js';
+import { SKINS, HAIRS } from '../data/outfits.js';
 
 const ICON_KEY = { abasto: 'abasto', inventario: 'inventario', cartas: 'cartas', mejoras: 'mejoras', cuadrilla: 'cuadrilla', chef: 'chef', red: 'red', analitica: 'analitica' };
 
@@ -227,6 +228,48 @@ export function cartas(app) {
 }
 
 // ───────── Cuadrilla ─────────
+// Editor de un cocinero: todo se elige de listas (nombres, colores, piel, cabello y especialidad).
+function cookEditor(app, b) {
+  const s = app.state;
+  const other = s.crew.filter((c) => c.id !== b.id);
+  const draft = { name: b.name, color: b.color, skin: b.look?.skin || 'canela', hair: b.look?.hair || 'negro', spec: b.spec };
+  modal((close) => {
+    const wrap = h('div.ced');
+    const paint = () => {
+      wrap.innerHTML = '';
+      const chip = (label, on, taken, pick, style) => h(`button.ced-chip${on ? '.on' : ''}`, { disabled: taken, style, title: taken ? 'Ya lo tiene otro cocinero' : '', onclick: () => { pick(); paint(); } }, label);
+      wrap.append(
+        h('div.ced-stage', { style: { background: `${draft.color}22` } },
+          h('span', { html: crewSvg({ color: draft.color, look: { skin: draft.skin, hair: draft.hair } }, 210) }),
+          h('b', {}, draft.name),
+          draft.spec ? h('small', { style: { color: draft.color } }, `★ ${SPECIALTIES[draft.spec].n}`) : h('small.muted', {}, 'Sin especialidad')),
+        h('div.ced-body', {},
+          h('h2', {}, 'Personalizar cocinero'),
+          h('small.lbl', {}, 'Nombre'),
+          h('div.ced-names', {}, CREW_NAMES.map((n) => chip(n, draft.name === n, other.some((c) => c.name === n), () => { draft.name = n; }))),
+          h('div.ced-row', {},
+            h('div', {}, h('small.lbl', {}, 'Mandil'), h('div.ced-sw', {}, CREW_COLORS.map((c) => chip('', draft.color === c, other.some((o) => o.color === c), () => { draft.color = c; }, { background: c })))),
+            h('div', {}, h('small.lbl', {}, 'Piel'), h('div.ced-sw', {}, CREW_SKINS.map((k) => chip('', draft.skin === k, false, () => { draft.skin = k; }, { background: SKINS[k][0] })))),
+            h('div', {}, h('small.lbl', {}, 'Cabello'), h('div.ced-sw', {}, CREW_HAIRS.map((k) => chip('', draft.hair === k, false, () => { draft.hair = k; }, { background: HAIRS[k] }))))),
+          h('small.lbl', {}, 'Especialidad'),
+          h('div.ced-specs', {}, Object.entries(SPECIALTIES).map(([k, sp]) => h(`button.ced-spec${draft.spec === k ? '.on' : ''}`, { style: { '--c': draft.color }, onclick: () => { draft.spec = draft.spec === k ? null : k; paint(); } },
+            h('b', {}, sp.n), h('small', {}, sp.desc)))),
+          h('div.row', {},
+            h('button.verde', { onclick: () => {
+              try {
+                const before = b.name;
+                customizeCook(s.crew, b.id, draft);
+                E.news(s, before === b.name ? `${b.name} estrena look${b.spec ? ` · ${SPECIALTIES[b.spec].n}` : ''}.` : `${before} ahora se llama ${b.name}.`, 'good');
+                close(); app.refresh();
+              } catch (e) { close(); errModal(e); }
+            } }, 'Guardar'),
+            h('button.sec', { onclick: close }, 'Cancelar'))));
+    };
+    paint();
+    return wrap;
+  });
+}
+
 // Lo que el jugador necesita saber de cada rango, en una línea.
 const TIER_NOTE = { 1: 'Todavía se tarda y a veces duda: échale la mano.', 2: 'Ya se sabe la cocina; se equivoca de vez en cuando.', 3: 'Rápido y seguro: casi no necesita ayuda.', 4: 'Chef: va solo y cubre a los demás.' };
 
@@ -239,8 +282,9 @@ export function cuadrilla(app) {
     return h('div.crew-card', {},
       h('div.crew-stage', {},
         h('span.crew-badge', { style: { background: b.color } }, `Nv ${b.tier} `, h('span', {}, '★'.repeat(b.tier)), h('span.dim', {}, '★'.repeat(4 - b.tier))),
-        h('span', { html: crewSvg(idx, b.color, 165) }),
-        h('b', {}, b.name), h('small', { style: { color: b.color } }, RANKS[b.tier])),
+        h('span', { html: crewSvg(b, 165) }),
+        h('b', {}, b.name), h('small', { style: { color: b.color } }, RANKS[b.tier]),
+        h('button.crew-edit', { onclick: () => cookEditor(app, b) }, '✎ Personalizar')),
       h('div.crew-body', {},
         h('div', {}, h('div.row-between', {}, h('span', {}, 'Experiencia'), h('b', {}, hi ? `${b.xp} / ${hi} XP` : `${b.xp} XP · máximo`)),
           meter(hi ? (b.xp - lo) / (hi - lo) : 1, b.color, 'fat'),
@@ -248,6 +292,12 @@ export function cuadrilla(app) {
         h('div', {}, h('small.lbl', {}, `Tus calificaciones (últimos ${last6.length || 0} servicios)`),
           last6.length ? h('div.rate-bars', {}, last6.map((r) => h('div', {}, h('small', {}, r), h('i', { style: { height: `${r * 6}px`, background: b.color } }))))
             : h('p.muted', {}, 'Todavía no la calificas. Hazlo al cerrar el servicio del día 30.')),
+        h('div', {}, h('small.lbl', {}, 'Características'),
+          h('div.crew-traits', {}, Object.entries(TRAINING).map(([k, t]) => h('div.crew-trait', {}, h('span', {}, t.n),
+            h('div.pips', {}, Array.from({ length: t.max }, (_, i) => h(`span${i < trainLevel(b, k) ? '.on' : ''}`, { style: i < trainLevel(b, k) ? { background: b.color } : {} })))))),
+          h('div.crew-spec', {}, b.spec
+            ? [h('b', { style: { color: b.color } }, `★ ${SPECIALTIES[b.spec].n}`), h('small', {}, SPECIALTIES[b.spec].desc)]
+            : [h('b', {}, 'Sin especialidad'), h('button.small.sec', { onclick: () => cookEditor(app, b) }, 'Elegir una')])),
         h('p.muted.crew-note', {}, TIER_NOTE[b.tier])));
   });
   const top = Math.max(...s.crew.map((b) => b.tier));

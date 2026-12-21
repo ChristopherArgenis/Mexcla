@@ -69,6 +69,6 @@ export function hud(app) {
 // Globo de diálogo de un cocinero (avatar + texto). alert=true lo pinta de rojo.
 export function cookTip(cook, text, alert = false) {
   return h(`div.cook-tip${alert ? '.alert' : ''}`, {},
-    h('span.avatar.face', { style: { background: cook.color }, html: crewSvg(cook.id === 'b2' || cook.name === 'Beto' ? 1 : 0, cook.color, 96) }),
+    h('span.avatar.face', { style: { background: cook.color }, html: crewSvg(cook, 96) }),
     h('div.tip-bubble', {}, h('b', { style: { color: cook.color } }, `${cook.name}: `), text));
 }

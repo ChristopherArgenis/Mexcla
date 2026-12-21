@@ -53,9 +53,9 @@ export function evaluationScreen(app) {
     paint();
     const stat = (label, v, tone = '') => h('div.ev-stat', {}, h(`b${tone ? '.' + tone : ''}`, {}, v), h('small', {}, label));
     return h('div.ev-crew', {},
-      h('div.ev-stage', { style: { background: idx ? '#dceaff' : '#ffe0ef' } },
+      h('div.ev-stage', { style: { background: `${def.color}22` } },
         h('span.lvl-pill', { style: { background: def.color } }, `Nv ${def.tier} ${'★'.repeat(def.tier)}`),
-        h('span', { html: crewSvg(idx, def.color, 116) }),
+        h('span', { html: crewSvg(def, 116) }),
         h('b', {}, b.name), h('small', { style: { color: def.color } }, RANKS[def.tier])),
       h('div.ev-body', {},
         h('div.ev-stats', {},
