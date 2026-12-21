@@ -5,16 +5,17 @@ import { money } from './core/rng.js';
 import { titleScreen } from './ui/title.js';
 import { music } from './ui/audio.js';
 import { ensureLook } from './data/outfits.js';
-import { ensureTraining } from './core/crew.js';
+import { ensureCrew } from './core/crew.js';
+import { createSession } from './core/session.js';
+import { TROPHY_BY_ID, serviceTrophies, stateTrophies } from './core/trophies.js';
+import * as Cloud from './core/cloud.js';
 import { mapScreen } from './ui/map.js';
 import { officeScreen } from './ui/office.js';
 import { introScreen } from './ui/intro.js';
 import { serviceScreen } from './ui/service.js';
-import { turnoScreen } from './ui/turno.js';
 import { evaluationScreen, monthEndScreen, yearEndScreen, bankruptScreen } from './ui/evaluation.js';
 
-const SAVE_KEY = 'mexcla.save.v1';
-const SCREENS = { title: titleScreen, intro: introScreen, map: mapScreen, office: officeScreen, service: serviceScreen, turno: turnoScreen,
+const SCREENS = { title: titleScreen, intro: introScreen, map: mapScreen, office: officeScreen, service: serviceScreen,
   evaluation: evaluationScreen, monthEnd: monthEndScreen, yearEnd: yearEndScreen, bankrupt: bankruptScreen };
 
 export const app = {
@@ -22,21 +23,105 @@ export const app = {
   screen: null,
   params: {},
   cleanup: null,
+  // Quién juega: cada jugador tiene su propia partida (src/core/session.js).
+  session: createSession(),
 
   save() {
     if (!this.state) return;
     if (this.state.bankrupt) { this.clearSave(); return; }
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); } catch { /* almacenamiento lleno o bloqueado */ }
+    this.session.writeSave(JSON.stringify(this.state));
   },
   load() {
     try {
-      const st = JSON.parse(localStorage.getItem(SAVE_KEY));
-      if (st) { ensureLook(st); ensureTraining(st.crew); }
+      const st = JSON.parse(this.session.readSave());
+      if (st) { ensureLook(st); ensureCrew(st.crew); }
       return st;
     } catch { return null; }
   },
-  hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } },
-  clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch { /* sin almacenamiento */ } },
+  hasSave() { return !!this.session.readSave(); },
+  // ───── Nube (Supabase): sólo para jugadores que entraron con Google ─────
+  cloudUser: null,
+  cloudPending: null, // usuario de Google que todavía no elige su nombre
+  cloudError: null,
+  async startCloud() {
+    if (!Cloud.cloudAvailable()) return;
+    try {
+      const user = await Cloud.cloudInit();
+      this.cloudUser = user;
+      if (!user) return;
+      const remote = await Cloud.getProfile(user.id);
+      if (!remote) { this.cloudPending = user; this.session.signOut(); this.go('title'); return; }
+      this.session.linkCloud(user.id, remote.name, { email: user.email, trophies: remote.trophies || {}, stats: remote.stats || {} });
+      await this.pullCloudSave();
+      if (this.screen === 'title') this.go('title');
+    } catch (e) { this.cloudError = e.message || String(e); if (this.screen === 'title') this.go('title'); }
+  },
+  async registerCloud(name) {
+    const user = this.cloudPending;
+    if (!user) return;
+    const p = this.session.linkCloud(user.id, name, { email: user.email });
+    await Cloud.putProfile({ id: user.id, name, trophies: p.trophies, stats: p.stats });
+    this.cloudPending = null;
+    this.go('title');
+  },
+  async pullCloudSave() {
+    const u = this.session.user();
+    if (u?.provider !== 'google') return;
+    const remote = await Cloud.pullSave(u.cloudId);
+    if (remote && remote.at > (u.savedAt || 0)) { this.session.backend.writeSave(u.id, remote.json); this.session.updateProfile(u.id, { savedAt: remote.at }); }
+  },
+  pushTimer: 0,
+  queueCloudPush() {
+    const u = this.session.user();
+    if (u?.provider !== 'google' || !this.cloudUser) return;
+    clearTimeout(this.pushTimer);
+    this.pushTimer = setTimeout(() => {
+      const json = this.session.readSave();
+      const cur = this.session.user();
+      if (json) Cloud.pushSave(cur.cloudId, json).catch(() => { /* se reintenta en el siguiente guardado */ });
+      Cloud.putProfile({ id: cur.cloudId, name: cur.name, trophies: cur.trophies, stats: cur.stats }).catch(() => {});
+    }, 3000);
+  },
+  signInGoogle() { return Cloud.signInWithGoogle(); },
+
+  // ───── Trofeos y estadísticas de carrera (sólo recuerdo, no dan ventajas) ─────
+  awardTrophies(list) {
+    const fresh = list.filter((t) => this.session.award(t.id, { where: t.where }));
+    if (!fresh.length) return;
+    this.queueCloudPush();
+    fresh.forEach((t, i) => setTimeout(() => this.celebrate(TROPHY_BY_ID[t.id]), i * 4200));
+  },
+  celebrate(t) {
+    const el = h('div.trophy-pop', { onclick: () => el.remove() },
+      h('div.trophy-pop-in', {},
+        h('small', {}, '¡TROFEO DESBLOQUEADO!'),
+        h('div.trophy-pop-stars', {}, Array.from({ length: 5 }, (_, i) => h(`span${i < t.stars ? '.on' : ''}`, {}, '★'))),
+        h('b', {}, t.n), h('p', {}, t.desc)));
+    document.body.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 3800);
+    setTimeout(() => el.remove(), 4400);
+  },
+  afterService(res) {
+    const gain = res.revenue + res.tips - (res.cogs || 0) - (res.mermaValue || 0);
+    this.session.bumpStats((st) => ({ ...st, services: (st.services || 0) + 1, tables: (st.tables || 0) + res.served,
+      bestDay: Math.max(st.bestDay || 0, Math.round(gain)), earned: (st.earned || 0) + Math.round(gain) }));
+    this.awardTrophies(serviceTrophies(this.state, res));
+  },
+
+  clearSave() {
+    const u = this.session.user();
+    this.session.clearSave();
+    if (u?.provider === 'google' && this.cloudUser) Cloud.deleteSave(u.cloudId).catch(() => {});
+  },
+  // Cambiar de jugador: se cierra la partida en curso y se vuelve al inicio.
+  switchPlayer(id = null) {
+    this.save();
+    this.state = null;
+    const was = this.session.user();
+    if (was?.provider === 'google' && !id) Cloud.cloudSignOut().catch(() => {});
+    if (id) this.session.signIn(id); else this.session.signOut();
+    this.go('title');
+  },
 
   go(name, params = {}) {
     if (this.cleanup) { this.cleanup(); this.cleanup = null; }
@@ -50,6 +135,8 @@ export const app = {
     this.params = params;
     music(name === 'service' ? 'servicio' : 'oficina');
     this.save();
+    this.queueCloudPush();
+    if (this.state && name !== 'service' && name !== 'title') this.awardTrophies(stateTrophies(this.state));
     if (name !== 'service' && name !== 'title') this.checkEvents();
   },
   refresh(patch = {}) {
@@ -97,3 +184,4 @@ export const app = {
 
 window.mexcla = app; // útil para depurar desde la consola
 app.go('title');
+app.startCloud();

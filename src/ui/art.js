@@ -131,6 +131,23 @@ export const UPGRADE_ART = {
   proveedor: // Caja de insumos con sello de convenio
     P('M10 34l30-12 30 12-30 12z', '#e8b36a') + P('M10 34v28l30 12V46z', '#d79a5a') + P('M70 34v28L40 74V46z', '#c08040') + P('M18 40l6 2v10l-6-2z', '#5fd38a', ' stroke-width="2"') +
     C(58, 20, 12, '#e4007c') + P('M52 20l4 4 8-8', 'none', ' stroke="#ffffff" stroke-width="4"') + P('M50 30l-3 10 7-4 4 6 2-10', '#e4007c', ' stroke-width="2"'),
+  extractor: // Campana de acero sobre el comal con humo que sube
+    P('M10 40L22 20h36l12 20z', '#c9d2e3') + P('M30 6h20v14H30z', '#9aa1b8') + P('M16 40h48v5H16z', '#7a8199') + P('M26 28h28', 'none', ' stroke="#ffffff" stroke-width="3"') +
+    P('M34 4c-4-4 2-6 0-10M46 4c-4-4 2-6 0-10', 'none', ' stroke="#9aa1b8" stroke-width="2.5"') +
+    E(40, 66, 26, 6, '#2a2e40') + E(40, 63, 26, 6, '#4a4f66') + P('M28 56c-3-4 0-8 3-9M40 56c-3-4 0-8 3-9M52 56c-3-4 0-8 3-9', 'none', ' stroke="#ffffff" stroke-width="2.5" opacity=".9"'),
+  banomaria: // Charola honda con cazuelas tapadas y vapor
+    P('M8 44h64l-6 24H14z', '#c9d2e3') + P('M8 44h64', 'none', ' stroke-width="4"') +
+    E(26, 42, 12, 5, '#b5562b') + P('M14 42c0-8 24-8 24 0', '#d9773f') + C(26, 33, 2.5, '#0d1a40', NS) +
+    E(54, 42, 12, 5, '#b5562b') + P('M42 42c0-8 24-8 24 0', '#d9773f') + C(54, 33, 2.5, '#0d1a40', NS) +
+    P('M22 22c-3-4 2-6 0-10M30 22c-3-4 2-6 0-10M50 22c-3-4 2-6 0-10M58 22c-3-4 2-6 0-10', 'none', ' stroke="#9aa1b8" stroke-width="2.5"') + P('M16 68v8M64 68v8', 'none', ' stroke-width="4"'),
+  vitroleros: // Dos vitroleros con agua de jamaica y de horchata
+    P('M10 22h24v8c4 4 4 30 0 40H10c-4-10-4-36 0-40z', '#e8f6ff') + P('M8 38h28c0 12-1 22-2 32H10c-1-10-2-20-2-32z', '#c2185b', ' opacity=".85"') + P('M8 16h28v6H8z', '#2fa84f') +
+    P('M46 22h24v8c4 4 4 30 0 40H46c-4-10-4-36 0-40z', '#e8f6ff') + P('M44 40h28c0 10-1 20-2 30H46c-1-10-2-20-2-30z', '#fff3dc') + P('M44 16h28v6H44z', '#e4007c') +
+    P('M16 30v34M52 32v32', 'none', ' stroke="#ffffff" stroke-width="3" opacity=".7"') + C(58, 52, 2, '#c08040', NS) + C(62, 60, 2, '#c08040', NS),
+  rockola: // Rockola con arco de colores y notas
+    P('M16 76V34a24 24 0 0 1 48 0v42z', '#e4007c') + P('M22 74V36a18 18 0 0 1 36 0v38z', '#f2c14e') + P('M28 44h24v14H28z', '#1f3c88') +
+    C(40, 51, 4, '#ffffff') + P('M28 64h24M28 69h24', 'none', ' stroke-width="2.5"') +
+    P('M66 14v12a4 4 0 1 1-3-4V12l9-2v12a4 4 0 1 1-3-4V12', 'none', ' stroke-width="2.5"'),
   capacitacion: // Gorro de chef con estrella y libreta
     P('M20 40c-10 0-12-14-2-16 0-10 14-14 22-6 8-8 22-4 22 6 10 2 8 16-2 16z', '#ffffff') + P('M24 40h32v14H24z', '#ffffff') + P('M24 48h32', 'none') +
     P('M40 26l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z', '#f2c14e', ' stroke-width="2"') +
@@ -166,12 +183,6 @@ export function jarSvg(fill, color, lidColor, w = 54) {
     P('M10 18h40v42a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z') + `<rect x="7" y="8" width="46" height="10" rx="3" fill="${lidColor}"/>` +
     P('M18 30v14', 'none', ' stroke="#fff" stroke-width="4" opacity=".7"'));
 }
-
-// Cocinero de cuerpo entero (lienzo 100 × 110).
-export const cookSvg = (color, skin, w = 150) => svg(w, Math.round(w * 1.1), '0 0 100 110',
-  E(50, 104, 30, 5, INK, ' opacity=".2" stroke="none"') + P('M24 104V74a26 26 0 0 1 52 0v30z', color) + `<rect x="40" y="72" width="20" height="32" fill="#fff"/>` +
-  C(50, 44, 20, skin) + P('M30 32c-8-18 10-26 20-14 10-12 28-4 20 14z', '#fff') +
-  P('M43 46v3M57 46v3', 'none', ' stroke-width="4"') + P('M44 54c4 4 8 4 12 0'), 3, 'flota-y');
 
 // Plato genérico con los ingredientes del platillo, para los que no tienen ilustración propia.
 export function platePlaceholder(ings, w = 200) {

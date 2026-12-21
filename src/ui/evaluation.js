@@ -1,7 +1,7 @@
 // Evaluación del servicio, calificación de bots, liquidación mensual, cierre de año y quiebra.
 import { h } from './dom.js';
 import { hud, cookTip } from './shell.js';
-import { cookSvg } from './art.js';
+import { crewSvg } from './chefArt.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS } from '../data/ingredients.js';
@@ -21,7 +21,6 @@ const EV_ICONS = {
   bote: SVG('<path d="M5 7h14l-1.5 13h-11z" fill="#9aa3bd"/><path d="M3.5 7h17M9 7V4.5h6V7M9.5 10.5l.5 6.5M14.5 10.5l-.5 6.5"/>'),
 };
 const STAR = (on) => `<svg width="64" height="64" viewBox="0 0 24 24" stroke="#0d1a40" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill="${on ? '#f2c14e' : '#e3e7f3'}"/>${on ? '<path d="M9 7.5l1-2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>' : ''}</svg>`;
-const SKIN = { 0: '#c98a5c', 1: '#a8704a' };
 
 export function evaluationScreen(app) {
   const s = app.state;
@@ -54,14 +53,13 @@ export function evaluationScreen(app) {
     paint();
     const stat = (label, v, tone = '') => h('div.ev-stat', {}, h(`b${tone ? '.' + tone : ''}`, {}, v), h('small', {}, label));
     return h('div.ev-crew', {},
-      h('div.ev-stage', { style: { background: idx ? '#dceaff' : '#ffe0ef' } },
+      h('div.ev-stage', { style: { background: `${def.color}22` } },
         h('span.lvl-pill', { style: { background: def.color } }, `Nv ${def.tier} ${'★'.repeat(def.tier)}`),
-        h('span', { html: cookSvg(def.color, SKIN[idx] || '#c98a5c', 104) }),
+        h('span', { html: crewSvg(def, 116) }),
         h('b', {}, b.name), h('small', { style: { color: def.color } }, RANKS[def.tier])),
       h('div.ev-body', {},
         h('div.ev-stats', {},
-          stat('Tareas', b.tasksDone), stat('Entregas', b.deliveries), stat('Errores', b.mistakes, b.mistakes ? 'bad' : ''), stat('Ocioso', `${b.idle}s`, b.idle > 200 ? 'warn' : '')),
-        h('small.muted', {}, `Derrames ${b.spills} · Quemados ${b.burns} · ${b.decisions.length} decisiones tomadas`),
+          stat('Tareas', b.tasksDone), stat('Errores', b.mistakes, b.mistakes ? 'bad' : ''), stat('Sin hacer nada', `${b.idle}s`, b.idle > 200 ? 'warn' : '')),
         h('div.rate-head', {}, h('b', {}, 'Tu calificación'), h('small.muted', {}, `Sugerido: ${sug}`)),
         row, tip));
   });

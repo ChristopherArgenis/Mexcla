@@ -1,5 +1,6 @@
 // Marco de la oficina: menú lateral con secciones y barra de recursos tipo videojuego.
 import { h } from './dom.js';
+import { crewSvg } from './chefArt.js';
 import { icon } from './icons.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
@@ -10,6 +11,7 @@ export const SECTIONS = [
   { group: 'Negocio', items: [['operacion', 'Operación'], ['abasto', 'Abastecimiento'], ['inventario', 'Inventario']] },
   { group: 'Cocina', items: [['cartas', 'Cartas'], ['mejoras', 'Mejoras'], ['cuadrilla', 'Cuadrilla'], ['chef', 'Mi chef']] },
   { group: 'Expansión', items: [['red', 'Sucursales'], ['analitica', 'Analítica']] },
+  { group: 'Tú', items: [['perfil', 'Mi perfil']] },
 ];
 
 // Avisos pequeños junto a cada sección (insumos bajos, analítica bloqueada…).
@@ -68,6 +70,6 @@ export function hud(app) {
 // Globo de diálogo de un cocinero (avatar + texto). alert=true lo pinta de rojo.
 export function cookTip(cook, text, alert = false) {
   return h(`div.cook-tip${alert ? '.alert' : ''}`, {},
-    h('span.avatar', { style: { background: cook.color } }, cook.name[0]),
+    h('span.avatar.face', { style: { background: cook.color }, html: crewSvg(cook, 96) }),
     h('div.tip-bubble', {}, h('b', { style: { color: cook.color } }, `${cook.name}: `), text));
 }

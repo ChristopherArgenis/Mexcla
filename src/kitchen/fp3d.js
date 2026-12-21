@@ -20,6 +20,7 @@ const TOPC = { register: '#ff5fa8', counter: '#e8c49a', plate: '#f3e0c2', crate:
   tabla: '#e8c49a', molcajete: '#e8c49a', comal: '#3a3a44', olla: '#3a3a44', freidora: '#c9d2e3', horno: '#b5533a' };
 const FRONT = { register: '#a3005a', counter: '#b77a45', plate: '#b77a45', crate: '#9c6233', window: '#1f7a3a', trash: '#5b6278',
   tabla: '#b77a45', molcajete: '#b77a45', comal: '#23262f', olla: '#23262f', freidora: '#8d97ab', horno: '#7a3a20' };
+const SIGN = { tabla: 'Tabla', molcajete: 'Molcajete', comal: 'Comal', olla: 'Olla', freidora: 'Freidora', horno: 'Horno', window: 'Ventanilla', trash: 'Basura' };
 const PICADO = ['#e4007c', '#f2c14e', '#2fa84f', '#f28c28', '#9b5de5', '#1fb5c9'];
 const SHIRTS = ['#e4007c', '#1fb5c9', '#f28c28', '#9b5de5', '#2fa84f', '#d62839'];
 const HAIR = ['#2b1a12', '#5a3a22', '#111', '#7a4a2e'];
@@ -43,7 +44,8 @@ function makeCam(a, t) {
   const bob = a.walking || (a.path && a.path.length) ? Math.sin(t * 11) * 0.035 : 0;
   const yaw = a.yaw ?? Math.atan2(a.fy, a.fx);
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
-  return { x: a.x - cos * BACK, y: a.y - sin * BACK, z: EYE + bob, yaw, cos, sin, cp: Math.cos(PITCH), sp: Math.sin(PITCH) };
+  const pitch = PITCH + (a.pitch || 0);
+  return { x: a.x - cos * BACK, y: a.y - sin * BACK, z: EYE + bob, yaw, cos, sin, cp: Math.cos(pitch), sp: Math.sin(pitch) };
 }
 // Mundo (x, y en casillas; z hacia arriba) → espacio de cámara [derecha, fondo, arriba].
 function toCam(c, wx, wy, wz) {
@@ -311,16 +313,19 @@ function drawStation(ctx, c, k, st, S, focused, picks) {
     { pts: [[x0, y0, 0], [x0, y1, 0], [x0, y1, top], [x0, y0, top]], n: [-1, 0], cx: x0, cy: (y0 + y1) / 2 },
   ];
   const front = FRONT[st.kind] || '#b77a45';
+  // Lo lejano se ve un poco más apagado: ayuda a leer la profundidad.
+  const dist = Math.hypot(st.x + 0.5 - c.x, st.y + 0.5 - c.y);
+  const fog = 1 - Math.min(0.24, Math.max(0, dist - 2.2) * 0.035);
   for (const sd of sides) {
     if ((c.x - sd.cx) * sd.n[0] + (c.y - sd.cy) * sd.n[1] <= 0) continue;
     if (!k.layout.isFloor(st.x + sd.n[0], st.y + sd.n[1])) continue; // cara pegada a otra barra o al muro
     const p = projPoly(c, sd.pts);
-    if (p) { fillPoly(ctx, p, shade(front, sd.n[0] ? 0.82 : 1), INK, 1.5); faces.push(p); }
+    if (p) { fillPoly(ctx, p, shade(front, (sd.n[0] ? 0.82 : 1) * fog), INK, 1.5); faces.push(p); }
   }
   // Cubierta con el dibujo de la estación (orientado hacia quien mira)
   const tp = projPoly(c, [[x0, y0, top], [x1, y0, top], [x1, y1, top], [x0, y1, top]]);
   if (tp) {
-    fillPoly(ctx, tp, TOPC[st.kind] || '#e8c49a', INK, 1.5);
+    fillPoly(ctx, tp, shade(TOPC[st.kind] || '#e8c49a', fog), INK, 1.5);
     faces.push(tp);
     const img = S && (S.st[st.kind] || null);
     if (img && st.kind !== 'counter') {
@@ -362,6 +367,15 @@ function drawStation(ctx, c, k, st, S, focused, picks) {
   } else if (st.kind === 'plate') {
     drawPlate(ctx, c, k, st, S, mx, my, top);
   }
+  if (SIGN[st.kind] && dist > 1.3 && dist < 6 && k._signed?.has(st)) {
+    // Letrero flotante: qué estación es, para ubicarse sin el minimapa.
+    const b = billboard(c, mx, my, top + (st.item ? 0.95 : 0.4));
+    if (b) {
+      ctx.globalAlpha = Math.min(1, (6 - dist) / 2.5) * (focused ? 1 : 0.85);
+      tag(ctx, SIGN[st.kind], b.x, b.y, focused ? '#e4007c' : shade(FRONT[st.kind] || '#5b6278', 0.9), Math.max(10, Math.min(15, b.s * 0.1)));
+      ctx.globalAlpha = 1;
+    }
+  }
   if (st.item) drawItemAt(ctx, c, k, st.item, mx, my, top + 0.22, 0.42, S);
   if (st.item && !st.item.plate) drawHeat(ctx, c, k, st, top);
   if (st.item && !st.item.plate) {
@@ -369,7 +383,7 @@ function drawStation(ctx, c, k, st, S, focused, picks) {
     if (proc && (k.canProcess(st.item, proc) || st.item.hot === proc)) {
       const P = PROCESSES[proc];
       const hot = st.item.hot === proc;
-      const frac = hot ? st.item.over / P.burn : st.item.prog / P.t;
+      const frac = hot ? st.item.over / (P.burn * (k.burnMult || 1)) : st.item.prog / P.t;
       const b = billboard(c, mx, my, top + 0.62);
       if (b) {
         const w = Math.min(b.s * 0.6, 130);
@@ -485,8 +499,12 @@ function drawAgent(ctx, c, k, a, S, proj) {
   const bob = moving ? Math.abs(Math.sin(k.time * 12)) * 0.04 : a.working ? Math.abs(Math.sin(k.time * 16)) * 0.02 : 0;
   const feet = billboard(c, a.x, a.y, bob);
   const head = billboard(c, a.x, a.y, 1.78 + bob);
-  if (!feet || !head) return;
+  if (!feet || !head || head.d < 0.5) return;
   const hgt = feet.y - head.y;
+  // Muy de cerca se vuelve transparente para no tapar lo que haces.
+  const near = Math.max(0.18, Math.min(1, (head.d - 0.5) / 0.9));
+  ctx.save();
+  ctx.globalAlpha = near;
   const img = k.chefImgs?.get(a);
   // Sombra
   ctx.fillStyle = 'rgba(13,26,64,.25)';
@@ -504,13 +522,14 @@ function drawAgent(ctx, c, k, a, S, proj) {
     rr(ctx, feet.x - hgt * 0.18, head.y + hgt * 0.25, hgt * 0.36, hgt * 0.75, hgt * 0.08); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#c98a5c'; ctx.beginPath(); ctx.arc(feet.x, head.y + hgt * 0.14, hgt * 0.12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
-  if (a.held) drawItem2D(ctx, a.held, feet.x, feet.y - hgt * 0.5, hgt * 0.24, S);
+  if (a.held) drawItem2D(ctx, a.held, feet.x, feet.y - hgt * 0.4, Math.min(hgt * 0.17, 70), S);
   if (head.d < 9) tag(ctx, a.name, feet.x, head.y - hgt * 0.08, a.color, Math.max(9, Math.min(15, hgt * 0.07)));
   if (a.working) {
     ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 3;
     const s0 = k.time * 8;
     ctx.beginPath(); ctx.arc(feet.x + hgt * 0.22, head.y, hgt * 0.05, s0, s0 + Math.PI * 1.3); ctx.stroke();
   }
+  ctx.restore();
   proj.set(a, { x: feet.x, y: head.y - hgt * 0.15 });
 }
 
@@ -632,6 +651,16 @@ export function drawFirstPerson(k, ctx, S, opts = {}) {
     }
   }
   const focus = k.focusStation(a);
+  // Un letrero por tipo de estación: el de la más cercana que tengas enfrente.
+  const signed = new Map();
+  for (const st of k.stations) {
+    if (!SIGN[st.kind]) continue;
+    const ahead = (st.x + 0.5 - c.x) * c.cos + (st.y + 0.5 - c.y) * c.sin;
+    if (ahead < 0.5) continue;
+    const d = Math.hypot(st.x + 0.5 - c.x, st.y + 0.5 - c.y);
+    if (!signed.has(st.kind) || d < signed.get(st.kind).d) signed.set(st.kind, { st, d });
+  }
+  k._signed = new Set([...signed.values()].map((v) => v.st));
   const picks = [];
   const proj = new Map();
   const things = [];
@@ -667,12 +696,19 @@ export function drawFirstPerson(k, ctx, S, opts = {}) {
   drawHands(ctx, k, a, S, opts.look);
 
   // Mira y lo que tienes enfrente
-  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(CX, CY, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // Mira: un punto; se vuelve aro amarillo cuando tienes algo que hacer enfrente.
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+  if (focus) {
+    const pr = 9 + Math.sin(k.time * 6) * 1.2;
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(13,26,64,.7)'; ctx.beginPath(); ctx.arc(CX, CY, pr, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(CX, CY, pr, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.fillStyle = focus ? '#f2c14e' : 'rgba(255,255,255,.85)'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(CX, CY, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (focus) {
     ctx.font = '900 16px Nunito, system-ui, sans-serif';
-    const txt = `E  ·  ${actionLabel(k, a, focus)}`;
+    const txt = `${opts.locked ? 'Clic' : 'E'}  ·  ${actionLabel(k, a, focus)}`;
     const w = ctx.measureText(txt).width + 30;
     ctx.fillStyle = 'rgba(13,26,64,.88)';
     rr(ctx, CX - w / 2, CH - 78, w, 32, 16); ctx.fill();
@@ -682,14 +718,17 @@ export function drawFirstPerson(k, ctx, S, opts = {}) {
     ctx.font = '800 12px Nunito, system-ui, sans-serif';
     const w = ctx.measureText(opts.hint).width + 24;
     ctx.fillStyle = 'rgba(13,26,64,.6)';
-    rr(ctx, CX - w / 2, CH - 34, w, 24, 12); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText(opts.hint, CX, CH - 22);
+    rr(ctx, CX - w / 2, 12, w, 24, 12); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(opts.hint, CX, 24);
   }
   drawMinimap(ctx, k, a);
   ctx.restore();
   k.fpProj = proj;
   return { picks };
 }
+
+// Centro de la mira en el lienzo lógico (con el mouse capturado se apunta con ella).
+export const FP_AIM = { x: CX, y: CY };
 
 // Estación bajo un punto del lienzo lógico (la más cercana dibujada encima).
 export function pickStation(view, lx, ly) {

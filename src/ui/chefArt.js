@@ -83,6 +83,12 @@ const OUT = {
     P('M40 36c-8-30 10-38 20-24 10-14 30-6 20 24z', '#fff', OL) + R(40, 32, 40, 8, 3, '#fff', OL) + P('M50 24v8M60 20v12M70 24v8', 'none', S('#d8dbe6', 1.6)),
 };
 
+// Cada cocinero se ve igual en todas las pantallas que en la cocina: filipina de chef, mandil de su color
+// y la apariencia que le elegiste en Cuadrilla.
+export const BOT_LOOK = [{ skin: 'canela', hair: 'negro' }, { skin: 'morena', hair: 'castano' }];
+export const crewLook = (bot) => bot?.look || BOT_LOOK[bot?.id === 'b2' ? 1 : 0];
+export const crewSvg = (bot, size = 170) => chefSvg({ outfit: 'chef', apron: bot?.color || '#e4007c', ...crewLook(bot) }, size);
+
 // SVG del chef. apron: color del mandil y la pañoleta del chef clásico (los cocineros lo usan con su color).
 export function chefSvg({ outfit = 'chef', skin = 'canela', hair = 'negro', apron = '#2fa84f' } = {}, size = 170) {
   const [sk, skd] = SKINS[skin] || SKINS.canela;
