@@ -57,10 +57,16 @@ create policy "own saves" on saves for all using (auth.uid() = user_id) with che
 
 2. En Google Cloud Console crea un *OAuth client ID* (aplicación web) con la URI de redirección autorizada `https://<tu-proyecto>.supabase.co/auth/v1/callback`.
 3. En Supabase → Authentication → Providers → Google pega el *Client ID* y el *Client secret*.
-4. En Supabase → Authentication → URL Configuration pon como *Site URL* y *Redirect URL* el dominio donde vive el juego (por ejemplo `https://<usuario>.github.io/Mexcla/`).
+4. En Supabase → Authentication → URL Configuration pon como *Site URL* y *Redirect URL* el dominio donde vive el juego (con GitHub Pages: `https://christopherargenis.github.io/Mexcla/`).
 5. Llena `SUPABASE_URL` y `SUPABASE_ANON_KEY` en `src/config.js` (la anon key es pública por diseño; la seguridad la dan las políticas RLS).
 
 Importante: el inicio de sesión con Google redirige la página, así que el juego tiene que estar en su propio dominio (GitHub Pages, Netlify, Vercel…). Dentro de un artefacto de claude.ai no funciona; ahí se juega sin cuenta.
+
+## Publicar en GitHub Pages
+
+`.github/workflows/pages.yml` corre las pruebas y publica el juego cada vez que se actualiza `main` (también se puede lanzar a mano desde *Actions → GitHub Pages → Run workflow*). Sólo se sube lo que el juego usa: `index.html`, `styles.css`, `src/` y `assets/`.
+
+Para encenderlo una sola vez: en el repo, *Settings → Pages → Build and deployment → Source* elige **GitHub Actions**. El juego queda en `https://christopherargenis.github.io/Mexcla/`.
 
 ## Pruebas
 
