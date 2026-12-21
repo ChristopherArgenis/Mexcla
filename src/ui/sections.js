@@ -13,7 +13,7 @@ import { MONTHS, regionIngredients, REGION_BY_ID } from '../data/regions.js';
 import { TIER_XP, RANKS, TRAINING, trainLevel, SPECIALTIES, CREW_NAMES, CREW_COLORS, CREW_SKINS, CREW_HAIRS, customizeCook } from '../core/crew.js';
 import { SKINS, HAIRS } from '../data/outfits.js';
 
-const ICON_KEY = { abasto: 'abasto', inventario: 'inventario', cartas: 'cartas', mejoras: 'mejoras', cuadrilla: 'cuadrilla', chef: 'chef', red: 'red', analitica: 'analitica' };
+const ICON_KEY = { abasto: 'abasto', inventario: 'inventario', cartas: 'cartas', mejoras: 'mejoras', cuadrilla: 'cuadrilla', chef: 'chef', red: 'red', analitica: 'analitica', perfil: 'perfil' };
 
 // ───────── Piezas comunes ─────────
 export function secHead(tab, group, title, ...right) {
@@ -233,6 +233,7 @@ function cookEditor(app, b) {
   const s = app.state;
   const other = s.crew.filter((c) => c.id !== b.id);
   const draft = { name: b.name, color: b.color, skin: b.look?.skin || 'canela', hair: b.look?.hair || 'negro', spec: b.spec };
+  let step = 1; // 1: nombre · 2: colores, apariencia y especialidad
   modal((close) => {
     const wrap = h('div.ced');
     const paint = () => {
@@ -243,10 +244,16 @@ function cookEditor(app, b) {
           h('span', { html: crewSvg({ color: draft.color, look: { skin: draft.skin, hair: draft.hair } }, 210) }),
           h('b', {}, draft.name),
           draft.spec ? h('small', { style: { color: draft.color } }, `★ ${SPECIALTIES[draft.spec].n}`) : h('small.muted', {}, 'Sin especialidad')),
-        h('div.ced-body', {},
-          h('h2', {}, 'Personalizar cocinero'),
-          h('small.lbl', {}, 'Nombre'),
+        step === 1 ? h('div.ced-body', {},
+          h('div.ced-steps', {}, h('span.on', {}, '1 · Nombre'), h('span', {}, '2 · Look y especialidad')),
+          h('h2', {}, '¿Cómo se llama?'),
           h('div.ced-names', {}, CREW_NAMES.map((n) => chip(n, draft.name === n, other.some((c) => c.name === n), () => { draft.name = n; }))),
+          h('div.row', {},
+            h('button.verde', { onclick: () => { step = 2; paint(); } }, 'Siguiente →'),
+            h('button.sec', { onclick: close }, 'Cancelar')))
+        : h('div.ced-body', {},
+          h('div.ced-steps', {}, h('span.done', { onclick: () => { step = 1; paint(); } }, '1 · Nombre ✓'), h('span.on', {}, '2 · Look y especialidad')),
+          h('h2', {}, `El look de ${draft.name}`),
           h('div.ced-row', {},
             h('div', {}, h('small.lbl', {}, 'Mandil'), h('div.ced-sw', {}, CREW_COLORS.map((c) => chip('', draft.color === c, other.some((o) => o.color === c), () => { draft.color = c; }, { background: c })))),
             h('div', {}, h('small.lbl', {}, 'Piel'), h('div.ced-sw', {}, CREW_SKINS.map((k) => chip('', draft.skin === k, false, () => { draft.skin = k; }, { background: SKINS[k][0] })))),
@@ -263,7 +270,7 @@ function cookEditor(app, b) {
                 close(); app.refresh();
               } catch (e) { close(); errModal(e); }
             } }, 'Guardar'),
-            h('button.sec', { onclick: close }, 'Cancelar'))));
+            h('button.sec', { onclick: () => { step = 1; paint(); } }, '← Atrás'))));
     };
     paint();
     return wrap;

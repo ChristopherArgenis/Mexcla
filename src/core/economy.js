@@ -517,6 +517,7 @@ export function takeLoan(state) {
   }
   state.loan.installment = Math.ceil(state.loan.remaining / state.loan.monthsLeft);
   state.capital += amount;
+  state.everLoan = true;
   if (state.active) state.active.ledger.prestamos += amount;
   state.needsLoan = false;
   news(state, `Préstamo de emergencia por ${money(amount)} a ${LOAN_MONTHS} meses (${LOAN_RATE * 100}% de interés).`, 'bad');

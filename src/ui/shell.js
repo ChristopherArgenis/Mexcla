@@ -11,6 +11,7 @@ export const SECTIONS = [
   { group: 'Negocio', items: [['operacion', 'Operación'], ['abasto', 'Abastecimiento'], ['inventario', 'Inventario']] },
   { group: 'Cocina', items: [['cartas', 'Cartas'], ['mejoras', 'Mejoras'], ['cuadrilla', 'Cuadrilla'], ['chef', 'Mi chef']] },
   { group: 'Expansión', items: [['red', 'Sucursales'], ['analitica', 'Analítica']] },
+  { group: 'Tú', items: [['perfil', 'Mi perfil']] },
 ];
 
 // Avisos pequeños junto a cada sección (insumos bajos, analítica bloqueada…).

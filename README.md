@@ -30,24 +30,37 @@ Flujo de un platillo: caja de insumo → estación(es) de proceso → plato con 
 
 **Ritmo de la cocina:** máximo 4 comandas en marcha a la vez los primeros tres meses (5 después); si la cocina está llena, el comandero no deja recibir más. El comandero y la ventanilla están separados por dos barras, y la ventanilla tiene dos espacios para entregar.
 
-**Jugadores:** al abrir el juego eliges quién va a cocinar o creas un jugador nuevo con un nombre de una lista (sin nombres libres, para evitar nombres raros). Hasta 4 jugadores por navegador, cada uno con su propia partida; la partida de antes de las sesiones pasa al primer jugador que se cree.
+**Jugadores:** al abrir el juego eliges quién va a cocinar o creas un jugador. Hay dos caminos: *Registrarme o entrar con Google* (la partida y los trofeos se guardan en la nube y sigues desde cualquier compu) o *Jugar sin cuenta* (sólo en este navegador, hasta 4 jugadores). En los dos el nombre se elige de una lista (sin nombres libres, para evitar nombres raros). La partida de antes de las sesiones pasa al primer jugador que se cree.
 
-**Tu cuadrilla:** en *Cuadrilla → Personalizar* eliges para cada cocinero su nombre (de una lista), el color de su mandil, piel, cabello y una especialidad: *Cuchillo veloz* (corta 1.25x), *Mano de metate* (muele 1.25x), *Pies ligeros* (camina 1.12x) o *Manos cuidadosas* (35% menos descuidos). Dos cocineros no pueden compartir nombre ni color. La ficha muestra sus características entrenadas y su especialidad.
+**Tu cuadrilla:** en *Cuadrilla → Personalizar* se hace en dos pasos: primero el nombre (de una lista) y luego el look y la especialidad: color del mandil, piel, cabello y *Cuchillo veloz* (corta 1.25x), *Mano de metate* (muele 1.25x), *Pies ligeros* (camina 1.12x) o *Manos cuidadosas* (35% menos descuidos). Dos cocineros no pueden compartir nombre ni color.
 
-## Sesión y guardado en la nube (siguiente paso)
+**Mi perfil y trofeos:** en la oficina (*Tú → Mi perfil*) y en la pausa del servicio (*★ Mi perfil y trofeos*) ves tus servicios jugados, mesas servidas, mejor día y tus trofeos. Son 10 metas muy difíciles de 3 a 5 estrellas (un día de $3,000, un domingo perfecto, reputación 95, toda la cuadrilla de Chef, un año sin números rojos, 10 estados, el millón…). Al lograr una sale una celebración. Son sólo un recuerdo: **no dan ninguna ventaja** en el juego. Se guardan por jugador, no por partida: una partida nueva no los borra.
 
-`src/core/session.js` separa *quién juega* de *dónde se guarda*. Hoy usa `localBackend` (localStorage). Para guardar en la nube se agrega otro backend con los mismos métodos (`listProfiles`, `writeProfiles`, `currentId`, `setCurrent`, `readSave`, `writeSave`, `removeSave`) y el resto del juego no cambia. Con Supabase la propuesta es: Auth para la identidad (correo o enlace mágico) y dos tablas con RLS para que cada quien sólo lea lo suyo:
+## Entrar con Google (Supabase)
+
+El código ya está (`src/core/cloud.js`, cliente de Supabase en `src/vendor/`), pero se activa sólo cuando `src/config.js` tiene la URL y la *anon key* del proyecto. Mientras estén vacías, el botón de Google aparece desactivado y todo se guarda en el navegador.
+
+Pasos para encenderlo:
+
+1. Crea un proyecto en Supabase y corre este SQL:
 
 ```sql
-create table profiles (id uuid primary key references auth.users, name text not null, created_at timestamptz default now());
-create table saves (user_id uuid references auth.users, slot text default 'main', data jsonb not null, updated_at timestamptz default now(), primary key (user_id, slot));
+create table profiles (id uuid primary key references auth.users on delete cascade, name text not null,
+  trophies jsonb not null default '{}', stats jsonb not null default '{}', created_at timestamptz default now());
+create table saves (user_id uuid references auth.users on delete cascade, slot text default 'main', data jsonb not null,
+  updated_at timestamptz default now(), primary key (user_id, slot));
 alter table profiles enable row level security;
 alter table saves enable row level security;
 create policy "own profile" on profiles for all using (auth.uid() = id) with check (auth.uid() = id);
 create policy "own saves" on saves for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 ```
 
-El nombre del perfil se sigue eligiendo de `PLAYER_NAMES`; conviene validarlo también en la base (un `check` o una tabla de nombres permitidos).
+2. En Google Cloud Console crea un *OAuth client ID* (aplicación web) con la URI de redirección autorizada `https://<tu-proyecto>.supabase.co/auth/v1/callback`.
+3. En Supabase → Authentication → Providers → Google pega el *Client ID* y el *Client secret*.
+4. En Supabase → Authentication → URL Configuration pon como *Site URL* y *Redirect URL* el dominio donde vive el juego (por ejemplo `https://<usuario>.github.io/Mexcla/`).
+5. Llena `SUPABASE_URL` y `SUPABASE_ANON_KEY` en `src/config.js` (la anon key es pública por diseño; la seguridad la dan las políticas RLS).
+
+Importante: el inicio de sesión con Google redirige la página, así que el juego tiene que estar en su propio dominio (GitHub Pages, Netlify, Vercel…). Dentro de un artefacto de claude.ai no funciona; ahí se juega sin cuenta.
 
 ## Pruebas
 
@@ -94,7 +107,7 @@ Reglas que lo sostienen: el precio sugerido usa el costo regional (proveedores y
 ```
 index.html, styles.css
 src/data/        insumos, procesos, estaciones y las 33 regiones con sus recetas
-src/core/        economía (sin DOM), cuadrilla y aprendizaje, aleatoriedad determinista
+src/core/        economía (sin DOM), cuadrilla y aprendizaje, sesión, nube (Supabase), trofeos, aleatoriedad determinista
 src/kitchen/     distribución generada por receta, simulación del servicio, bots, dibujo 3/4, vista en primera persona y pláticas de la cuadrilla
 src/ui/          pantallas: título, mapa, oficina (sidebar + HUD + tienda animada), servicio, evaluación y cierres; audio.js (música y sonido)
 assets/audio/    música de oficina y de servicio, y un bucle por proceso de cocina (cortar, moler, asar, cocer, freír, hornear)
@@ -112,5 +125,6 @@ scripts/         banco de pruebas de balance
 ## Créditos
 
 - Geometría de los estados: paquete npm `datamaps` 0.5.10 (licencia MIT), derivado de Natural Earth (dominio público). Convertida a trazos SVG en `src/data/mexicoMap.js`.
+- Cliente `@supabase/supabase-js` 2.120.1 (licencia MIT) en `src/vendor/supabase.js`.
 - Música y sonidos de cocina: generados con ElevenLabs (música v2.5 y efectos v3), recortados y normalizados con ffmpeg. Los sonidos de interfaz (comanda, servido, cancelado, clic) se sintetizan con Web Audio.
 - Tipografías: Lilita One y Nunito (SIL Open Font License), servidas localmente desde `assets/fonts/`.

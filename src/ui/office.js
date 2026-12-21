@@ -5,6 +5,7 @@ import { shopScene } from './scene.js';
 import { upgradeSvg, dishArt } from './art.js';
 import { icon } from './icons.js';
 import { miChef } from './mychef.js';
+import { perfil } from './profile.js';
 import { abasto, inventario, cartas, cuadrilla, red, analitica, secHead, chip } from './sections.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
@@ -18,7 +19,7 @@ export function officeScreen(app, params) {
   const s = app.state;
   if (!s.active) { setTimeout(() => app.go('map')); return h('div'); }
   const tab = params.tab || 'operacion';
-  const body = { operacion, abasto, inventario, cartas, mejoras, cuadrilla, chef: miChef, red, analitica }[tab](app, params);
+  const body = { operacion, abasto, inventario, cartas, mejoras, cuadrilla, chef: miChef, red, analitica, perfil }[tab](app, params);
   return h('div.shell', {},
     sidebar(app, tab),
     h('div.shell-main', {},

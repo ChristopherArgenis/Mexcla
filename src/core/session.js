@@ -49,9 +49,9 @@ export function createSession(backend = localBackend()) {
     create(name) {
       if (!PLAYER_NAMES.includes(name)) throw new Error('Elige un nombre de la lista.');
       const list = session.profiles();
-      if (list.length >= MAX_PROFILES) throw new Error(`Máximo ${MAX_PROFILES} jugadores en este navegador.`);
+      if (list.filter((p) => p.provider !== 'google').length >= MAX_PROFILES) throw new Error(`Máximo ${MAX_PROFILES} jugadores sin cuenta en este navegador.`);
       if (list.some((p) => p.name === name)) throw new Error('Ese nombre ya lo usa otro jugador aquí.');
-      const p = { id: uid(), name, createdAt: Date.now() };
+      const p = { id: uid(), name, provider: 'local', createdAt: Date.now(), trophies: {}, stats: {} };
       // La primera cuenta hereda la partida que había antes de que existieran las sesiones.
       if (!list.length) {
         const legacy = backend.readLegacy();
@@ -73,6 +73,35 @@ export function createSession(backend = localBackend()) {
       if (list.some((p) => p.name === name && p.id !== id)) throw new Error('Ese nombre ya lo usa otro jugador aquí.');
       backend.writeProfiles(list.map((p) => (p.id === id ? { ...p, name } : p)));
     },
+    // Jugador con cuenta de Google: su perfil local lleva el id de la nube y se sincroniza.
+    linkCloud(cloudId, name, extra = {}) {
+      if (!PLAYER_NAMES.includes(name)) throw new Error('Elige un nombre de la lista.');
+      const id = `g_${cloudId}`;
+      const list = session.profiles();
+      const prev = list.find((p) => p.id === id);
+      const p = { trophies: {}, stats: {}, createdAt: Date.now(), ...prev, ...extra, id, name, provider: 'google', cloudId };
+      backend.writeProfiles(prev ? list.map((x) => (x.id === id ? p : x)) : [...list, p]);
+      backend.setCurrent(id);
+      return p;
+    },
+    updateProfile(id, patch) {
+      const list = session.profiles();
+      backend.writeProfiles(list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+      return session.profiles().find((p) => p.id === id);
+    },
+    // Trofeo nuevo para el jugador con sesión: devuelve true sólo la primera vez.
+    award(trophyId, info = {}) {
+      const u = session.user();
+      if (!u || (u.trophies || {})[trophyId]) return false;
+      session.updateProfile(u.id, { trophies: { ...(u.trophies || {}), [trophyId]: { at: Date.now(), ...info } } });
+      return true;
+    },
+    // Estadísticas de carrera del jugador (sobreviven a partidas nuevas).
+    bumpStats(fn) {
+      const u = session.user();
+      if (!u) return null;
+      return session.updateProfile(u.id, { stats: fn({ ...(u.stats || {}) }) }).stats;
+    },
     remove(id) {
       backend.removeSave(id);
       backend.writeProfiles(session.profiles().filter((p) => p.id !== id));
@@ -80,7 +109,12 @@ export function createSession(backend = localBackend()) {
     },
     // Partida del jugador con sesión.
     readSave() { const u = session.user(); return u ? backend.readSave(u.id) : null; },
-    writeSave(json) { const u = session.user(); return u ? backend.writeSave(u.id, json) : false; },
+    writeSave(json) {
+      const u = session.user();
+      if (!u) return false;
+      session.updateProfile(u.id, { savedAt: Date.now() });
+      return backend.writeSave(u.id, json);
+    },
     clearSave() { const u = session.user(); if (u) backend.removeSave(u.id); },
     saveInfoOf(id) { try { return JSON.parse(backend.readSave(id)); } catch { return null; } },
   };

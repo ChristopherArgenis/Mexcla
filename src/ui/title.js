@@ -3,6 +3,7 @@ import { h, modal } from './dom.js';
 import { picado, star, sun } from './intro.js';
 import { chefSvg, crewSvg } from './chefArt.js';
 import { MAX_PROFILES } from '../core/session.js';
+import { cloudAvailable } from '../core/cloud.js';
 import { realDishSvg } from './dishes.js';
 import { money } from '../core/rng.js';
 import { REGION_BY_ID, MONTHS } from '../data/regions.js';
@@ -36,33 +37,59 @@ const describe = (st) => {
 };
 function saveInfo(app) { return app.session.user() && app.hasSave() ? describe(app.load()) : null; }
 
-// ¿Quién va a cocinar? Jugadores de este navegador y alta de uno nuevo con nombre de la lista.
+// Logo de Google (los cuatro colores oficiales, como en cualquier botón "Continuar con Google").
+const GOOGLE_G = '<svg width="22" height="22" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+
+// ¿Quién va a cocinar? Jugadores de este navegador, entrar con Google o jugar sin cuenta.
 function whoPanel(app) {
   const ses = app.session;
   const list = ses.profiles();
-  let picking = !list.length;
+  const cloudOn = cloudAvailable();
+  let mode = app.cloudPending ? 'cloud-name' : list.length ? 'list' : 'start';
   let chosen = null;
+  let busy = false;
   const box = h('div.tt-who');
+  const put = (...xs) => box.append(...xs.filter(Boolean));
+  const google = () => {
+    busy = true; paint();
+    app.signInGoogle().catch((e) => { busy = false; app.cloudError = e.message; paint(); });
+  };
+  const names = (free) => h('div.tt-names', {}, free.map((n) => h(`button.tt-name${chosen === n ? '.on' : ''}`, { onclick: () => { chosen = n; paint(); } }, n)));
   const paint = () => {
     box.innerHTML = '';
-    if (!picking) {
-      box.append(h('b.tt-who-t', {}, '¿Quién va a cocinar?'),
+    if (app.cloudError) put(h('small.tt-who-err', {}, `No se pudo conectar con la nube: ${app.cloudError}`));
+    if (mode === 'list') {
+      put(h('b.tt-who-t', {}, '¿Quién va a cocinar?'),
         h('div.tt-who-list', {}, list.map((p) => {
           const info = describe(ses.saveInfoOf(p.id));
-          return h('button.tt-who-p', { onclick: () => app.switchPlayer(p.id) },
+          const isG = p.provider === 'google';
+          const pick = () => (isG && cloudOn && app.cloudUser?.id !== p.cloudId ? google() : app.switchPlayer(p.id));
+          return h('button.tt-who-p', { onclick: pick },
             h('span.tt-who-face', { html: chefSvg({ ...(info?.look || {}) }, 64) }),
-            h('span', {}, h('b', {}, p.name), h('small', {}, info ? `${info.where} · ${info.cash}` : 'Sin partida todavía')));
+            h('span', {}, h('b', {}, p.name, isG ? h('i.tt-g', { html: GOOGLE_G, title: 'Cuenta de Google' }) : null),
+              h('small', {}, info ? `${info.where} · ${info.cash}` : 'Sin partida todavía')));
         })),
-        list.length < MAX_PROFILES ? h('button.tt-who-new', { onclick: () => { picking = true; paint(); } }, '+ Nuevo jugador') : h('small.tt-who-note', {}, `Máximo ${MAX_PROFILES} jugadores en este navegador.`));
+        h('button.tt-who-new', { onclick: () => { mode = 'start'; paint(); } }, '+ Nuevo jugador'));
       return;
     }
-    const free = ses.freeNames();
-    box.append(h('b.tt-who-t', {}, 'Elige tu nombre de chef'),
-      h('small.tt-who-note', {}, 'Así te van a llamar en la fonda. Luego podrás guardar tu partida en la nube con este jugador.'),
-      h('div.tt-names', {}, free.map((n) => h(`button.tt-name${chosen === n ? '.on' : ''}`, { onclick: () => { chosen = n; paint(); } }, n))),
+    if (mode === 'start') {
+      put(h('b.tt-who-t', {}, 'Crea tu jugador'),
+        h('button.tt-google', { disabled: !cloudOn || busy, onclick: google }, h('span', { html: GOOGLE_G }), busy ? 'Abriendo Google…' : 'Registrarme o entrar con Google'),
+        h('small.tt-who-note', {}, cloudOn ? 'Tu partida y tus trofeos se guardan en la nube: juega desde cualquier compu.' : 'Entrar con Google se activa cuando el juego esté conectado a la nube (Supabase).'),
+        h('div.tt-or', {}, h('span', {}, 'o')),
+        h('button.tt-who-new', { disabled: list.filter((p) => p.provider !== 'google').length >= MAX_PROFILES, onclick: () => { mode = 'local-name'; chosen = null; paint(); } }, 'Jugar sin cuenta (sólo en este navegador)'),
+        list.length ? h('button.tt-who-back', { onclick: () => { mode = 'list'; paint(); } }, '← Volver') : null);
+      return;
+    }
+    const cloud = mode === 'cloud-name';
+    put(h('b.tt-who-t', {}, cloud ? '¡Bienvenido! Elige tu nombre de chef' : 'Elige tu nombre de chef'),
+      h('small.tt-who-note', {}, cloud ? `Cuenta: ${app.cloudPending?.email || 'Google'}. Así te van a llamar en la fonda.` : 'Así te van a llamar en la fonda.'),
+      names(ses.freeNames()),
       h('div.tt-who-row', {},
-        h('button.tt-btn.rosa.tt-btn-s', { disabled: !chosen, onclick: () => { ses.create(chosen); app.go('title'); } }, chosen ? `Entrar como ${chosen}` : 'Elige un nombre'),
-        list.length ? h('button.tt-who-new', { onclick: () => { picking = false; paint(); } }, 'Volver') : null));
+        h('button.tt-btn.rosa.tt-btn-s', { disabled: !chosen || busy, onclick: () => {
+          if (cloud) { busy = true; paint(); app.registerCloud(chosen).catch((e) => { busy = false; app.cloudError = e.message; paint(); }); } else { ses.create(chosen); app.go('title'); }
+        } }, chosen ? `Entrar como ${chosen}` : 'Elige un nombre'),
+        cloud ? null : h('button.tt-who-back', { onclick: () => { mode = list.length ? 'list' : 'start'; paint(); } }, '← Volver')));
   };
   paint();
   return box;

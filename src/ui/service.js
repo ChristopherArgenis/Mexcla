@@ -9,6 +9,7 @@ import { INGREDIENTS, PROCESSES } from '../data/ingredients.js';
 import { MONTHS } from '../data/regions.js';
 import { loadSprites, stationSvg, toImg } from '../kitchen/sprites.js';
 import { chefSvg, crewLook } from './chefArt.js';
+import { profileModal } from './profile.js';
 import { ensureLook, SKINS, sleeveOf } from '../data/outfits.js';
 import { drawFirstPerson, pickStation, FP_AIM } from '../kitchen/fp3d.js';
 import { VIEW, drawKitchen, paintBackdrop, screenToTile } from '../kitchen/render.js';
@@ -212,6 +213,7 @@ export function serviceScreen(app, params) {
       canLock ? h('label.sens-row', {}, h('span', {}, 'Sensibilidad del mouse (primera persona)'),
         h('input', { type: 'range', min: '0.3', max: '2.5', step: '0.1', value: String(sens()), oninput: (e) => { s.settings.mouseSens = +e.target.value; } })) : null,
       h('p.muted', {}, 'Vista de este nivel: ', viewTag),
+      h('button.sec.pf-pause', { onclick: () => profileModal(app) }, '★ Mi perfil y trofeos'),
       soundToggles(),
       h('button.sec', { onclick: () => { togglePause(false); kitchen.finish(); } }, 'Cerrar el turno ahora (se cancelan las comandas pendientes)')));
 
@@ -330,6 +332,7 @@ export function serviceScreen(app, params) {
       res.kind = replay ? 'festivo' : kind;
       E.applyServiceResults(s, res, { replay: !!replay });
       app.lastService = { res, replay };
+      app.afterService(res);
       setTimeout(() => app.go('evaluation'), 600);
       return;
     }
