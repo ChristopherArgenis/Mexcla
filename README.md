@@ -42,7 +42,7 @@ El código ya está (`src/core/cloud.js`, cliente de Supabase en `src/vendor/`),
 
 Pasos para encenderlo:
 
-1. Crea un proyecto en Supabase y corre este SQL:
+1. Crea un proyecto en Supabase y aplica `supabase/migrations/0001_mexcla_cloud.sql` (tablas, reglas de seguridad por usuario y nombres permitidos). En resumen:
 
 ```sql
 create table profiles (id uuid primary key references auth.users on delete cascade, name text not null,
