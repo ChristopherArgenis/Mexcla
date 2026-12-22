@@ -28,7 +28,7 @@ export function profileView(app, { inGame = true } = {}) {
   if (!u) return h('p.muted', {}, 'Sin jugador.');
   const got = u.trophies || {};
   const st = u.stats || {};
-  const isG = u.provider === 'google';
+  const isG = u.provider === 'cloud';
   const earned = TROPHIES.filter((t) => got[t.id]);
   const starTotal = earned.reduce((t, x) => t + x.stars, 0);
   const tile = (label, value) => h('div.pf-stat', {}, h('b', {}, value), h('small', {}, label));
@@ -38,7 +38,7 @@ export function profileView(app, { inGame = true } = {}) {
       h('div.pf-who', {},
         h('small.lbl', {}, 'Jugador'),
         h('h2', {}, u.name),
-        isG ? chip(`Cuenta de Google · ${u.email || 'conectada'}`, 'verde') : chip('Sin cuenta · se guarda en este navegador', 'line'),
+        isG ? chip(`Con cuenta · ${u.email || 'en la nube'}`, 'verde') : chip('Sin cuenta · se guarda en este navegador', 'line'),
         h('div.pf-stats', {},
           tile('Servicios jugados', String(st.services || 0)),
           tile('Mesas servidas', String(st.tables || 0)),
