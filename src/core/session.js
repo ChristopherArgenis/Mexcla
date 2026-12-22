@@ -49,7 +49,7 @@ export function createSession(backend = localBackend()) {
     create(name) {
       if (!PLAYER_NAMES.includes(name)) throw new Error('Elige un nombre de la lista.');
       const list = session.profiles();
-      if (list.filter((p) => p.provider !== 'google').length >= MAX_PROFILES) throw new Error(`Máximo ${MAX_PROFILES} jugadores sin cuenta en este navegador.`);
+      if (list.filter((p) => p.provider !== 'cloud').length >= MAX_PROFILES) throw new Error(`Máximo ${MAX_PROFILES} jugadores sin cuenta en este navegador.`);
       if (list.some((p) => p.name === name)) throw new Error('Ese nombre ya lo usa otro jugador aquí.');
       const p = { id: uid(), name, provider: 'local', createdAt: Date.now(), trophies: {}, stats: {} };
       // La primera cuenta hereda la partida que había antes de que existieran las sesiones.
@@ -73,13 +73,13 @@ export function createSession(backend = localBackend()) {
       if (list.some((p) => p.name === name && p.id !== id)) throw new Error('Ese nombre ya lo usa otro jugador aquí.');
       backend.writeProfiles(list.map((p) => (p.id === id ? { ...p, name } : p)));
     },
-    // Jugador con cuenta de Google: su perfil local lleva el id de la nube y se sincroniza.
+    // Jugador con cuenta (correo y contraseña): su perfil local lleva el id de la nube y se sincroniza.
     linkCloud(cloudId, name, extra = {}) {
       if (!PLAYER_NAMES.includes(name)) throw new Error('Elige un nombre de la lista.');
       const id = `g_${cloudId}`;
       const list = session.profiles();
       const prev = list.find((p) => p.id === id);
-      const p = { trophies: {}, stats: {}, createdAt: Date.now(), ...prev, ...extra, id, name, provider: 'google', cloudId };
+      const p = { trophies: {}, stats: {}, createdAt: Date.now(), ...prev, ...extra, id, name, provider: 'cloud', cloudId };
       backend.writeProfiles(prev ? list.map((x) => (x.id === id ? p : x)) : [...list, p]);
       backend.setCurrent(id);
       return p;

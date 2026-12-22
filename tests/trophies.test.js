@@ -36,12 +36,12 @@ test('trofeos: se ganan al cumplir la meta difícil', () => {
   assert.deepEqual(ids(stateTrophies(s)), ['millonario', 'ni_una_tortilla']);
 });
 
-test('sesión: trofeos y estadísticas por jugador; cuenta de Google aparte del límite', () => {
+test('sesión: trofeos y estadísticas por jugador; cuenta en la nube aparte del límite', () => {
   const ses = createSession(localBackend(memStorage()));
   for (let i = 0; i < MAX_PROFILES; i++) ses.create(PLAYER_NAMES[i]);
   assert.throws(() => ses.create(PLAYER_NAMES[MAX_PROFILES]), /Máximo/);
   const g = ses.linkCloud('abc', PLAYER_NAMES[MAX_PROFILES], { email: 'x@y.z' });
-  assert.equal(g.provider, 'google');
+  assert.equal(g.provider, 'cloud');
   assert.equal(ses.user().id, 'g_abc');
   assert.equal(ses.award('dia_de_oro', { where: 'Oaxaca' }), true);
   assert.equal(ses.award('dia_de_oro', { where: 'Jalisco' }), false); // sólo la primera vez cuenta

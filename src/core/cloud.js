@@ -1,12 +1,13 @@
-// Nube con Supabase: entrar con Google y guardar perfil, trofeos y partida.
+// Nube con Supabase: cuenta con correo y contraseña; guarda perfil, trofeos y partida.
 // Si src/config.js no tiene URL y clave, todo esto queda apagado y el juego guarda sólo en el navegador.
 // La librería (src/vendor/supabase.js) se carga sólo cuando hace falta.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, CLOUD_HOSTS } from '../config.js';
 
 let client = null;
 let loading = null;
 
-export const cloudAvailable = () => !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+export const cloudAvailable = () => !!(SUPABASE_URL && SUPABASE_ANON_KEY)
+  && typeof location !== 'undefined' && CLOUD_HOSTS.includes(location.hostname);
 
 function loadLib() {
   if (globalThis.supabase?.createClient) return Promise.resolve(globalThis.supabase);
@@ -21,28 +22,48 @@ function loadLib() {
   return loading;
 }
 
-// Crea el cliente y termina el regreso de Google si venimos de ahí. Devuelve el usuario o null.
+// Crea el cliente y recupera la sesión guardada. Devuelve el usuario o null.
 export async function cloudInit() {
   if (!cloudAvailable()) return null;
   if (!client) {
     const lib = await loadLib();
     client = lib.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true, autoRefreshToken: true },
+      auth: { persistSession: true, detectSessionInUrl: false, autoRefreshToken: true },
     });
   }
   const { data } = await client.auth.getSession();
-  // Limpia el ?code= de la barra de direcciones después de volver de Google.
-  if (location.search.includes('code=')) history.replaceState(null, '', location.pathname + location.hash);
   return data.session?.user || null;
 }
 
-export async function signInWithGoogle() {
+// Errores de Supabase en palabras de la fonda.
+function friendly(error) {
+  const m = (error?.message || '').toLowerCase();
+  if (m.includes('invalid login')) return 'Correo o contraseña incorrectos.';
+  if (m.includes('already registered') || m.includes('already been registered')) return 'Ese correo ya tiene cuenta: usa "Ya tengo cuenta".';
+  if (m.includes('password')) return 'La contraseña debe tener al menos 6 caracteres.';
+  if (m.includes('email') && (m.includes('invalid') || m.includes('valid'))) return 'Ese correo no parece válido.';
+  if (m.includes('rate') || m.includes('too many')) return 'Demasiados intentos. Espera un minuto y vuelve a intentar.';
+  if (m.includes('not confirmed')) return 'Falta confirmar el correo de esa cuenta.';
+  if (m.includes('fetch') || m.includes('network')) return 'Sin conexión con la nube. Revisa tu internet.';
+  return error?.message || 'No se pudo conectar con la nube.';
+}
+
+// Crear cuenta o entrar con correo y contraseña. Devuelve el usuario.
+export async function signUpEmail(email, password) {
   if (!client) await cloudInit();
-  const { error } = await client.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } },
-  });
-  if (error) throw error;
+  const { data, error } = await client.auth.signUp({ email, password });
+  if (error) throw new Error(friendly(error));
+  if (data.session) return data.user;
+  // Sin sesión: o el proyecto pide confirmar el correo, o el correo ya existía.
+  try { return await signInEmail(email, password); } catch {
+    throw new Error('Revisa tu correo para confirmar la cuenta y luego entra con "Ya tengo cuenta".');
+  }
+}
+export async function signInEmail(email, password) {
+  if (!client) await cloudInit();
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(friendly(error));
+  return data.user;
 }
 
 export async function cloudSignOut() { if (client) await client.auth.signOut(); }

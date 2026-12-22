@@ -39,22 +39,31 @@ export const app = {
     } catch { return null; }
   },
   hasSave() { return !!this.session.readSave(); },
-  // ───── Nube (Supabase): sólo para jugadores que entraron con Google ─────
+  // ───── Nube (Supabase): sólo para jugadores con cuenta (correo y contraseña) ─────
   cloudUser: null,
-  cloudPending: null, // usuario de Google que todavía no elige su nombre
+  cloudPending: null, // cuenta nueva que todavía no elige su nombre de chef
   cloudError: null,
   async startCloud() {
     if (!Cloud.cloudAvailable()) return;
     try {
       const user = await Cloud.cloudInit();
-      this.cloudUser = user;
-      if (!user) return;
-      const remote = await Cloud.getProfile(user.id);
-      if (!remote) { this.cloudPending = user; this.session.signOut(); this.go('title'); return; }
-      this.session.linkCloud(user.id, remote.name, { email: user.email, trophies: remote.trophies || {}, stats: remote.stats || {} });
-      await this.pullCloudSave();
-      if (this.screen === 'title') this.go('title');
+      if (user) await this.enterCloud(user);
     } catch (e) { this.cloudError = e.message || String(e); if (this.screen === 'title') this.go('title'); }
+  },
+  // Ya hay usuario de Supabase: si tiene perfil se carga su partida; si es nuevo, elige nombre.
+  async enterCloud(user) {
+    this.cloudUser = user;
+    this.cloudError = null;
+    const remote = await Cloud.getProfile(user.id);
+    if (!remote) { this.cloudPending = user; this.session.signOut(); this.go('title'); return; }
+    this.session.linkCloud(user.id, remote.name, { email: user.email, trophies: remote.trophies || {}, stats: remote.stats || {} });
+    await this.pullCloudSave();
+    if (this.screen === 'title') this.go('title');
+  },
+  // Crear cuenta ('signup') o entrar ('login') desde la pantalla de inicio.
+  async cloudAuth(kind, email, password) {
+    const user = kind === 'signup' ? await Cloud.signUpEmail(email, password) : await Cloud.signInEmail(email, password);
+    await this.enterCloud(user);
   },
   async registerCloud(name) {
     const user = this.cloudPending;
@@ -66,14 +75,14 @@ export const app = {
   },
   async pullCloudSave() {
     const u = this.session.user();
-    if (u?.provider !== 'google') return;
+    if (u?.provider !== 'cloud') return;
     const remote = await Cloud.pullSave(u.cloudId);
     if (remote && remote.at > (u.savedAt || 0)) { this.session.backend.writeSave(u.id, remote.json); this.session.updateProfile(u.id, { savedAt: remote.at }); }
   },
   pushTimer: 0,
   queueCloudPush() {
     const u = this.session.user();
-    if (u?.provider !== 'google' || !this.cloudUser) return;
+    if (u?.provider !== 'cloud' || !this.cloudUser) return;
     clearTimeout(this.pushTimer);
     this.pushTimer = setTimeout(() => {
       const json = this.session.readSave();
@@ -82,7 +91,6 @@ export const app = {
       Cloud.putProfile({ id: cur.cloudId, name: cur.name, trophies: cur.trophies, stats: cur.stats }).catch(() => {});
     }, 3000);
   },
-  signInGoogle() { return Cloud.signInWithGoogle(); },
 
   // ───── Trofeos y estadísticas de carrera (sólo recuerdo, no dan ventajas) ─────
   awardTrophies(list) {
@@ -111,14 +119,14 @@ export const app = {
   clearSave() {
     const u = this.session.user();
     this.session.clearSave();
-    if (u?.provider === 'google' && this.cloudUser) Cloud.deleteSave(u.cloudId).catch(() => {});
+    if (u?.provider === 'cloud' && this.cloudUser) Cloud.deleteSave(u.cloudId).catch(() => {});
   },
   // Cambiar de jugador: se cierra la partida en curso y se vuelve al inicio.
   switchPlayer(id = null) {
     this.save();
     this.state = null;
     const was = this.session.user();
-    if (was?.provider === 'google' && !id) Cloud.cloudSignOut().catch(() => {});
+    if (was?.provider === 'cloud' && !id) { this.cloudUser = null; Cloud.cloudSignOut().catch(() => {}); }
     if (id) this.session.signIn(id); else this.session.signOut();
     this.go('title');
   },

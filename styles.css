@@ -1041,9 +1041,15 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .tt-who-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tt-btn.tt-btn-s { font-size: 22px; padding: 10px 20px; }
 .tt-btn:disabled { opacity: .5; cursor: not-allowed; }
-.tt-google { display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 20px; font-size: 18px; font-weight: 900; background: #fff; color: #1f1f1f; border: 2px solid #dadce0; border-radius: 999px; box-shadow: 0 4px 0 rgba(13, 26, 64, .35); }
-.tt-google span { display: inline-flex; }
-.tt-google:disabled { opacity: .55; cursor: not-allowed; }
+.tt-acc { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 18px; font-size: 17px; font-weight: 900; flex: 1; }
+.tt-acc span { display: inline-flex; }
+.tt-acc:disabled { opacity: .55; cursor: not-allowed; }
+.tt-form { display: flex; flex-direction: column; gap: 10px; }
+.tt-form label { display: flex; flex-direction: column; gap: 4px; }
+.tt-form label span { font-size: 12px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: var(--azul-osc); }
+.tt-form input { font: inherit; font-size: 17px; font-weight: 700; padding: 10px 12px; border: 2px solid var(--azul-osc); border-radius: 12px; background: #fff; color: var(--azul-osc); }
+.tt-form input:focus { outline: 3px solid #f2c14e; outline-offset: 1px; }
+.tt-switch { background: none; border: 0; box-shadow: none; padding: 2px 0; color: var(--rosa, #e4007c); font-weight: 900; text-decoration: underline; align-self: flex-start; }
 .tt-or { display: flex; align-items: center; gap: 10px; color: #5a6380; font-weight: 800; font-size: 13px; }
 .tt-or::before, .tt-or::after { content: ""; flex: 1; height: 2px; background: #e3d6bf; }
 .tt-who-back { align-self: flex-start; background: none; border: 0; box-shadow: none; color: #5a6380; font-weight: 800; padding: 2px 0; }

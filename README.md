@@ -30,37 +30,21 @@ Flujo de un platillo: caja de insumo → estación(es) de proceso → plato con 
 
 **Ritmo de la cocina:** máximo 4 comandas en marcha a la vez los primeros tres meses (5 después); si la cocina está llena, el comandero no deja recibir más. El comandero y la ventanilla están separados por dos barras, y la ventanilla tiene dos espacios para entregar.
 
-**Jugadores:** al abrir el juego eliges quién va a cocinar o creas un jugador. Hay dos caminos: *Registrarme o entrar con Google* (la partida y los trofeos se guardan en la nube y sigues desde cualquier compu) o *Jugar sin cuenta* (sólo en este navegador, hasta 4 jugadores). En los dos el nombre se elige de una lista (sin nombres libres, para evitar nombres raros). La partida de antes de las sesiones pasa al primer jugador que se cree.
+**Jugadores:** al abrir el juego eliges quién va a cocinar o creas un jugador. Hay dos caminos: *Crear cuenta / Ya tengo cuenta* con correo y contraseña (la partida y los trofeos se guardan en la nube y sigues desde cualquier compu) o *Jugar sin cuenta* (sólo en este navegador, hasta 4 jugadores). En los dos el nombre se elige de una lista (sin nombres libres, para evitar nombres raros). La partida de antes de las sesiones pasa al primer jugador que se cree.
 
 **Tu cuadrilla:** en *Cuadrilla → Personalizar* se hace en dos pasos: primero el nombre (de una lista) y luego el look y la especialidad: color del mandil, piel, cabello y *Cuchillo veloz* (corta 1.25x), *Mano de metate* (muele 1.25x), *Pies ligeros* (camina 1.12x) o *Manos cuidadosas* (35% menos descuidos). Dos cocineros no pueden compartir nombre ni color.
 
 **Mi perfil y trofeos:** en la oficina (*Tú → Mi perfil*) y en la pausa del servicio (*★ Mi perfil y trofeos*) ves tus servicios jugados, mesas servidas, mejor día y tus trofeos. Son 10 metas muy difíciles de 3 a 5 estrellas (un día de $3,000, un domingo perfecto, reputación 95, toda la cuadrilla de Chef, un año sin números rojos, 10 estados, el millón…). Al lograr una sale una celebración. Son sólo un recuerdo: **no dan ninguna ventaja** en el juego. Se guardan por jugador, no por partida: una partida nueva no los borra.
 
-## Entrar con Google (Supabase)
+## Cuentas y guardado en la nube (Supabase)
 
-El código ya está (`src/core/cloud.js`, cliente de Supabase en `src/vendor/`), pero se activa sólo cuando `src/config.js` tiene la URL y la *anon key* del proyecto. Mientras estén vacías, el botón de Google aparece desactivado y todo se guarda en el navegador.
+Las cuentas son de **correo y contraseña** con el Auth de Supabase (sin Google ni redirecciones). El proyecto **Mexcla** (organización *Mexcla's Game*) ya tiene las tablas y reglas de `supabase/migrations/0001_mexcla_cloud.sql`, y `src/config.js` trae su URL y clave publicable.
 
-Pasos para encenderlo:
+- **Con cuenta:** partida, trofeos y estadísticas se guardan en la nube (y una copia en el navegador). Al entrar desde otra compu se usa la partida más reciente.
+- **Sin cuenta:** todo queda sólo en el navegador.
+- La nube se enciende sólo en los dominios de `CLOUD_HOSTS` (GitHub Pages y localhost); en otros lugares, como un artefacto de claude.ai, se juega sin cuenta.
 
-1. Crea un proyecto en Supabase y corre este SQL:
-
-```sql
-create table profiles (id uuid primary key references auth.users on delete cascade, name text not null,
-  trophies jsonb not null default '{}', stats jsonb not null default '{}', created_at timestamptz default now());
-create table saves (user_id uuid references auth.users on delete cascade, slot text default 'main', data jsonb not null,
-  updated_at timestamptz default now(), primary key (user_id, slot));
-alter table profiles enable row level security;
-alter table saves enable row level security;
-create policy "own profile" on profiles for all using (auth.uid() = id) with check (auth.uid() = id);
-create policy "own saves" on saves for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-```
-
-2. En Google Cloud Console crea un *OAuth client ID* (aplicación web) con la URI de redirección autorizada `https://<tu-proyecto>.supabase.co/auth/v1/callback`.
-3. En Supabase → Authentication → Providers → Google pega el *Client ID* y el *Client secret*.
-4. En Supabase → Authentication → URL Configuration pon como *Site URL* y *Redirect URL* el dominio donde vive el juego (con GitHub Pages: `https://christopherargenis.github.io/Mexcla/`).
-5. Llena `SUPABASE_URL` y `SUPABASE_ANON_KEY` en `src/config.js` (la anon key es pública por diseño; la seguridad la dan las políticas RLS).
-
-Importante: el inicio de sesión con Google redirige la página, así que el juego tiene que estar en su propio dominio (GitHub Pages, Netlify, Vercel…). Dentro de un artefacto de claude.ai no funciona; ahí se juega sin cuenta.
+Un solo ajuste en el panel de Supabase: *Authentication → Sign In / Providers → Email*, apagar **Confirm email**. Así las cuentas se crean al instante y Supabase no manda correos (su correo gratis sólo permite unos pocos por hora).
 
 ## Publicar en GitHub Pages
 
