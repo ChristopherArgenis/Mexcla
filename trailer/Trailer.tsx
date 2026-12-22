@@ -256,8 +256,8 @@ const Cierre: React.FC = () => {
         })}
       </div>
       <div style={{ position: "absolute", top: 540, left: ZONA.izq, width: ZONA.der - ZONA.izq, display: "flex", justifyContent: "center", transform: `scale(${tag})` }}>
-        <div style={{ background: AMARILLO, color: TINTA, fontFamily: LILITA, fontSize: 64, padding: "10px 30px", borderRadius: 18, border: `6px solid ${TINTA}`, boxShadow: `0 8px 0 ${TINTA}`, transform: "rotate(-3deg)" }}>
-          Llega el 1 de enero
+        <div style={{ background: AMARILLO, color: TINTA, fontFamily: LILITA, fontSize: 58, padding: "10px 28px", borderRadius: 18, border: `6px solid ${TINTA}`, boxShadow: `0 8px 0 ${TINTA}`, transform: "rotate(-3deg)", whiteSpace: "nowrap" }}>
+          Llega el 25 de diciembre
         </div>
       </div>
       <div style={{ position: "absolute", top: 700, left: ZONA.izq, width: ZONA.der - ZONA.izq, display: "flex", flexDirection: "column", alignItems: "center", gap: 16, transform: `scale(${qr})` }}>
@@ -307,7 +307,7 @@ export const MexclaTrailer: React.FC = () => {
         </Sequence>
       ))}
       {/* Calcomanías por escena */}
-      <Sequence from={0} durationInFrames={f(2.68)} layout="none"><Sticker text="¡Llega el 1 de enero!" x={430} y={1200} color={ROSA} rot={-5} at={4} size={50} /></Sequence>
+      <Sequence from={0} durationInFrames={f(2.68)} layout="none"><Sticker text="¡Llega el 25 de diciembre!" x={300} y={1200} color={ROSA} rot={-5} at={4} size={48} /></Sequence>
       <Sequence from={f(2.68)} durationInFrames={f(3.1)} layout="none"><Sticker text="33 estados" x={90} y={1200} color="#2fa84f" rot={4} at={20} /></Sequence>
       <Sequence from={f(8.7)} durationInFrames={f(1.86)} layout="none"><Sticker text="99 platillos" x={560} y={1200} color="#f28c28" rot={-4} at={8} /></Sequence>
       <Sequence from={f(10.56)} durationInFrames={f(3.24)} layout="none"><Tache x={CARD.x + CARD.w / 2} y={CARD.y + CARD.h / 2 + 10} at={f(1.6)} /><Sticker text="¿Y la salsa?" x={560} y={1190} color={AZUL} rot={5} at={f(2.2)} /></Sequence>
