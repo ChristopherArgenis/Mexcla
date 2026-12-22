@@ -268,7 +268,7 @@ const Cierre: React.FC = () => {
           christopherargenis.github.io/Mexcla
         </div>
         <div style={{ fontFamily: NUNITO, fontWeight: 800, fontSize: 32, color: AMARILLO }}>
-          Gratis, en tu navegador
+          Gratis, en el navegador de tu PC o laptop
         </div>
       </div>
     </AbsoluteFill>
