@@ -11,7 +11,7 @@ import { loadSprites, stationSvg, toImg } from '../kitchen/sprites.js';
 import { chefSvg, crewLook } from './chefArt.js';
 import { profileModal } from './profile.js';
 import { ensureLook, SKINS, HAIRS, sleeveOf } from '../data/outfits.js';
-import { drawFirstPerson, pickStation, FP_AIM } from '../kitchen/fp3d.js';
+import { drawFirstPerson, drawFirstPersonOver3D, pickStation, FP_AIM, FP3D_AIM } from '../kitchen/fp3d.js';
 import { VIEW, drawKitchen, paintBackdrop, screenToTile } from '../kitchen/render.js';
 import { KitchenFx } from '../kitchen/fx.js';
 import { ingSvg, dishArt } from './art.js';
@@ -108,14 +108,15 @@ export function serviceScreen(app, params) {
       canvas.before(view3d.canvas);
     }).catch((err) => { console.error('Sin gráficos 3D:', err); s.settings.gfx = '2d'; }).finally(() => { loading3d = false; syncGfx(); });
   };
-  const use3d = () => !!view3d && want3d() && pov === 'top';
+  const on3d = () => !!view3d && want3d();
+  const use3d = () => on3d() && pov === 'top';
   const syncGfx = () => {
-    if (view3d) view3d.canvas.style.display = use3d() ? '' : 'none';
+    if (view3d) view3d.canvas.style.display = on3d() ? '' : 'none';
     gfxBtns.forEach(([v, b]) => b.classList.toggle('on', s.settings.gfx === v));
-    canvas.classList.toggle('over3d', use3d());
+    canvas.classList.toggle('over3d', on3d());
   };
   const gfxBtns = [];
-  const makeGfxRow = () => h('div.gfx-row', {}, h('small', {}, 'Gráficos de la vista desde arriba'),
+  const makeGfxRow = () => h('div.gfx-row', {}, h('small', {}, 'Gráficos de la cocina'),
     ...[['3d', 'Nuevos (3D)'], ['2d', 'Clásicos']].map(([v, label]) => {
       const b = h('button', { disabled: v === '3d' && !hasGL, onclick: () => { s.settings.gfx = v; load3d(); syncGfx(); app.save(); } }, label);
       gfxBtns.push([v, b]);
@@ -129,6 +130,7 @@ export function serviceScreen(app, params) {
   const POVS = () => ['top', ...kitchen.agents.map((_, i) => `fp${i}`)];
   let pov = POVS().includes(s.settings.pov) ? s.settings.pov : 'top';
   let fpView = null;
+  const fpPick = (lx, ly) => (fpView?.pick3d && view3d ? view3d.stationAtScreen(lx, ly) : pickStation(fpView, lx, ly));
   const povName = (v) => {
     if (v === 'top') return 'Desde arriba';
     const ag = kitchen.agents[Number(v.slice(2))];
@@ -212,9 +214,9 @@ export function serviceScreen(app, params) {
       let x, y;
       if (l.cust) {
         // El cliente habla sobre su cabeza; si ya se fue, en el último lugar donde estuvo.
-        const now = pov === 'top' ? (use3d() ? kitchen.custProj3d : kitchen.custPos2d)?.get(l.cust) : null;
+        const now = on3d() ? kitchen.custProj3d?.get(l.cust) : pov === 'top' ? kitchen.custPos2d?.get(l.cust) : null;
         if (now) custLast.set(l.cust, now);
-        const p = pov === 'top' ? custLast.get(l.cust) : null;
+        const p = pov === 'top' || on3d() ? custLast.get(l.cust) : null;
         node.style.display = p ? '' : 'none';
         if (!p) continue;
         x = p.x; y = p.y;
@@ -298,7 +300,7 @@ export function serviceScreen(app, params) {
     const [lx, ly] = logical(e);
     if (pov === 'top') { input.click = use3d() ? view3d.pick(lx, ly) : screenToTile(kitchen, lx, ly); return; }
     if (locked()) {
-      if (e.button === 2) { const st = pickStation(fpView, FP_AIM.x, FP_AIM.y); if (st) input.click = { x: st.x + 0.5, y: st.y + 0.5 }; }
+      if (e.button === 2) { const st = fpPick(on3d() ? FP3D_AIM.x : FP_AIM.x, on3d() ? FP3D_AIM.y : FP_AIM.y); if (st) input.click = { x: st.x + 0.5, y: st.y + 0.5 }; }
       else input.interact = true;
       return;
     }
@@ -326,7 +328,7 @@ export function serviceScreen(app, params) {
   document.addEventListener('pointerlockchange', onLock);
   const endDrag = () => {
     if (drag && drag.moved < 8) {
-      const st = pickStation(fpView, drag.lx, drag.ly);
+      const st = fpPick(drag.lx, drag.ly);
       if (st) input.click = { x: st.x + 0.5, y: st.y + 0.5 };
     }
     drag = null;
@@ -371,9 +373,11 @@ export function serviceScreen(app, params) {
     // Un error de dibujo pierde ese cuadro, pero no congela la cocina.
     try {
       kitchen.visual.update(kitchen, dt);
+      const fpOpts = () => ({ look: handLook.get(kitchen.ctrl), locked: locked(), hint: locked() ? (kitchen.time - lockedAtK < 10 ? 'Mouse mirar · WASD moverte · clic acción · clic der. ir a la estación · Esc pausa' : null) : canLock ? 'Haz clic para mirar con el mouse · W avanzar · A/D girar · E acción' : 'W avanzar · A/D girar · arrastra para mirar · E acción' });
       if (use3d()) { view3d.render(dt); overlay3d(kitchen, ctx, view3d); }
+      else if (on3d()) { view3d.render(dt, { fp: kitchen.ctrl }); fpView = drawFirstPersonOver3D(kitchen, ctx, sprites, view3d, fpOpts()); }
       else if (pov === 'top') drawKitchen(kitchen, ctx, sprites, backdrop);
-      else fpView = drawFirstPerson(kitchen, ctx, sprites, { look: handLook.get(kitchen.ctrl), locked: locked(), hint: locked() ? (kitchen.time - lockedAtK < 10 ? 'Mouse mirar · WASD moverte · clic acción · clic der. ir a la estación · Esc pausa' : null) : canLock ? 'Haz clic para mirar con el mouse · W avanzar · A/D girar · E acción' : 'W avanzar · A/D girar · arrastra para mirar · E acción' });
+      else fpView = drawFirstPerson(kitchen, ctx, sprites, fpOpts());
     } catch (err) {
       if (!drawErr) { drawErr = true; console.error('Error al dibujar la cocina:', err); }
     }

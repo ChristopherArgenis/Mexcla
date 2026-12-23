@@ -145,7 +145,8 @@ export function createKitchen3D(k, { looks }) {
   canvas.className = 'kcanvas3d';
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#cbb48c');
+  const bgTop = new THREE.Color('#cbb48c');
+  scene.background = bgTop;
   const disposables = [];
   function add(geo, mat, x, y, z, o = {}) {
     const m = new THREE.Mesh(geo, mat);
@@ -233,7 +234,7 @@ export function createKitchen3D(k, { looks }) {
   const glows = new Map(); // estación → luz/brasa que se enciende al cocinar
   const stationGroups = new Map();
   for (const st of k.stations) {
-    const g = new THREE.Group(); g.position.set(st.x + 0.5, 0, st.y + 0.5); scene.add(g); stationGroups.set(st, g);
+    const g = new THREE.Group(); g.position.set(st.x + 0.5, 0, st.y + 0.5); g.userData.st = st; scene.add(g); stationGroups.set(st, g);
     const base = (mat = woodMat, top = tileMat) => { add(RB(0.98, TOP - 0.06, 0.98, 0.04), mat, 0, (TOP - 0.06) / 2, 0, { to: g }); add(RB(1, 0.07, 1, 0.02), top, 0, TOP - 0.035, 0, { to: g }); };
     const deco = (x0, z0) => (st.x * 7 + st.y * 13) % 5 === x0 + z0;
     switch (st.kind) {
@@ -359,6 +360,28 @@ export function createKitchen3D(k, { looks }) {
     }
   }
 
+  // ── Alrededor de la plaza (sólo se ve en primera persona): cielo y fachadas de colores.
+  const sky = tex(4, 256, (g2, w2, h2) => { const gr = g2.createLinearGradient(0, 0, 0, h2); gr.addColorStop(0, '#5fa8e8'); gr.addColorStop(0.55, '#a9d4f2'); gr.addColorStop(1, '#ffe2b8'); g2.fillStyle = gr; g2.fillRect(0, 0, w2, h2); });
+  sky.wrapS = sky.wrapT = THREE.ClampToEdgeWrapping;
+  const town = new THREE.Group(); town.visible = false; scene.add(town);
+  const FACADE = ['#e4007c', '#f2c14e', '#1fb5c9', '#2fa84f', '#f28c28', '#9b5de5', '#ff7ab8', '#7fb2ff'];
+  const facadeTex = FACADE.map((col, i) => tex(256, 256, (g2, w2, h2) => {
+    g2.fillStyle = col; g2.fillRect(0, 0, w2, h2);
+    g2.fillStyle = 'rgba(255,255,255,.85)'; g2.fillRect(0, 0, w2, 18); g2.fillRect(0, h2 - 26, w2, 26);
+    g2.fillStyle = '#6b3e1f';
+    if (i % 2) { g2.fillRect(96, 150, 64, 106); } else { g2.beginPath(); g2.moveTo(90, 256); g2.lineTo(90, 170); g2.arc(128, 170, 38, Math.PI, 0); g2.lineTo(166, 256); g2.fill(); }
+    for (const x of [28, 188]) { g2.fillStyle = '#fff6e6'; g2.fillRect(x - 6, 60, 52, 72); g2.fillStyle = '#2b3a67'; g2.fillRect(x, 66, 40, 60); g2.fillStyle = '#3f8a3a'; g2.fillRect(x - 8, 128, 56, 10); g2.fillStyle = '#e4007c'; for (let f = 0; f < 4; f++) g2.fillRect(x - 4 + f * 14, 122, 6, 6); }
+  }));
+  let hi = 0;
+  const house = (x, z, w, ry) => {
+    const hgt = 3 + (hi * 7 % 3) * 0.6;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, 1.2), new THREE.MeshStandardMaterial({ map: facadeTex[hi % FACADE.length], roughness: 0.9 }));
+    m.position.set(x, hgt / 2, z); m.rotation.y = ry; town.add(m); disposables.push(m.geometry); hi++;
+  };
+  for (let x = -7; x < W + 8; x += 3.1) house(x, H + 5, 3, Math.PI);
+  for (let x = -7; x < W + 8; x += 3.1) house(x, -3.5, 3, 0);
+  for (let z = -2; z < H + 5; z += 3.1) { house(-5, z, 3, Math.PI / 2); house(W + 5, z, 3, -Math.PI / 2); }
+
   // ── Luces: cielo cálido, sol con sombras suaves
   scene.add(new THREE.HemisphereLight('#fff2d6', '#6a5a8a', 1.0));
   const sun = new THREE.DirectionalLight('#ffe2b0', 2.1);
@@ -472,10 +495,32 @@ export function createKitchen3D(k, { looks }) {
   cam.position.set(W / 2, 19.5, H + 6.2);
   cam.lookAt(W / 2, 0, H / 2 + 1.05);
 
+  // Primera persona: los ojos de quien controlas (≈ 62° de campo vertical, como la vista en primera persona clásica).
+  const fpCam = new THREE.PerspectiveCamera(62, VIEW.CW / VIEW.CH, 0.05, 80);
+  const FP_EYE = 1.42, FP_PITCH = 0.27, FP_BACK = 0.2;
+  let fpAgent = null;
+  const aimCam = () => (fpAgent ? fpCam : cam);
+  const placeFp = (a, t) => {
+    const yaw = a.yaw ?? Math.atan2(a.fy, a.fx);
+    const pitch = FP_PITCH + (a.pitch || 0);
+    const bob = a.path && a.path.length ? Math.sin(t * 11) * 0.03 : 0;
+    const cx = Math.cos(yaw), cz = Math.sin(yaw);
+    fpCam.position.set(a.x - cx * FP_BACK, FP_EYE + bob, a.y - cz * FP_BACK);
+    fpCam.lookAt(fpCam.position.x + cx * Math.cos(pitch), fpCam.position.y - Math.sin(pitch), fpCam.position.z + cz * Math.cos(pitch));
+  };
+
   let w0 = 0, h0 = 0;
   const v3 = new THREE.Vector3();
   // Mundo → lienzo lógico (las mismas coordenadas que usan render.js y los globos de diálogo).
-  const project = (x, y, z) => { v3.set(x, y, z).project(cam); return { x: (v3.x + 1) / 2 * VIEW.CW, y: (1 - v3.y) / 2 * VIEW.CH }; };
+  // behind = true si el punto queda detrás de la cámara (no se dibuja).
+  const project = (x, y, z) => { v3.set(x, y, z).project(aimCam()); return { x: (v3.x + 1) / 2 * VIEW.CW, y: (1 - v3.y) / 2 * VIEW.CH, behind: v3.z > 1 }; };
+  // Estación bajo un punto del lienzo (primera persona): la primera pieza que toca el rayo.
+  const stationAtScreen = (lx, ly) => {
+    ray.setFromCamera(new THREE.Vector2(lx / VIEW.CW * 2 - 1, 1 - ly / VIEW.CH * 2), aimCam());
+    const hits = ray.intersectObjects([...stationGroups.values()], true);
+    for (const h of hits) { let o = h.object; while (o && !o.userData.st) o = o.parent; if (o && h.distance < 9) return o.userData.st; }
+    return null;
+  };
   const ray = new THREE.Raycaster();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   // Lienzo lógico → casilla: primero contra la cubierta de las barras, si no, contra el piso.
@@ -498,7 +543,8 @@ export function createKitchen3D(k, { looks }) {
     if (tier === 3) renderer.setPixelRatio(0.75);
     w0 = 0;
   };
-  function render(dt) {
+  function render(dt, opts = {}) {
+    fpAgent = opts.fp || null;
     const now = performance.now(), fdt = (now - lastNow) / 1000; lastNow = now;
     if (fdt < 0.5 && tier < 3) { slow = fdt > 1 / 40 ? slow + fdt : Math.max(0, slow - fdt * 0.5); if (slow > 2) { slow = 0; lower(); } }
     const rect = canvas.getBoundingClientRect();
@@ -550,6 +596,8 @@ export function createKitchen3D(k, { looks }) {
     // Cocineros
     for (const a of k.agents) {
       const c = chefs.get(a);
+      c.g.visible = c.ring.visible = a !== fpAgent;
+      if (a === fpAgent) continue;
       const moving = a.path && a.path.length;
       const bob = a.working ? Math.abs(Math.sin(t * 16)) * 0.03 : moving ? Math.abs(Math.sin(t * 12)) * 0.05 : 0;
       c.g.position.set(a.x, bob, a.y);
@@ -604,7 +652,10 @@ export function createKitchen3D(k, { looks }) {
 
     for (let i = sprN; i < sprPool.length; i++) sprPool[i].visible = false;
     for (let i = plateN; i < platePool.length; i++) platePool[i].visible = false;
-    renderer.render(scene, cam);
+    if (fpAgent) placeFp(fpAgent, t);
+    town.visible = !!fpAgent;
+    scene.background = fpAgent ? sky : bgTop;
+    renderer.render(scene, aimCam());
   }
 
   function drawItem(it, x, y, z, s) {
@@ -621,7 +672,7 @@ export function createKitchen3D(k, { looks }) {
   }
 
   return {
-    canvas, render, project, pick, TOP,
+    canvas, render, project, pick, stationAtScreen, TOP,
     dispose() {
       renderer.dispose();
       disposables.forEach((g) => g.dispose());

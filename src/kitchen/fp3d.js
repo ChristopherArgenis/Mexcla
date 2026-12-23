@@ -690,6 +690,14 @@ export function drawFirstPerson(k, ctx, S, opts = {}) {
     ctx.globalAlpha = 1;
   }
 
+  hud(ctx, k, a, S, opts, focus, CX, CY);
+  ctx.restore();
+  k.fpProj = proj;
+  return { picks };
+}
+
+// Lo que va encima de la vista en primera persona (clásica o 3D): manos, mira, acción, ayuda y minimapa.
+function hud(ctx, k, a, S, opts, focus, AX, AY) {
   const vig = ctx.createRadialGradient(CX, CH * 0.5, CH * 0.45, CX, CH * 0.5, CW * 0.72);
   vig.addColorStop(0, 'rgba(13,26,64,0)'); vig.addColorStop(1, 'rgba(13,26,64,.28)');
   ctx.fillStyle = vig; ctx.fillRect(0, 0, CW, CH);
@@ -700,11 +708,11 @@ export function drawFirstPerson(k, ctx, S, opts = {}) {
   ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
   if (focus) {
     const pr = 9 + Math.sin(k.time * 6) * 1.2;
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(13,26,64,.7)'; ctx.beginPath(); ctx.arc(CX, CY, pr, 0, Math.PI * 2); ctx.stroke();
-    ctx.lineWidth = 2.5; ctx.strokeStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(CX, CY, pr, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(13,26,64,.7)'; ctx.beginPath(); ctx.arc(AX, AY, pr, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(AX, AY, pr, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.fillStyle = focus ? '#f2c14e' : 'rgba(255,255,255,.85)'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(CX, CY, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(AX, AY, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (focus) {
     ctx.font = '900 16px Nunito, system-ui, sans-serif';
@@ -722,9 +730,87 @@ export function drawFirstPerson(k, ctx, S, opts = {}) {
     ctx.fillStyle = '#fff'; ctx.fillText(opts.hint, CX, 24);
   }
   drawMinimap(ctx, k, a);
-  ctx.restore();
+}
+
+// Primera persona sobre la fonda en 3D (Three.js dibuja el mundo; aquí van letreros, barras y el HUD).
+// view: lo que devuelve createKitchen3D (project, TOP). La mira queda al centro del lienzo.
+export const FP3D_AIM = { x: CX, y: CH / 2 };
+export function drawFirstPersonOver3D(k, ctx, S, view, opts = {}) {
+  const a = k.ctrl;
+  const P = view.project, T = view.TOP;
+  ctx.clearRect(0, 0, CW, CH);
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const ex = a.x, ey = a.y;
+  // Tamaño del letrero según la distancia (cerca más grande).
+  const sz = (d) => Math.max(9, Math.min(15, 22 / Math.max(1, d)));
+  const focus = k.focusStation(a);
+  for (const st of k.stations) {
+    const cx = st.x + 0.5, cz = st.y + 0.5, d = Math.hypot(cx - ex, cz - ey);
+    if (d > 7.5) continue;
+    if (st.kind === 'crate' && (d < 4 || st === focus)) {
+      const p = P(cx, T + 0.95, cz);
+      if (!p.behind) { const n = k.portions(st.ing); tag(ctx, n === 0 ? 'AGOTADO' : `${INGREDIENTS[st.ing].n} ×${n}`, p.x, p.y, n === 0 ? '#d62839' : n < 5 ? '#f28c28' : INK, sz(d)); }
+    } else if (st.kind === 'plate' && st.order) {
+      const o = st.order, p = P(cx, T + 0.85, cz);
+      if (!p.behind) {
+        const frac = Math.max(0, o.left / o.patience), w = 60 / Math.max(1, d * 0.6);
+        bar(ctx, p.x - w / 2, p.y + 10, w, Math.max(5, w / 7), frac, frac > 0.5 ? '#2fa84f' : frac > 0.25 ? '#f28c28' : '#d62839');
+        tag(ctx, `#${o.id}`, p.x, p.y - 4, o.comps.every((c) => c.filled) ? '#2fa84f' : '#e4007c', sz(d));
+      }
+    } else if (st.kind === 'register' && !a.isBot && k.callingOrders().length) {
+      const p = P(cx, T + 0.8, cz);
+      if (!p.behind) tag(ctx, `¡${k.callingOrders().length} por ordenar!`, p.x, p.y, '#d62839', sz(d));
+    }
+    if (st.item && !st.item.plate) {
+      const proc = k.stationProc(st.kind);
+      if (proc && (k.canProcess(st.item, proc) || st.item.hot === proc)) {
+        const Pr = PROCESSES[proc];
+        let frac, col;
+        if (st.item.hot === proc) { frac = st.item.over / Pr.burn; col = frac > 0.6 ? '#d62839' : '#f28c28'; } else { frac = st.item.prog / Pr.t; col = '#2fa84f'; }
+        const p = P(cx, T + 0.8, cz);
+        if (!p.behind) { const w = 64 / Math.max(1, d * 0.6); bar(ctx, p.x - w / 2, p.y, w, Math.max(5, w / 6), frac, col); }
+      }
+    }
+  }
+  // Compañeros: nombre y si están trabajando.
+  const proj = new Map();
+  for (const g of k.agents) {
+    if (g === a) continue;
+    const d = Math.hypot(g.x - ex, g.y - ey);
+    const head = P(g.x, 1.75, g.y);
+    if (head.behind) continue;
+    if (d < 10) tag(ctx, g.name, head.x, head.y, g.color, sz(d));
+    if (g.working) { ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 3; const s0 = k.time * 8; ctx.beginPath(); ctx.arc(head.x + 26, head.y, 6, s0, s0 + Math.PI * 1.3); ctx.stroke(); }
+    proj.set(g, { x: head.x, y: head.y - 12 });
+  }
   k.fpProj = proj;
-  return { picks };
+  // Clientes: lo que quieren y su paciencia.
+  const custProj = new Map();
+  for (const { o, x, calling } of k.custPos3d || []) {
+    const p = P(x, 1.4, H + 0.55);
+    if (p.behind) continue;
+    const d = Math.hypot(x - ex, H + 0.55 - ey);
+    custProj.set(o, { x: p.x, y: p.y - 18 });
+    const frac = calling ? Math.max(0, o.callLeft / o.callPatience) : Math.max(0, o.left / o.patience);
+    tag(ctx, calling ? '¡Quiero ordenar!' : `#${o.id}`, p.x, p.y, calling ? '#f28c28' : '#e4007c', sz(d));
+    const w = 50 / Math.max(1, d * 0.5);
+    bar(ctx, p.x - w / 2, p.y + 12, w, Math.max(4, w / 8), frac, frac > 0.5 ? '#2fa84f' : frac > 0.25 ? '#f28c28' : '#d62839');
+  }
+  k.custProj3d = custProj;
+  // Textos que flotan (¡Listo!, avisos).
+  for (const f of k.fx) {
+    const p = P(f.x, T + 0.5 + (1.4 - f.life) * 0.45, (f.y0 ?? f.y));
+    if (p.behind) continue;
+    ctx.globalAlpha = Math.min(1, f.life);
+    ctx.font = '900 18px Nunito, system-ui, sans-serif';
+    ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.strokeText(f.text, p.x, p.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, p.x, p.y);
+    ctx.globalAlpha = 1;
+  }
+  hud(ctx, k, a, S, opts, focus, FP3D_AIM.x, FP3D_AIM.y);
+  ctx.restore();
+  return { pick3d: true };
 }
 
 // Centro de la mira en el lienzo lógico (con el mouse capturado se apunta con ella).
