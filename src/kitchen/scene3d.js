@@ -129,7 +129,7 @@ export function createKitchen3D(k, { looks }) {
   add(new THREE.BoxGeometry(1, 1.1, H - 1), sideMat, 0.5, 0.55, H / 2 + 0.5);
   add(new THREE.BoxGeometry(1, 1.1, H - 1), sideMat, W - 0.5, 0.55, H / 2 + 0.5);
   add(new THREE.BoxGeometry(W, 0.5, 1), sideMat, W / 2, 0.25, H - 0.5);
-  for (let x = 0.5; x < W; x += 1) add(new THREE.BoxGeometry(0.9, 0.04, 0.9), M(x % 2 > 1 ? '#1f4fa8' : '#f7f0e1', { roughness: 0.3 }), x, 0.52, H - 0.5, { cast: false });
+  add(new THREE.BoxGeometry(W, 0.04, 0.9), new THREE.MeshStandardMaterial({ map: tex(512, 32, (g2, w2, h2) => { for (let x = 0; x < w2; x += 16) { g2.fillStyle = (x / 16) % 2 ? '#1f4fa8' : '#f7f0e1'; g2.fillRect(x, 0, 16, h2); } }), roughness: 0.3 }), W / 2, 0.52, H - 0.5, { cast: false });
   // Papel picado sobre la barra de atrás
   const COLS = ['#e4007c', '#f2c14e', '#2fa84f', '#f28c28', '#9b59d6', '#1fb5c9'];
   const flags = [];
@@ -254,10 +254,16 @@ export function createKitchen3D(k, { looks }) {
     const g = new THREE.Group(); scene.add(g);
     const shirt = M('#2fa84f');
     add(new THREE.CapsuleGeometry(0.2, 0.32, 4, 12), shirt, 0, 0.42, 0, { to: g });
-    add(new THREE.SphereGeometry(0.17, 18, 14), M('#c98a5c'), 0, 0.88, 0, { to: g });
+    const skin = M('#c98a5c', { roughness: 0.55 });
+    add(new THREE.SphereGeometry(0.17, 18, 14), skin, 0, 0.88, 0, { to: g });
+    [-0.06, 0.06].forEach((dx) => add(new THREE.SphereGeometry(0.022, 8, 6), M(INK, { roughness: 0.2 }), dx, 0.9, 0.16, { to: g }));
+    [-1, 1].forEach((s) => add(new THREE.CapsuleGeometry(0.06, 0.22, 3, 8), shirt, s * 0.23, 0.48, 0.02, { to: g, rz: s * 0.25 }));
     const hair = add(new THREE.SphereGeometry(0.18, 16, 8, 0, Math.PI * 2, 0, 1.3), M('#3a2418'), 0, 0.9, -0.02, { to: g });
-    const hat = add(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 20), M('#e9c46a'), 0, 1.0, 0, { to: g });
-    custPool[i] = { g, shirt, hair, hat };
+    const hat = new THREE.Group(); hat.position.y = 1.0; g.add(hat);
+    add(new THREE.CylinderGeometry(0.34, 0.36, 0.03, 24), M('#e9c46a', { roughness: 0.9 }), 0, 0, 0, { to: hat });
+    add(new THREE.CylinderGeometry(0.12, 0.16, 0.16, 16), M('#e9c46a', { roughness: 0.9 }), 0, 0.09, 0, { to: hat });
+    add(new THREE.TorusGeometry(0.15, 0.02, 6, 16), M('#c8102e'), 0, 0.03, 0, { to: hat, rx: Math.PI / 2 });
+    custPool[i] = { g, shirt, hair, hat, skin };
     return custPool[i];
   };
 
@@ -306,7 +312,18 @@ export function createKitchen3D(k, { looks }) {
     return { x: hit.x, y: hit.z };
   };
 
+  // Calidad automática: si la compu no llega a ~40 cuadros por segundo, baja la resolución y las sombras.
+  let slow = 0, tier = 0, lastNow = performance.now();
+  const lower = () => {
+    tier++;
+    if (tier === 1) renderer.setPixelRatio(1);
+    if (tier === 2) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; renderer.shadowMap.type = THREE.PCFShadowMap; }
+    if (tier === 3) renderer.setPixelRatio(0.75);
+    w0 = 0;
+  };
   function render(dt) {
+    const now = performance.now(), fdt = (now - lastNow) / 1000; lastNow = now;
+    if (fdt < 0.5 && tier < 3) { slow = fdt > 1 / 40 ? slow + fdt : Math.max(0, slow - fdt * 0.5); if (slow > 2) { slow = 0; lower(); } }
     const rect = canvas.getBoundingClientRect();
     const cw = Math.round(rect.width) || VIEW.CW, ch = Math.round(rect.height) || VIEW.CH;
     if (cw !== w0 || ch !== h0) { renderer.setSize(cw, ch, false); w0 = cw; h0 = ch; }
@@ -323,10 +340,9 @@ export function createKitchen3D(k, { looks }) {
       const cooking = proc && st.item && !st.item.plate && !PROCESSES[proc].manual && (st.item.hot === proc || k.canProcess(st.item, proc));
       const gl = glows.get(st);
       if (gl) { gl.light.intensity = cooking ? 2.2 + Math.sin(t * 13 + st.x) * 0.5 : 0; gl.ember.material.color.set(cooking ? '#ff6a1a' : st.kind === 'horno' ? '#2a0f06' : '#3a1a0a'); }
-      if (cooking) for (let i = 0; i < 4; i++) {
-        const p = ((t * 0.5 + i / 4) % 1);
-        sprite(T3.puff, cx + Math.sin(p * 8 + i) * 0.1, TOP + 0.4 + p * 1.1, cz, 0.3 + p * 0.5, (st.item.burned ? 0.6 : 0.4) * (1 - p)).material.color.set(st.item.hot === proc && st.item.over > PROCESSES[proc].burn * 0.6 ? '#555' : '#fff');
-      }
+      // Algo quemándose: la estación tiembla, como en la vista clásica.
+      const sg = stationGroups.get(st);
+      sg.position.x = cx + (k.visual ? k.visual.shake(st) : 0) / 40;
       if (st.kind === 'crate' && S) {
         const n = k.portions(st.ing);
         sprite(texOf(S.ing[st.ing]), cx, TOP + 0.55, cz, 0.62, n === 0 ? 0.35 : 1).material.color.set('#fff');
@@ -337,7 +353,7 @@ export function createKitchen3D(k, { looks }) {
         if (o && !st.carried && S) {
           const full = o.comps.every((c) => c.filled);
           const pic = S.dish && S.dish[o.dish.n];
-          if (full && pic) sprite(texOf(pic), cx, TOP + 0.38, cz, 0.95).material.color.set('#fff');
+          if (full && pic) sprite(texOf(pic), cx, TOP + 0.38, cz, 0.95 * (k.visual ? k.visual.pop(o) : 1)).material.color.set('#fff');
           else o.comps.forEach((c, i) => {
             const ang = (i / o.comps.length) * Math.PI * 2;
             sprite(texOf(S.ing[c.ing]), cx + Math.cos(ang) * 0.16, TOP + 0.25, cz + Math.sin(ang) * 0.12, 0.3, c.filled ? 1 : 0.3).material.color.set('#fff');
@@ -378,6 +394,7 @@ export function createKitchen3D(k, { looks }) {
       c.shirt.color.set(SHIRTS[o.id % SHIRTS.length]);
       c.hair.material.color.set(HAIRS[o.id % HAIRS.length]);
       c.hat.visible = o.id % 3 === 0;
+      c.skin.color.set(['#c98a5c', '#a8704a', '#f0c7a0', '#7a4a2e'][o.id % 4]);
     });
     for (let i = people.length; i < custPool.length; i++) custPool[i].g.visible = false;
     k.custPos3d = people.map(({ o, x }) => ({ o, x, calling: k.callingOrders().includes(o) }));
@@ -472,6 +489,19 @@ export function drawOverlay3D(k, ctx, view) {
         if (st.item.hot === proc && Math.sin(k.time * 14) > 0) { ctx.fillStyle = '#d62839'; ctx.font = '900 15px Nunito, sans-serif'; ctx.fillText('!', p.x + 27, p.y); }
       }
     }
+  }
+  // Efectos compartidos con la vista clásica (chispas, monedas, humo, aceite, cuchillo), en el lugar de cada estación.
+  const V = k.visual;
+  if (V) {
+    V.setGeometry({ top: (st) => { const p = P(st.x + 0.5, TOP + 0.15, st.y + 0.5); return [p.x, p.y]; } });
+    for (const st of k.stations) {
+      if (st.kind !== 'tabla' && st.kind !== 'molcajete') continue;
+      const c = P(st.x + 0.5, TOP, st.y + 0.5);
+      const T = P(st.x + 1, TOP, st.y + 0.5).x - P(st.x, TOP, st.y + 0.5).x;
+      const TY = P(st.x + 0.5, TOP, st.y + 1).y - P(st.x + 0.5, TOP, st.y).y;
+      V.over(ctx, k, st, c.x - T / 2, c.y - TY / 2, T, TY);
+    }
+    V.draw(ctx);
   }
   // Nombres, indicador de trabajo y globitos de los cocineros
   const proj = new Map();

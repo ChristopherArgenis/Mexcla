@@ -114,9 +114,15 @@ export function serviceScreen(app, params) {
     gfxBtns.forEach(([v, b]) => b.classList.toggle('on', s.settings.gfx === v));
     canvas.classList.toggle('over3d', use3d());
   };
-  const gfxBtns = [['3d', 'Nuevos (3D)'], ['2d', 'Clásicos']].map(([v, label]) => [v, h('button', { disabled: v === '3d' && !hasGL, onclick: () => { s.settings.gfx = v; load3d(); syncGfx(); } }, label)]);
-  const gfxRow = h('div.gfx-row', {}, h('small', {}, 'Gráficos de la vista desde arriba'), ...gfxBtns.map(([, b]) => b),
+  const gfxBtns = [];
+  const makeGfxRow = () => h('div.gfx-row', {}, h('small', {}, 'Gráficos de la vista desde arriba'),
+    ...[['3d', 'Nuevos (3D)'], ['2d', 'Clásicos']].map(([v, label]) => {
+      const b = h('button', { disabled: v === '3d' && !hasGL, onclick: () => { s.settings.gfx = v; load3d(); syncGfx(); app.save(); } }, label);
+      gfxBtns.push([v, b]);
+      return b;
+    }),
     hasGL ? null : h('small.muted', {}, 'Tu navegador no tiene 3D (WebGL): se usan los clásicos.'));
+  const gfxRow = makeGfxRow();
 
   // Vista: desde arriba (la de siempre) o en primera persona desde los ojos del chef o de un cocinero.
   // Si eliges a un cocinero, tú lo mueves y el chef recibe y entrega en piloto automático.
@@ -251,6 +257,7 @@ export function serviceScreen(app, params) {
       canLock ? h('label.sens-row', {}, h('span', {}, 'Sensibilidad del mouse (primera persona)'),
         h('input', { type: 'range', min: '0.3', max: '2.5', step: '0.1', value: String(sens()), oninput: (e) => { s.settings.mouseSens = +e.target.value; } })) : null,
       h('p.muted', {}, 'Vista de este nivel: ', viewTag),
+      makeGfxRow(),
       h('button.sec.pf-pause', { onclick: () => profileModal(app) }, '★ Mi perfil y trofeos'),
       soundToggles(),
       h('button.sec', { onclick: () => { togglePause(false); kitchen.finish(); } }, 'Cerrar el turno ahora (se cancelan las comandas pendientes)')));

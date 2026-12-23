@@ -19,7 +19,7 @@ export class KitchenFx {
 
   // Geometría del dibujo (la pasa render.js para no depender de él).
   setGeometry(G) { this.G = G; }
-  top(st) { const { px, py, T, TY, BH } = this.G; return [px(st.x) + T / 2, py(st.y) - BH + TY / 2]; }
+  top(st) { if (this.G.top) return this.G.top(st); const { px, py, T, TY, BH } = this.G; return [px(st.x) + T / 2, py(st.y) - BH + TY / 2]; }
 
   add(p) { if (this.parts.length < 420) this.parts.push({ vx: 0, vy: 0, g: 0, r: 3, rot: 0, vr: 0, grow: 0, life0: p.life, ...p }); }
   // Emisión continua: rate partículas por segundo, sin depender de los cuadros por segundo.
