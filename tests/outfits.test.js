@@ -46,3 +46,21 @@ test('comprar un atuendo descuenta el capital una sola vez', () => {
   assert.equal(s.capital, 500);
   assert.ok(wearOutfit(s, 'guayabera'));
 });
+
+test('skins navideñas: sólo del 25 de diciembre al 1 de enero, gratis y para siempre', async () => {
+  const { xmasOpen, grantXmas } = await import('../src/data/outfits.js');
+  assert.ok(xmasOpen(new Date(2026, 11, 25)));
+  assert.ok(xmasOpen(new Date(2026, 11, 31, 23, 59)));
+  assert.ok(xmasOpen(new Date(2027, 0, 1, 22)));
+  assert.equal(xmasOpen(new Date(2026, 11, 24, 23, 59)), false);
+  assert.equal(xmasOpen(new Date(2027, 0, 2)), false);
+  const s = E.newGame(12);
+  const cap = s.capital;
+  assert.equal(outfitStatus(s, 'navidad').ok, false);
+  assert.equal(buyOutfit(s, 'navidad'), false);
+  assert.ok(grantXmas(s));
+  assert.equal(grantXmas(s), false);
+  assert.ok(outfitStatus(s, 'navidena').ok);
+  assert.ok(wearOutfit(s, 'navidena'));
+  assert.equal(s.capital, cap);
+});

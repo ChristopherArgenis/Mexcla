@@ -16,7 +16,21 @@ export const OUTFITS = [
   { id: 'smoking', n: 'Smoking', group: 'formal', rep: 80 },
   { id: 'vestido', n: 'Vestido de noche', group: 'formal', rep: 80 },
   { id: 'ejecutivo', n: 'Chef ejecutivo', group: 'formal', franchise: true },
+  { id: 'navidad', n: 'Chef navideño', group: 'temporada', event: 'navidad', tag: 'Navidad' },
+  { id: 'navidena', n: 'Chef navideña', group: 'temporada', event: 'navidad', tag: 'Navidad' },
 ];
+
+// Edición navideña: gratis, pero sólo se desbloquea entrando al juego del 25 de diciembre al 1 de enero
+// (fecha de la computadora del jugador). Una vez ganada, se queda para siempre.
+export const XMAS = ['navidad', 'navidena'];
+export const xmasOpen = (d = new Date()) => (d.getMonth() === 11 && d.getDate() >= 25) || (d.getMonth() === 0 && d.getDate() === 1);
+// Agrega las dos skins navideñas a la partida; true si alguna era nueva.
+export function grantXmas(state) {
+  const look = ensureLook(state);
+  const fresh = XMAS.filter((id) => !look.owned.includes(id));
+  look.owned.push(...fresh);
+  return fresh.length > 0;
+}
 export const OUTFIT_BY_ID = Object.fromEntries(OUTFITS.map((o) => [o.id, o]));
 
 export const SKINS = { canela: ['#c98a5c', '#a86a40'], morena: ['#a8704a', '#8a5232'], clara: ['#f0c7a0', '#d9a57a'], oscura: ['#7a4a2e', '#5e3620'] };
@@ -43,6 +57,7 @@ export function outfitStatus(state, id) {
   const look = ensureLook(state);
   if (!o) return { ok: false, lock: '?' };
   if (look.owned.includes(id)) return { ok: true };
+  if (o.event === 'navidad') return { ok: false, lock: '🎄 25 dic – 1 ene', why: 'Gratis: entra al juego del 25 de diciembre al 1 de enero para ganarla.' };
   if (o.region) {
     return state.branches.some((b) => b.regionId === o.region) ? { ok: true } : { ok: false, lock: REGION_BY_ID[o.region]?.n || o.region, why: 'Abre una fonda en su estado para ganarlo.' };
   }
@@ -69,5 +84,5 @@ export function wearOutfit(state, id) {
 }
 
 // Color de la manga de cada atuendo (para las manos en primera persona).
-const SLEEVE = { chef: '#ffffff', ejecutivo: '#ffffff', charro: '#1c1c22', jarocho: '#ffffff', jarocha: '#ffffff', guayabera: '#fff6e6', gala: '#1c1c22', smoking: '#111116', vestido: '#7a1030', china: '#ffffff', tehuana: '#3a1b5a', huipil: '#ffffff', raramuri: '#e4007c' };
+const SLEEVE = { chef: '#ffffff', ejecutivo: '#ffffff', charro: '#1c1c22', jarocho: '#ffffff', jarocha: '#ffffff', guayabera: '#fff6e6', gala: '#1c1c22', smoking: '#111116', vestido: '#7a1030', china: '#ffffff', tehuana: '#3a1b5a', huipil: '#ffffff', raramuri: '#e4007c', navidad: '#c8102e', navidena: '#1f8a4c' };
 export const sleeveOf = (outfit) => SLEEVE[outfit] || '#ffffff';

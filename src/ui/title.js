@@ -6,6 +6,7 @@ import { MAX_PROFILES } from '../core/session.js';
 import { cloudAvailable } from '../core/cloud.js';
 import { realDishSvg } from './dishes.js';
 import { money } from '../core/rng.js';
+import { xmasOpen } from '../data/outfits.js';
 import { REGION_BY_ID, MONTHS } from '../data/regions.js';
 
 const DURATIONS = [
@@ -199,7 +200,21 @@ export function titleScreen(app) {
     h('p.tt-foot', {}, '33 regiones · 99 platillos · Con cuenta se guarda en la nube; sin cuenta, en este navegador'),
   );
   placeDemo(el, sign);
+  if (xmasOpen()) xmasNotice();
   return el;
+}
+
+// Anuncio de las skins navideñas: sale una vez al llegar a la portada (del 25 de dic al 1 de ene).
+function xmasNotice() {
+  if (sessionStorage.getItem('mexcla-xmas')) return;
+  sessionStorage.setItem('mexcla-xmas', '1');
+  setTimeout(() => modal((close) => h('div.xmas-ad', {},
+    h('small', {}, '🎄 Edición navideña · por tiempo limitado'),
+    h('div.xmas-duo', { html: chefSvg({ outfit: 'navidad' }, 170) + chefSvg({ outfit: 'navidena', skin: 'morena', hair: 'castano' }, 170) }),
+    h('h2', {}, 'Entra para desbloquear tu skin de navidad'),
+    h('p.xmas-date', {}, 'Del 25 de Dic al 1 de Enero'),
+    h('p.muted', {}, 'Gratis: no cuesta dinero del juego. Entra a tu partida y quedan tuyas para siempre.'),
+    h('button.rosa', { onclick: close }, '¡Vamos!'))), 700);
 }
 
 // El letrero va en la esquina inferior izquierda; si ahí tapa la columna del menú
