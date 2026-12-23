@@ -10,7 +10,7 @@ import { MONTHS } from '../data/regions.js';
 import { loadSprites, stationSvg, toImg } from '../kitchen/sprites.js';
 import { chefSvg, crewLook } from './chefArt.js';
 import { profileModal } from './profile.js';
-import { ensureLook, SKINS, sleeveOf } from '../data/outfits.js';
+import { ensureLook, SKINS, HAIRS, sleeveOf } from '../data/outfits.js';
 import { drawFirstPerson, pickStation, FP_AIM } from '../kitchen/fp3d.js';
 import { VIEW, drawKitchen, paintBackdrop, screenToTile } from '../kitchen/render.js';
 import { KitchenFx } from '../kitchen/fx.js';
@@ -85,6 +85,39 @@ export function serviceScreen(app, params) {
   }));
   app.kitchen = kitchen; // depuración desde la consola: mexcla.kitchen
 
+  // Gráficos 3D (Three.js) para la vista desde arriba. Se cargan aparte; si la compu no tiene WebGL
+  // o algo falla, se queda la vista clásica.
+  const looks3d = new Map(kitchen.agents.map((ag) => {
+    const lk = ag.isBot ? { outfit: 'chef', ...crewLook(ag.def) } : look;
+    const xmas = lk.outfit === 'navidad' || lk.outfit === 'navidena';
+    return [ag, { skin: (SKINS[lk.skin] || SKINS.canela)[0], hair: HAIRS[lk.hair] || HAIRS.negro, sleeve: sleeveOf(lk.outfit),
+      pants: lk.outfit === 'navidad' ? '#1f6b3a' : ['china', 'tehuana', 'jarocha', 'huipil', 'raramuri', 'vestido', 'navidena'].includes(lk.outfit) ? '#c8102e' : '#2b3a6b',
+      santa: xmas, hat: lk.outfit === 'chef' || lk.outfit === 'ejecutivo' }];
+  }));
+  const hasGL = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
+  if (!s.settings.gfx) s.settings.gfx = hasGL ? '3d' : '2d';
+  let view3d = null, overlay3d = null, loading3d = false;
+  const want3d = () => hasGL && s.settings.gfx === '3d';
+  const load3d = () => {
+    if (view3d || loading3d || !want3d()) return;
+    loading3d = true;
+    import('../kitchen/scene3d.js').then((m) => {
+      if (done) return;
+      view3d = m.createKitchen3D(kitchen, { looks: looks3d });
+      overlay3d = m.drawOverlay3D;
+      canvas.before(view3d.canvas);
+    }).catch((err) => { console.error('Sin gráficos 3D:', err); s.settings.gfx = '2d'; }).finally(() => { loading3d = false; syncGfx(); });
+  };
+  const use3d = () => !!view3d && want3d() && pov === 'top';
+  const syncGfx = () => {
+    if (view3d) view3d.canvas.style.display = use3d() ? '' : 'none';
+    gfxBtns.forEach(([v, b]) => b.classList.toggle('on', s.settings.gfx === v));
+    canvas.classList.toggle('over3d', use3d());
+  };
+  const gfxBtns = [['3d', 'Nuevos (3D)'], ['2d', 'Clásicos']].map(([v, label]) => [v, h('button', { disabled: v === '3d' && !hasGL, onclick: () => { s.settings.gfx = v; load3d(); syncGfx(); } }, label)]);
+  const gfxRow = h('div.gfx-row', {}, h('small', {}, 'Gráficos de la vista desde arriba'), ...gfxBtns.map(([, b]) => b),
+    hasGL ? null : h('small.muted', {}, 'Tu navegador no tiene 3D (WebGL): se usan los clásicos.'));
+
   // Vista: desde arriba (la de siempre) o en primera persona desde los ojos del chef o de un cocinero.
   // Si eliges a un cocinero, tú lo mueves y el chef recibe y entrega en piloto automático.
   const POVS = () => ['top', ...kitchen.agents.map((_, i) => `fp${i}`)];
@@ -103,6 +136,7 @@ export function serviceScreen(app, params) {
     kitchen.setControl(v === 'top' ? kitchen.player : kitchen.agents[Number(v.slice(2))]);
     talk.classList.toggle('fp', v !== 'top');
     viewTag.textContent = povName(v);
+    syncGfx();
   };
   const viewTag = h('b', {});
   const POV_ICON = (ag) => ag ? chefSvg(ag.isBot ? { outfit: 'chef', apron: ag.color, ...crewLook(ag.def) } : { ...look, apron: ag.color }, 64)
@@ -129,6 +163,7 @@ export function serviceScreen(app, params) {
           h('small', {}, !ag ? 'Toda la fonda a la vista, como siempre.' : ag.isBot ? `Cocinas con las manos de ${ag.name}. El chef recibe y entrega solo.` : 'Primera persona: recibes, cocinas y entregas tú.'),
           v === pov ? h('em', {}, 'La última vez') : null);
       })),
+      gfxRow,
       h('p.pov-keys', {}, h('kbd', {}, 'W'), h('kbd', {}, 'S'), ' avanzar · ', h('kbd', {}, 'A'), h('kbd', {}, 'D'), ' girar · arrastra para mirar · ', h('kbd', {}, 'E'), ' acción (en primera persona)')));
 
   // Lienzo nítido en pantallas densas; el escenario fijo se pinta una vez en otro lienzo.
@@ -166,7 +201,10 @@ export function serviceScreen(app, params) {
       }
       const a = l.agent;
       let x, y;
-      if (pov === 'top') {
+      if (pov === 'top' && use3d() && kitchen.topProj?.get(a)) {
+        const p = kitchen.topProj.get(a);
+        x = p.x; y = p.y - 40;
+      } else if (pov === 'top') {
         x = VIEW.MX + a.x * VIEW.T + (kitchen.drawOffset?.get(a) || 0);
         y = VIEW.MT + a.y * VIEW.TY - 84;
       } else {
@@ -240,7 +278,7 @@ export function serviceScreen(app, params) {
   canvas.addEventListener('pointerdown', (e) => {
     if (choosing) return;
     const [lx, ly] = logical(e);
-    if (pov === 'top') { input.click = screenToTile(kitchen, lx, ly); return; }
+    if (pov === 'top') { input.click = use3d() ? view3d.pick(lx, ly) : screenToTile(kitchen, lx, ly); return; }
     if (locked()) {
       if (e.button === 2) { const st = pickStation(fpView, FP_AIM.x, FP_AIM.y); if (st) input.click = { x: st.x + 0.5, y: st.y + 0.5 }; }
       else input.interact = true;
@@ -281,6 +319,7 @@ export function serviceScreen(app, params) {
   const touchBtn = ('ontouchstart' in window) ? h('button.touch-btn', { onpointerdown: (e) => { e.preventDefault(); input.interact = true; } }, 'ACCIÓN') : null;
 
   let raf = 0, last = performance.now(), hudT = 0, done = false, prevHeld = null;
+  load3d();
   // Sonido de cocina: cada estación trabajando sube el volumen del bucle de su proceso.
   const soundFrame = () => {
     const lv = {};
@@ -314,7 +353,8 @@ export function serviceScreen(app, params) {
     // Un error de dibujo pierde ese cuadro, pero no congela la cocina.
     try {
       kitchen.visual.update(kitchen, dt);
-      if (pov === 'top') drawKitchen(kitchen, ctx, sprites, backdrop);
+      if (use3d()) { view3d.render(dt); overlay3d(kitchen, ctx, view3d); }
+      else if (pov === 'top') drawKitchen(kitchen, ctx, sprites, backdrop);
       else fpView = drawFirstPerson(kitchen, ctx, sprites, { look: handLook.get(kitchen.ctrl), locked: locked(), hint: locked() ? (kitchen.time - lockedAtK < 10 ? 'Mouse mirar · WASD moverte · clic acción · clic der. ir a la estación · Esc pausa' : null) : canLock ? 'Haz clic para mirar con el mouse · W avanzar · A/D girar · E acción' : 'W avanzar · A/D girar · arrastra para mirar · E acción' });
     } catch (err) {
       if (!drawErr) { drawErr = true; console.error('Error al dibujar la cocina:', err); }
@@ -448,6 +488,8 @@ export function serviceScreen(app, params) {
     el,
     cleanup: () => {
       cancelAnimationFrame(raf);
+      done = true;
+      view3d?.dispose();
       stopKitchen();
       window.removeEventListener('keydown', kd);
       window.removeEventListener('keyup', ku);

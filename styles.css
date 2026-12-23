@@ -1135,3 +1135,10 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .xmas-duo { display: flex; justify-content: center; gap: 6px; }
 .xmas-pop .trophy-pop-in { border-color: #c8102e; box-shadow: 0 10px 0 #1f8a4c; }
 .xmas-pop .trophy-pop-in small { color: #1f8a4c; }
+/* Cocina en 3D: el lienzo WebGL va debajo y el 2D (barras, nombres, comandas) encima, transparente */
+.svc-wrap .kcanvas3d { position: absolute; inset: 0; }
+.svc-wrap canvas.kcanvas { position: relative; }
+.gfx-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+.gfx-row > small { font-weight: 900; color: #5a6380; }
+.gfx-row button { padding: 6px 14px; font-size: 13px; font-weight: 900; border-radius: 999px; background: #fff; color: #1f3c88; border: 2px solid #1f3c88; box-shadow: none; }
+.gfx-row button.on { background: #1f3c88; color: #fff; }
