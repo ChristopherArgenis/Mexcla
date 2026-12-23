@@ -40,7 +40,11 @@ function parts(sk, skd, hr) {
   };
   const neck = R(54, 70, 12, 10, 3, skd, OL);
   const toque = P('M40 36c-10-22 10-30 20-18 10-12 30-4 20 18z', '#fff', OL) + R(40, 32, 40, 8, 3, '#fff', OL);
-  return { shadow, legs, skirt, torso, arms, head, neck, toque };
+  // Gorrito navideño: rojo, con borde y pompón blancos y una ramita de acebo.
+  const santa = P('M38 36C38 16 52 9 64 11c14 2 26 12 32 29l-6 3c-4-9-9-14-13-15 2 3 4 6 4 8z', '#c8102e', OL) +
+    R(34, 31, 52, 11, 5.5, '#fffdf6', OL) + C(94, 44, 6.5, '#fffdf6', OL) +
+    E(44, 34, 5, 2.6, '#1f8a4c', S(INK, 1) + ' transform="rotate(-30 44 34)"') + E(52, 34, 5, 2.6, '#1f8a4c', S(INK, 1) + ' transform="rotate(30 52 34)"') + C(48, 35, 2.2, '#d62839', S(INK, 1));
+  return { shadow, legs, skirt, torso, arms, head, neck, toque, santa };
 }
 
 const OUT = {
@@ -81,6 +85,14 @@ const OUT = {
   ejecutivo: (p) => p.shadow + p.legs('#111522', '#0b0d14') + p.torso('#1c1f2b', P('M44 82l32 52M76 82L56 112', 'none', S('#3a3f4f', 1.6)) + dots([[50, 94], [50, 106], [50, 118], [70, 94], [70, 106], [70, 118]], '#f2c14e', 2.2) +
     P('M66 88l10-2', 'none', S('#d62839', 3)) + P('M66 92l10-2', 'none', S('#fff', 3)) + P('M66 96l10-2', 'none', S('#2fa84f', 3))) + p.arms('#1c1f2b') + p.neck + R(50, 76, 20, 6, 3, '#fff', OL) + p.head('short') +
     P('M40 36c-8-30 10-38 20-24 10-14 30-6 20 24z', '#fff', OL) + R(40, 32, 40, 8, 3, '#fff', OL) + P('M50 24v8M60 20v12M70 24v8', 'none', S('#d8dbe6', 1.6)),
+  navidad: (p) => p.shadow + p.legs('#1f6b3a', '#2a1a10') + p.torso('#c8102e', P('M60 80v54', 'none', S('#fffdf6', 6)) + P('M60 80v54', 'none', S(INK, 1)) +
+    dots([[66, 92], [66, 104]], '#f2c14e', 2) + R(38, 118, 44, 7, 2, '#1c1f2b', OL) + R(55, 116.5, 10, 10, 2, '#f2c14e', S(INK, 1.4)) + P('M38 132h44', 'none', S('#fffdf6', 4))) +
+    p.arms('#c8102e') + C(26, 117, 6, '#fffdf6', S(INK, 1.6)) + C(94, 117, 6, '#fffdf6', S(INK, 1.6)) +
+    p.neck + R(50, 76, 20, 6, 3, '#1f8a4c', OL) + p.head('short') + p.santa,
+  navidena: (p) => p.shadow + p.skirt('#c8102e', '#fffdf6', 40, dots([[48, 124], [64, 132], [54, 146], [72, 146], [44, 140]], '#f2c14e', 1.8)) +
+    p.torso('#1f8a4c', P('M44 84q16 10 32 0', 'none', S('#fffdf6', 5)) + dots([[60, 96], [60, 106], [60, 116]], '#f2c14e', 2) + P('M44 108h32v18H44z', '#fffdf6', OL) + P('M52 112l8 5 8-5', 'none', S('#c8102e', 2))) +
+    p.arms('#1f8a4c') + C(26, 117, 6, '#fffdf6', S(INK, 1.6)) + C(94, 117, 6, '#fffdf6', S(INK, 1.6)) +
+    p.neck + P('M54 78l6 5 6-5-6 3z', '#c8102e', S(INK, 1.4)) + p.head('long') + C(38, 62, 2.6, '#f2c14e', S(INK, 1)) + C(82, 62, 2.6, '#f2c14e', S(INK, 1)) + p.santa,
 };
 
 // Cada cocinero se ve igual en todas las pantallas que en la cocina: filipina de chef, mandil de su color

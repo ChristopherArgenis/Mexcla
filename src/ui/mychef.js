@@ -5,7 +5,7 @@ import { chefSvg } from './chefArt.js';
 import { money } from '../core/rng.js';
 import { OUTFITS, OUTFIT_BY_ID, SKINS, SKIN_NAMES, HAIRS, HAIR_NAMES, ensureLook, outfitStatus, buyOutfit, wearOutfit } from '../data/outfits.js';
 
-const GROUPS = [['tipico', 'Trajes típicos', 'Se ganan abriendo fonda en su estado'], ['formal', 'De cocina y de gala', 'Se compran o se ganan con reputación']];
+const GROUPS = [['temporada', '🎄 Edición navideña', 'Gratis · sólo del 25 de diciembre al 1 de enero'], ['tipico', 'Trajes típicos', 'Se ganan abriendo fonda en su estado'], ['formal', 'De cocina y de gala', 'Se compran o se ganan con reputación']];
 
 export function miChef(app) {
   const s = app.state;

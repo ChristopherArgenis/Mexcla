@@ -4,7 +4,8 @@ import * as E from './core/economy.js';
 import { money } from './core/rng.js';
 import { titleScreen } from './ui/title.js';
 import { music } from './ui/audio.js';
-import { ensureLook } from './data/outfits.js';
+import { ensureLook, xmasOpen, grantXmas } from './data/outfits.js';
+import { chefSvg } from './ui/chefArt.js';
 import { ensureCrew } from './core/crew.js';
 import { createSession } from './core/session.js';
 import { TROPHY_BY_ID, serviceTrophies, stateTrophies } from './core/trophies.js';
@@ -99,6 +100,27 @@ export const app = {
     this.queueCloudPush();
     fresh.forEach((t, i) => setTimeout(() => this.celebrate(TROPHY_BY_ID[t.id]), i * 4200));
   },
+  // Skins navideñas: se ganan entrando del 25 de dic al 1 de ene. El perfil lo recuerda, así que
+  // también aparecen en partidas nuevas que empiece después.
+  checkXmas() {
+    const open = xmasOpen();
+    const had = !!this.session.user()?.stats?.navidad;
+    if (!open && !had) return;
+    if (open && !had) { this.session.bumpStats((st) => ({ ...st, navidad: new Date().getFullYear() })); this.queueCloudPush(); }
+    if (grantXmas(this.state)) { this.save(); if (open) setTimeout(() => this.giftXmas(), 600); }
+  },
+  giftXmas() {
+    const look = this.state ? ensureLook(this.state) : {};
+    const el = h('div.trophy-pop.xmas-pop', { onclick: () => el.remove() },
+      h('div.trophy-pop-in', {},
+        h('small', {}, '🎄 ¡REGALO DE NAVIDAD! 🎄'),
+        h('div.xmas-duo', { html: chefSvg({ ...look, outfit: 'navidad' }, 150) + chefSvg({ ...look, outfit: 'navidena' }, 150) }),
+        h('b', {}, '¡Skins navideñas desbloqueadas!'),
+        h('p', {}, 'Ya son tuyas para siempre. Póntelas en Mi chef.')));
+    document.body.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 5200);
+    setTimeout(() => el.remove(), 5800);
+  },
   celebrate(t) {
     const el = h('div.trophy-pop', { onclick: () => el.remove() },
       h('div.trophy-pop-in', {},
@@ -144,6 +166,7 @@ export const app = {
     music(name === 'service' ? 'servicio' : 'oficina');
     this.save();
     this.queueCloudPush();
+    if (this.state && name !== 'title') this.checkXmas();
     if (this.state && name !== 'service' && name !== 'title') this.awardTrophies(stateTrophies(this.state));
     if (name !== 'service' && name !== 'title') this.checkEvents();
   },
