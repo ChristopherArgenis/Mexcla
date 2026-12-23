@@ -870,7 +870,7 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .tt-beto { left: 430px; top: 280px; animation: boil .65s steps(2) infinite; }
 .tt-dish { left: 330px; top: 380px; }
 .tt-steam { position: absolute; left: 395px; top: 335px; width: 18px; height: 70px; border-radius: 20px; background: #fff6e6; opacity: 0; animation: steam 1.8s ease-out infinite; }
-.tt-foot { position: relative; z-index: 1; margin: 18px auto 0; font-size: 12px; font-weight: 700; color: #fff6e6; opacity: .7; }
+.tt-foot { position: relative; z-index: 1; margin: 18px 0 0 auto; max-width: 340px; text-align: right; font-size: 12px; font-weight: 700; color: #fff6e6; opacity: .7; }
 @media (max-width: 1100px) { .tt-grid { grid-template-columns: 1fr; } .tt-scene { display: none; } }
 
 /* ───────── Bodega: alacena de madera y refri abierto ───────── */
@@ -1105,11 +1105,24 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 @keyframes tp-pop { from { transform: scale(.6); } }
 @keyframes tp-star { from { transform: scale(0) rotate(-90deg); } }
 
-/* Cartelito de demo pegado al logo */
-.tt-logo-wrap { position: relative; align-self: flex-start; }
-.tt-demo { position: absolute; right: -112px; top: -34px; display: flex; flex-direction: column; align-items: center; padding: 6px 16px 7px; background: #f2c14e; color: #0d1a40; border: 4px solid #0d1a40; border-radius: 12px; box-shadow: 0 5px 0 #0d1a40; rotate: 10deg; animation: ttDemo .5s .7s cubic-bezier(.3,1.8,.5,1) both; z-index: 2; }
-.tt-demo b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 30px; line-height: 1; letter-spacing: .04em; }
-.tt-demo small { font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; line-height: 1.1; }
-.tt-demo::before, .tt-demo::after { content: ""; position: absolute; top: -10px; width: 34px; height: 14px; background: rgba(255, 246, 230, .75); rotate: -8deg; }
-.tt-demo::before { left: -8px; } .tt-demo::after { right: -8px; rotate: 12deg; }
-@keyframes ttDemo { from { scale: 0; } }
+/* Letrerito de demo colgado con ganchos de madera (abajo a la izquierda del inicio) */
+.tt-demo { position: absolute; left: 30px; bottom: 12px; width: 260px; height: 108px; z-index: 3; transform-origin: 50% 0; animation: ttDemoIn .6s .8s cubic-bezier(.3,1.6,.5,1) both, ttDemoSway 4s 1.4s ease-in-out infinite alternate; }
+.tt-demo-rope { position: absolute; left: -30px; right: -30px; top: 6px; height: 18px; border-bottom: 3px solid #3a1a0a; border-radius: 0 0 50% 50%; }
+.tt-demo-card { position: absolute; left: 10px; right: 10px; top: 22px; display: flex; flex-direction: column; align-items: center; padding: 10px 12px 9px; background: #f2c14e; color: #0d1a40; border: 4px solid #0d1a40; border-radius: 10px; box-shadow: 0 6px 0 #0d1a40; rotate: -3deg; }
+.tt-demo-card b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 38px; line-height: 1; letter-spacing: .06em; }
+.tt-demo-card small { font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
+.tt-demo-pin { position: absolute; top: 0; z-index: 1; display: flex; filter: drop-shadow(2px 3px 0 rgba(13, 26, 64, .35)); }
+.tt-demo-pin.l { left: 22px; rotate: -6deg; } .tt-demo-pin.r { right: 22px; rotate: 5deg; }
+@keyframes ttDemoIn { from { translate: 0 -40px; opacity: 0; } }
+@keyframes ttDemoSway { from { rotate: -1.5deg; } to { rotate: 1.5deg; } }
+/* Pantallas bajas (laptops): menú más compacto para dejar libre la esquina del letrero de demo */
+@media (max-height: 820px) {
+  .title-screen.tt { padding-top: 100px; padding-bottom: 10px; }
+  .tt-left { gap: 10px; }
+  .tt-logo { font-size: clamp(60px, 6.6vw, 88px); }
+  .tt-strip { font-size: 15px; padding: 6px 14px; }
+  .tt-btn { font-size: 24px; padding: 10px 20px; }
+  .tt-card { padding: 12px 16px; gap: 6px; }
+  .tt-foot { margin-top: 8px; }
+  .tt-demo { scale: .82; transform-origin: 0 100%; bottom: 8px; }
+}

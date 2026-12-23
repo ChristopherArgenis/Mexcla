@@ -127,6 +127,15 @@ function whoPanel(app) {
   return box;
 }
 
+// Letrerito de "DEMO" colgado de un mecate con dos ganchos de madera, abajo a la izquierda.
+const PINZA = '<svg viewBox="0 0 22 54" width="18" height="44"><rect x="2" y="2" width="8" height="50" rx="3" fill="#c98a4b" stroke="#5e3620" stroke-width="2"/><rect x="12" y="2" width="8" height="50" rx="3" fill="#d99a5b" stroke="#5e3620" stroke-width="2"/><rect x="1" y="20" width="20" height="9" rx="3" fill="#9aa3b5" stroke="#4a5266" stroke-width="2"/><path d="M5 8v8M17 8v8" stroke="#a86d36" stroke-width="1.5" opacity=".7"/></svg>';
+function demoSign() {
+  return h('div.tt-demo', { title: 'El juego sigue en desarrollo: puede cambiar' },
+    h('span.tt-demo-rope'),
+    h('span.tt-demo-pin.l', { html: PINZA }), h('span.tt-demo-pin.r', { html: PINZA }),
+    h('div.tt-demo-card', {}, h('b', {}, 'DEMO'), h('small', {}, 'en desarrollo')));
+}
+
 export function titleScreen(app) {
   let shift = 480;
   const user = app.session.user();
@@ -163,13 +172,13 @@ export function titleScreen(app) {
       <i class="tt-steam"></i><i class="tt-steam" style="animation-delay:.5s;margin-left:34px"></i>`,
   });
 
-  return h('div.screen.title-screen.tt', {},
+  const sign = demoSign();
+  const el = h('div.screen.title-screen.tt', {},
     h('div.tt-bg', { html: sun('#2a4fa8', '#22469a') + picado(11, 1920, 0) }),
+    sign,
     h('div.tt-grid', {},
       h('div.tt-left', {},
-        h('div.tt-logo-wrap', {},
-          h('div.tt-logo', {}, LETTERS.map(([c, col], i) => h('span', { style: { color: col, animationDelay: `${i * 0.08}s` } }, c))),
-          h('div.tt-demo', { title: 'El juego sigue en desarrollo: puede cambiar' }, h('b', {}, 'DEMO'), h('small', {}, 'en desarrollo'))),
+        h('div.tt-logo', {}, LETTERS.map(([c, col], i) => h('span', { style: { color: col, animationDelay: `${i * 0.08}s` } }, c))),
         h('div.tt-strip', {}, 'De una fonda de pueblo a franquicias por todo México'),
         user ? h('div.tt-session', {}, h('span', {}, 'Jugando como ', h('b', {}, user.name)),
           h('button', { onclick: () => app.switchPlayer() }, 'Cambiar de jugador')) : null,
@@ -189,4 +198,22 @@ export function titleScreen(app) {
       scene),
     h('p.tt-foot', {}, '33 regiones · 99 platillos · Con cuenta se guarda en la nube; sin cuenta, en este navegador'),
   );
+  placeDemo(el, sign);
+  return el;
+}
+
+// El letrero va en la esquina inferior izquierda; si ahí tapa la columna del menú
+// (pantallas bajas), se cuelga a la derecha de esa columna.
+function placeDemo(el, sign) {
+  const place = () => {
+    if (!el.isConnected) { removeEventListener('resize', place); return; }
+    sign.style.left = '';
+    const col = el.querySelector('.tt-left')?.getBoundingClientRect();
+    if (!col) return;
+    // Medidas de acomodo (sin la animación de entrada): esquina del letrero contra la columna.
+    const top = el.getBoundingClientRect().top + sign.offsetTop + sign.offsetHeight * (1 - (parseFloat(getComputedStyle(sign).scale) || 1));
+    if (sign.offsetLeft < col.right && top < col.bottom) sign.style.left = `${Math.round(col.right - el.getBoundingClientRect().left + 24)}px`;
+  };
+  requestAnimationFrame(place);
+  addEventListener('resize', place);
 }
