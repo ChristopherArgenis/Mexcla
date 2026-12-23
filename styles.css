@@ -639,7 +639,7 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 /* Comandas arriba a la izquierda */
 .ov-tickets { position: absolute; left: 1.2%; top: 1.6%; right: 18%; pointer-events: none; }
 .tk-row { display: flex; gap: 8px; align-items: flex-start; }
-.tk { width: 118px; flex: none; background: #fffdf7; border: 3px solid var(--azul-osc); border-radius: 12px; box-shadow: 0 4px 0 var(--azul-osc); overflow: hidden; animation: tk-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.tk { width: auto; min-width: 124px; flex: none; background: #fffdf7; border: 3px solid var(--azul-osc); border-radius: 12px; box-shadow: 0 4px 0 var(--azul-osc); overflow: hidden; animation: tk-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
 @keyframes tk-in { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
 .tk.done { background: #effbf1; }
 .tk.waiting { opacity: 0.8; }
@@ -651,8 +651,8 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .tk-top { position: relative; display: flex; justify-content: center; padding-top: 2px; }
 .tk-art svg { width: 74px; height: auto; display: block; }
 .tk-no { position: absolute; left: 5px; top: 4px; background: var(--rosa); color: #fff; border-radius: 6px; padding: 0 5px; font-size: 11px; font-weight: 900; }
-.tk-name { display: block; text-align: center; font-size: 11px; line-height: 1.1; padding: 0 5px 4px; }
-.tk-comps { display: flex; justify-content: center; gap: 3px; padding: 4px 4px 6px; background: #eef4ff; border-top: 2px dashed #c9d6f2; }
+.tk-name { display: block; text-align: center; font-size: 11px; line-height: 1.15; padding: 0 8px 4px; }
+.tk-comps { display: flex; justify-content: center; gap: 4px; padding: 5px 6px 6px; background: #eef4ff; border-top: 2px dashed #c9d6f2; }
 .tk-comp { display: flex; flex-direction: column; align-items: center; gap: 2px; background: #fff; border: 2px solid var(--azul-osc); border-radius: 8px; padding: 2px; min-width: 30px; }
 .tk-comp.filled { background: #d8f3de; border-color: var(--verde); }
 .tk-ing { display: inline-flex; }
@@ -992,7 +992,7 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .coin-bal { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11.5px; font-weight: 700; margin: 2px 0 3px; max-width: 330px; }
 .coin-bal b { display: inline; font: 900 12px Nunito, sans-serif; text-shadow: none; }
 .coin-bal .out b { color: #ffc4c4; }
-.tk-price { display: block; text-align: center; font-size: 10px; font-weight: 900; color: #2fa84f; margin: -3px 0 3px; }
+.tk-price { display: block; text-align: center; font-size: 10px; font-weight: 900; color: #2fa84f; margin: -2px 0 4px; padding: 0 6px; white-space: nowrap; }
 
 /* ───────── Cuadrilla: características y editor ───────── */
 .crew-edit { margin-top: 6px; padding: 4px 12px; font-size: 12px; font-weight: 900; border-radius: 999px; background: #fff6e6; color: var(--azul-osc); border: 2px solid var(--azul-osc); box-shadow: 0 2px 0 var(--azul-osc); }
