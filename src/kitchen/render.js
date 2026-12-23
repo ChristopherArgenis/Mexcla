@@ -506,6 +506,7 @@ function drawCustomers(k, ctx) {
     ...k.callingOrders().slice(0, 6).map((o, i) => ({ o, x: px((reg ? reg.x : 7) + 0.5) - i * 52, calling: true })),
     ...k.activeOrders().slice(0, 6).map((o, i) => ({ o, x: px((win ? win.x : 8) + 0.5) + 30 + i * 54, calling: false })),
   ];
+  k.custPos2d = new Map(people.map(({ o, x }) => [o, { x, y: y - 34 }]));
   people.forEach(({ o, x, calling }, i) => {
     const bob = Math.sin(k.time * 3 + i * 1.7) * 1.5;
     const frac = calling ? Math.max(0, o.callLeft / o.callPatience) : Math.max(0, o.left / o.patience);

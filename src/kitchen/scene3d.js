@@ -35,14 +35,57 @@ function textures() {
     for (const [x, y] of [[0, 0], [256, 0], [0, 256], [256, 256]]) { g.fillStyle = '#6f93d6'; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); g.fillStyle = '#f08ab8'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); }
     g.strokeStyle = 'rgba(80,60,40,.25)'; g.lineWidth = 4; g.strokeRect(0, 0, w, w);
   }, [W - 2, H - 2]);
-  TEX.cobble = tex(256, 256, (g, w) => {
-    g.fillStyle = '#c4ab80'; g.fillRect(0, 0, w, w);
+  // Empedrado de la plaza: piedras de río de varios tonos con junta oscura.
+  TEX.cobble = tex(512, 512, (g, w) => {
+    g.fillStyle = '#8a7456'; g.fillRect(0, 0, w, w);
     let s = 7; const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-    for (let y = 8; y < w; y += 24) for (let x = (y / 24 % 2) * 14; x < w + 20; x += 30) {
-      g.fillStyle = r() < .5 ? '#d4bf98' : '#c9b088'; g.strokeStyle = 'rgba(13,26,64,.18)'; g.lineWidth = 2;
-      g.beginPath(); g.ellipse(x + r() * 4, y + r() * 4, 12, 9, 0, 0, 7); g.fill(); g.stroke();
+    const tones = ['#cdb68e', '#c2a67c', '#d8c4a0', '#b89a70', '#c9ae84', '#a98d68'];
+    for (let y = 10; y < w + 20; y += 26) for (let x = (Math.round(y / 26) % 2) * 15; x < w + 20; x += 30) {
+      const cx = x + (r() - 0.5) * 6, cy = y + (r() - 0.5) * 5, rx = 11 + r() * 3, ry = 9 + r() * 3, rot = r() * 3;
+      for (const [ox, oy] of [[0, 0], [-w, 0], [0, -w], [-w, -w]]) {
+        g.fillStyle = tones[Math.floor(r() * tones.length)];
+        g.beginPath(); g.ellipse(cx + ox, cy + oy, rx, ry, rot, 0, 7); g.fill();
+        g.fillStyle = 'rgba(255,245,220,.25)'; g.beginPath(); g.ellipse(cx + ox - 3, cy + oy - 3, rx * 0.5, ry * 0.4, rot, 0, 7); g.fill();
+      }
     }
-  }, [8, 6]);
+  }, [10, 8]);
+  // Banqueta de cantera rosa en losas.
+  TEX.cantera = tex(256, 256, (g, w, h) => {
+    const tones = ['#dcb7a4', '#d3ab97', '#e2c2ae', '#cfa48e'];
+    for (let y = 0; y < h; y += 128) for (let x = (y / 128) % 2 ? -64 : 0; x < w; x += 128) { g.fillStyle = tones[Math.floor(Math.random() * 4)]; g.fillRect(x, y, 128, 128); }
+    for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(${110 + Math.random() * 80},70,55,${Math.random() * 0.1})`; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 3); }
+    g.strokeStyle = 'rgba(110,70,55,.55)'; g.lineWidth = 3;
+    for (let y = 0; y < h; y += 128) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (y / 128) % 2 ? 64 : 0; x <= w; x += 128) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 128); g.stroke(); } }
+  }, [(W + 6) / 1.5, 1]);
+  // Bandera de México (franjas y un escudo simplificado).
+  TEX.flag = tex(350, 200, (g, w, h) => {
+    g.fillStyle = '#006847'; g.fillRect(0, 0, w / 3, h);
+    g.fillStyle = '#ffffff'; g.fillRect(w / 3, 0, w / 3, h);
+    g.fillStyle = '#ce1126'; g.fillRect((2 * w) / 3, 0, w / 3, h);
+    const cx = w / 2, cy = h / 2;
+    g.strokeStyle = '#4a7a2a'; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy + 4, 34, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    g.fillStyle = '#3d7a3a'; g.beginPath(); g.ellipse(cx, cy + 20, 14, 8, 0, 0, 7); g.fill();
+    g.fillRect(cx - 4, cy + 4, 8, 16);
+    g.fillStyle = '#6b3e1f'; g.beginPath(); g.ellipse(cx, cy - 4, 13, 18, -0.3, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(cx - 10, cy - 10); g.lineTo(cx - 30, cy - 26); g.lineTo(cx - 20, cy + 2); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(cx + 10, cy - 10); g.lineTo(cx + 30, cy - 26); g.lineTo(cx + 20, cy + 2); g.closePath(); g.fill();
+    g.beginPath(); g.arc(cx + 6, cy - 22, 6, 0, 7); g.fill();
+    g.strokeStyle = '#2f8a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx + 10, cy - 20); g.quadraticCurveTo(cx + 22, cy - 14, cx + 16, cy - 4); g.stroke();
+  });
+  // Toldo a rayas para la ventanilla.
+  TEX.toldo = tex(256, 64, (g, w, h) => { for (let x = 0; x < w; x += 32) { g.fillStyle = (x / 32) % 2 ? '#fff6e6' : '#2fa84f'; g.fillRect(x, 0, 32, h); } g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, h - 8, w, 8); });
+  // Tabique de las estufas.
+  TEX.brick = tex(128, 128, (g, w) => {
+    g.fillStyle = '#e8d6bf'; g.fillRect(0, 0, w, w);
+    for (let y = 0; y < w; y += 16) for (let x = (y / 16) % 2 ? -16 : 0; x < w; x += 32) { g.fillStyle = ['#b5562a', '#a84d24', '#c0623a'][Math.floor(Math.random() * 3)]; g.fillRect(x + 1.5, y + 1.5, 29, 13); }
+  });
+  // Pizarrón de "Entregas".
+  TEX.sign = tex(160, 128, (g, w, h) => {
+    g.fillStyle = '#2b3a33'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#b8743a'; g.lineWidth = 12; g.strokeRect(0, 0, w, h);
+    g.fillStyle = '#fff6e6'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.fillText('ENTREGAS', w / 2, 52);
+    g.fillStyle = '#f2c14e'; g.font = 'bold 22px sans-serif'; g.fillText('¡Provecho!', w / 2, 92);
+  });
   TEX.wood = tex(256, 64, (g, w, h) => {
     g.fillStyle = '#b8743a'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 34; i++) { g.strokeStyle = `rgba(80,40,10,${0.1 + Math.random() * 0.2})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const y = Math.random() * h; g.moveTo(0, y); g.bezierCurveTo(w / 3, y + 5, w / 2, y - 5, w, y + 2); g.stroke(); }
@@ -115,7 +158,24 @@ export function createKitchen3D(k, { looks }) {
   }
 
   // ── Suelo: plaza empedrada afuera y talavera adentro
-  add(new THREE.PlaneGeometry(60, 50), new THREE.MeshStandardMaterial({ map: T3.cobble, roughness: 0.95 }), W / 2, -0.01, H / 2 + 4, { rx: -Math.PI / 2, cast: false });
+  add(new THREE.PlaneGeometry(60, 50), new THREE.MeshStandardMaterial({ map: T3.cobble, roughness: 0.9 }), W / 2, -0.01, H / 2 + 4, { rx: -Math.PI / 2, cast: false });
+  // Banqueta de cantera al frente, con su guarnición, y macetas a los lados de la fonda.
+  add(new THREE.BoxGeometry(W + 6, 0.08, 1.5), new THREE.MeshStandardMaterial({ map: T3.cantera, roughness: 0.8 }), W / 2, 0.04, H + 0.75, { cast: false });
+  add(new THREE.BoxGeometry(W + 6, 0.1, 0.12), M('#b89a84', { roughness: 0.85 }), W / 2, 0.05, H + 1.52, { cast: false });
+  const pot = (x, z, kind) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+    add(new THREE.CylinderGeometry(0.26, 0.19, 0.34, 18), M('#b5562a', { roughness: 0.85 }), 0, 0.17, 0, { to: g });
+    add(new THREE.TorusGeometry(0.26, 0.035, 6, 18), M('#9b4a2a'), 0, 0.34, 0, { to: g, rx: Math.PI / 2 });
+    if (kind === 'nopal') {
+      add(new THREE.SphereGeometry(0.16, 12, 8), M('#4f9a3a', { roughness: 0.7 }), 0, 0.55, 0, { to: g }).scale.set(1, 1.3, 0.35);
+      add(new THREE.SphereGeometry(0.12, 12, 8), M('#5aa843', { roughness: 0.7 }), 0.14, 0.8, 0, { to: g, rz: -0.5 }).scale.set(1, 1.3, 0.35);
+      add(new THREE.SphereGeometry(0.11, 12, 8), M('#5aa843', { roughness: 0.7 }), -0.13, 0.76, 0, { to: g, rz: 0.5 }).scale.set(1, 1.3, 0.35);
+    } else {
+      add(new THREE.SphereGeometry(0.3, 14, 10), M('#3f8a3a', { roughness: 0.8 }), 0, 0.55, 0, { to: g });
+      for (let i = 0; i < 9; i++) add(new THREE.SphereGeometry(0.07, 8, 6), M(kind === 'flor' ? '#e4007c' : '#f2c14e'), Math.cos(i * 2.4) * 0.24, 0.6 + Math.sin(i * 1.7) * 0.12, Math.sin(i * 2.4) * 0.24, { to: g });
+    }
+  };
+  [[-0.55, 2.4, 'flor'], [-0.55, 5.5, 'nopal'], [-0.55, 8.6, 'amarilla'], [W + 0.55, 2.4, 'nopal'], [W + 0.55, 5.5, 'flor'], [W + 0.55, 8.6, 'amarilla'], [0.6, H + 0.75, 'flor'], [W - 0.6, H + 0.75, 'nopal']].forEach(([x, z, kind]) => pot(x, z, kind));
   add(new THREE.PlaneGeometry(W - 2, H - 2), new THREE.MeshStandardMaterial({ map: T3.talavera, roughness: 0.35 }), W / 2, 0.002, H / 2, { rx: -Math.PI / 2, cast: false });
 
   // ── Muros: alto atrás (con ventanas y repisa), bajos a los lados y al frente para ver adentro
@@ -125,6 +185,29 @@ export function createKitchen3D(k, { looks }) {
     add(RB(2.4, 1.3, 0.12, 0.05), M('#6b3e1f'), wx, 1.75, 1.02);
     add(new THREE.PlaneGeometry(2.1, 1.05), new THREE.MeshBasicMaterial({ color: '#ffe6a8' }), wx, 1.75, 1.09, { cast: false });
   }
+  // Repisa con jarritos y ollas, y cucharones colgados.
+  const shelfMat = M('#6b3e1f', { roughness: 0.7 });
+  for (const sx of [1.6, W - 1.6]) {
+    add(RB(2.2, 0.06, 0.26, 0.02), shelfMat, sx, 2.15, 1.13);
+    [-0.8, -0.35, 0.1, 0.55, 0.9].forEach((dx, i) => {
+      const r0 = i % 2 ? 0.1 : 0.13;
+      add(new THREE.LatheGeometry([[0, 0], [r0, 0.01], [r0 * 1.25, r0 * 0.9], [r0, r0 * 1.7], [r0 * 1.1, r0 * 1.9]].map(([x, y]) => new THREE.Vector2(x, y)), 16), M(i % 3 ? '#b5562a' : '#2fa84f', { roughness: 0.6 }), sx + dx, 2.18, 1.13);
+    });
+  }
+  add(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 8), M('#5c6170', { metalness: 0.6 }), W / 2, 1.42, 1.08, { rz: Math.PI / 2 });
+  [-1, -0.6, -0.2, 0.2, 0.6, 1].forEach((dx, i) => {
+    const g = new THREE.Group(); g.position.set(W / 2 + dx, 1.42, 1.1); g.rotation.z = Math.sin(i) * 0.08; scene.add(g);
+    add(new THREE.CylinderGeometry(0.015, 0.015, 0.34, 6), M(i % 2 ? '#8a5a2b' : '#9aa3b5', { metalness: i % 2 ? 0 : 0.6 }), 0, -0.2, 0, { to: g });
+    if (i % 3 === 2) add(new THREE.CylinderGeometry(0.11, 0.09, 0.03, 16), M('#2b2f3a', { metalness: 0.5 }), 0, -0.4, 0.02, { to: g, rx: Math.PI / 2 });
+    else add(new THREE.SphereGeometry(0.06, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M(i % 2 ? '#8a5a2b' : '#9aa3b5', { metalness: i % 2 ? 0 : 0.6 }), 0, -0.38, 0, { to: g });
+  });
+  // La bandera de México, colgada en la pared entre las dos ventanas, sobre la barra de los insumos.
+  const flagG = new THREE.Group(); flagG.position.set(W / 2, 2.12, 1.03); scene.add(flagG);
+  add(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 8), M('#8a5a2b'), 0, 0.41, 0, { to: flagG, rz: Math.PI / 2 });
+  [-0.82, 0.82].forEach((dx) => add(new THREE.SphereGeometry(0.045, 10, 8), M('#f2c14e', { metalness: 0.6, roughness: 0.3 }), dx, 0.41, 0, { to: flagG }));
+  const flagGeo = new THREE.PlaneGeometry(1.4, 0.8, 14, 5);
+  const flagMesh = add(flagGeo, new THREE.MeshStandardMaterial({ map: T3.flag, roughness: 0.8, side: THREE.DoubleSide }), 0, 0, 0.02, { to: flagG, cast: false });
+  const flagBase = flagGeo.attributes.position.array.slice();
   const sideMat = M('#f4d9b0', { roughness: 0.9 });
   add(new THREE.BoxGeometry(1, 1.1, H - 1), sideMat, 0.5, 0.55, H / 2 + 0.5);
   add(new THREE.BoxGeometry(1, 1.1, H - 1), sideMat, W - 0.5, 0.55, H / 2 + 0.5);
@@ -134,8 +217,9 @@ export function createKitchen3D(k, { looks }) {
   const COLS = ['#e4007c', '#f2c14e', '#2fa84f', '#f28c28', '#9b59d6', '#1fb5c9'];
   const flags = [];
   for (let i = 0; i < 15; i++) {
+    if (i >= 6 && i <= 8) continue; // hueco para la bandera
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.05), new THREE.MeshStandardMaterial({ map: PIC(COLS[i % 6]), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }));
-    m.position.set(1 + i * 1.07, 2.75 - Math.sin((i / 14) * Math.PI) * 0.25, 1.15); m.castShadow = true;
+    m.position.set(1 + i * 1.07, 2.95 - Math.sin((i / 14) * Math.PI) * 0.12, 1.15); m.castShadow = true;
     scene.add(m); flags.push(m);
   }
 
@@ -151,56 +235,127 @@ export function createKitchen3D(k, { looks }) {
   for (const st of k.stations) {
     const g = new THREE.Group(); g.position.set(st.x + 0.5, 0, st.y + 0.5); scene.add(g); stationGroups.set(st, g);
     const base = (mat = woodMat, top = tileMat) => { add(RB(0.98, TOP - 0.06, 0.98, 0.04), mat, 0, (TOP - 0.06) / 2, 0, { to: g }); add(RB(1, 0.07, 1, 0.02), top, 0, TOP - 0.035, 0, { to: g }); };
+    const deco = (x0, z0) => (st.x * 7 + st.y * 13) % 5 === x0 + z0;
     switch (st.kind) {
-      case 'crate':
+      case 'crate': {
+        // Huacal de madera: tablillas con rendijas.
         base();
-        add(RB(0.8, 0.28, 0.8, 0.03), M('#c98b4f'), 0, TOP + 0.14, 0, { to: g });
-        add(new THREE.BoxGeometry(0.66, 0.02, 0.66), M('#7a4a22'), 0, TOP + 0.285, 0, { to: g, cast: false });
+        const slat = M('#c98b4f', { roughness: 0.85 });
+        for (const dz of [-0.36, 0.36]) for (const y of [0.06, 0.18]) add(RB(0.8, 0.08, 0.05, 0.01), slat, 0, TOP + y, dz, { to: g });
+        for (const dx of [-0.36, 0.36]) for (const y of [0.06, 0.18]) add(RB(0.05, 0.08, 0.72, 0.01), slat, dx, TOP + y, 0, { to: g });
+        for (const dx of [-0.38, 0.38]) for (const dz of [-0.38, 0.38]) add(new THREE.BoxGeometry(0.06, 0.26, 0.06), M('#8a5a2b'), dx, TOP + 0.13, dz, { to: g });
+        add(new THREE.BoxGeometry(0.7, 0.02, 0.7), M('#7a4a22'), 0, TOP + 0.03, 0, { to: g, cast: false });
         break;
+      }
       case 'tabla':
         base();
-        add(RB(0.72, 0.06, 0.52, 0.02), M('#e8c28c'), 0, TOP + 0.03, 0, { to: g });
-        add(RB(0.36, 0.02, 0.07, 0.01), M('#d9dde6', { metalness: 0.9, roughness: 0.2 }), 0.12, TOP + 0.07, 0.14, { to: g, ry: 0.5 });
+        add(RB(0.74, 0.07, 0.54, 0.03), M('#e8c28c', { roughness: 0.55 }), 0, TOP + 0.035, 0, { to: g });
+        add(new THREE.CylinderGeometry(0.035, 0.035, 0.08, 12), M('#b08050'), -0.3, TOP + 0.04, 0, { to: g });
+        // Cuchillo cebollero con mango negro y una cebolla partida.
+        add(RB(0.3, 0.015, 0.08, 0.005), M('#e3e7ef', { metalness: 0.9, roughness: 0.18 }), 0.13, TOP + 0.08, 0.17, { to: g, ry: 0.4 });
+        add(RB(0.14, 0.04, 0.045, 0.015), M('#1c1c1c'), 0.33, TOP + 0.085, 0.07, { to: g, ry: 0.4 });
+        add(new THREE.SphereGeometry(0.06, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M('#f3e6f2', { roughness: 0.4 }), -0.28, TOP + 0.07, 0.19, { to: g });
+        add(new THREE.SphereGeometry(0.05, 8, 6), M('#3f8a3a'), 0.3, TOP + 0.08, -0.2, { to: g }).scale.set(1.4, 0.5, 1);
         break;
-      case 'molcajete':
+      case 'molcajete': {
         base();
-        add(lathe([[0, 0], [0.24, 0], [0.33, 0.17], [0.31, 0.25], [0.23, 0.23], [0, 0.15]]), M('#4a4e58', { roughness: 0.95 }), 0, TOP, 0, { to: g });
-        add(new THREE.CylinderGeometry(0.05, 0.07, 0.3, 10), M('#6b6f7a', { roughness: 0.95 }), 0.12, TOP + 0.3, -0.05, { to: g, rz: -0.5 });
+        const stone = M('#4a4e58', { roughness: 1 });
+        add(lathe([[0, 0.06], [0.24, 0.06], [0.33, 0.2], [0.31, 0.29], [0.23, 0.27], [0, 0.19]]), stone, 0, TOP, 0, { to: g });
+        for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; add(new THREE.CylinderGeometry(0.04, 0.06, 0.08, 8), stone, Math.cos(a) * 0.16, TOP + 0.04, Math.sin(a) * 0.16, { to: g }); }
+        add(new THREE.CylinderGeometry(0.045, 0.07, 0.28, 10), M('#6b6f7a', { roughness: 1 }), 0.3, TOP + 0.14, 0.24, { to: g, rz: -0.25 });
         break;
+      }
       case 'comal': case 'olla': case 'freidora': {
-        add(RB(0.98, TOP - 0.06, 0.98, 0.04), darkMat, 0, (TOP - 0.06) / 2, 0, { to: g });
-        add(RB(1, 0.07, 1, 0.02), steelMat, 0, TOP - 0.035, 0, { to: g });
+        // Estufa de tabique con la boca del fuego al frente.
+        add(RB(0.98, TOP - 0.06, 0.98, 0.04), new THREE.MeshStandardMaterial({ map: T3.brick, roughness: 0.9 }), 0, (TOP - 0.06) / 2, 0, { to: g });
+        add(RB(1, 0.07, 1, 0.02), M('#3a3f4f', { metalness: 0.4, roughness: 0.5 }), 0, TOP - 0.035, 0, { to: g });
         const ember = add(new THREE.CylinderGeometry(0.34, 0.34, 0.01, 24), new THREE.MeshBasicMaterial({ color: '#3a1a0a' }), 0, TOP + 0.005, 0, { to: g, cast: false });
+        const mouth = add(new THREE.PlaneGeometry(0.36, 0.22), new THREE.MeshBasicMaterial({ color: '#3a1a0a' }), 0, 0.28, 0.495, { to: g, cast: false });
         const light = new THREE.PointLight('#ff8a2a', 0, 2.2, 2); light.position.set(0, TOP + 0.3, 0); g.add(light);
-        glows.set(st, { ember, light });
-        if (st.kind === 'comal') add(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 32), M('#1a1a1a', { metalness: 0.5, roughness: 0.5 }), 0, TOP + 0.05, 0, { to: g });
-        if (st.kind === 'olla') { add(lathe([[0, 0], [0.3, 0.02], [0.38, 0.2], [0.36, 0.4], [0.28, 0.48], [0.31, 0.52]]), barro, 0, TOP + 0.02, 0, { to: g }); add(new THREE.CylinderGeometry(0.28, 0.28, 0.02, 24), M('#7a1e12', { roughness: 0.25 }), 0, TOP + 0.44, 0, { to: g, cast: false }); }
-        if (st.kind === 'freidora') { add(RB(0.74, 0.3, 0.64, 0.04), steelMat, 0, TOP + 0.15, 0, { to: g }); add(new THREE.BoxGeometry(0.62, 0.02, 0.52), M('#f2c14e', { roughness: 0.15, metalness: 0.2 }), 0, TOP + 0.29, 0, { to: g, cast: false }); }
+        glows.set(st, { ember, light, mouth });
+        if (st.kind === 'comal') {
+          add(new THREE.CylinderGeometry(0.42, 0.42, 0.035, 36), M('#1a1a1a', { metalness: 0.55, roughness: 0.45 }), 0, TOP + 0.05, 0, { to: g });
+          [-1, 1].forEach((sx) => add(new THREE.TorusGeometry(0.06, 0.015, 6, 12, Math.PI), M('#1a1a1a', { metalness: 0.5 }), sx * 0.44, TOP + 0.06, 0, { to: g, rx: Math.PI / 2, rz: sx > 0 ? -Math.PI / 2 : Math.PI / 2 }));
+        }
+        if (st.kind === 'olla') {
+          add(lathe([[0, 0], [0.3, 0.02], [0.38, 0.2], [0.36, 0.4], [0.28, 0.48], [0.31, 0.52]]), barro, 0, TOP + 0.02, 0, { to: g });
+          add(new THREE.CylinderGeometry(0.28, 0.28, 0.02, 24), M('#7a1e12', { roughness: 0.25 }), 0, TOP + 0.44, 0, { to: g, cast: false });
+          [-1, 1].forEach((sx) => add(new THREE.TorusGeometry(0.07, 0.025, 6, 12), barro, sx * 0.37, TOP + 0.38, 0, { to: g, ry: Math.PI / 2 }));
+          // Cucharón de madera recargado en la orilla.
+          add(new THREE.CylinderGeometry(0.018, 0.018, 0.6, 8), M('#b08050'), 0.12, TOP + 0.6, -0.12, { to: g, rz: -0.5, rx: 0.3 });
+          for (let i = 0; i < 8; i++) add(new THREE.BoxGeometry(0.03, 0.03, 0.03), M('#c8633a'), Math.cos(i * 0.8) * 0.39, TOP + 0.5, Math.sin(i * 0.8) * 0.39, { to: g });
+        }
+        if (st.kind === 'freidora') {
+          // Cazo de cobre para freír, con asas y su canastilla.
+          add(lathe([[0, 0], [0.26, 0.01], [0.38, 0.14], [0.42, 0.3], [0.44, 0.32]]), M('#c46a2c', { metalness: 0.85, roughness: 0.3 }), 0, TOP + 0.02, 0, { to: g });
+          add(new THREE.CylinderGeometry(0.39, 0.39, 0.02, 28), M('#f2c14e', { roughness: 0.12, metalness: 0.2 }), 0, TOP + 0.26, 0, { to: g, cast: false });
+          [-1, 1].forEach((sx) => add(new THREE.TorusGeometry(0.07, 0.02, 6, 12, Math.PI), M('#9a4f1e', { metalness: 0.8 }), sx * 0.46, TOP + 0.3, 0, { to: g, rz: sx > 0 ? -Math.PI / 2 : Math.PI / 2 }));
+          add(new THREE.CylinderGeometry(0.015, 0.015, 0.4, 6), M('#5c6170', { metalness: 0.7 }), 0.2, TOP + 0.45, 0.2, { to: g, rx: 0.9, rz: -0.6 });
+        }
         break;
       }
       case 'horno': {
-        add(RB(0.98, TOP - 0.06, 0.98, 0.04), M('#9b4a2a', { roughness: 0.9 }), 0, (TOP - 0.06) / 2, 0, { to: g });
-        add(new THREE.SphereGeometry(0.46, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M('#c8633a', { roughness: 0.9 }), 0, TOP - 0.04, 0, { to: g });
+        // Horno de adobe con chimenea y leña al lado.
+        add(RB(0.98, TOP - 0.06, 0.98, 0.04), new THREE.MeshStandardMaterial({ map: T3.brick, roughness: 0.9 }), 0, (TOP - 0.06) / 2, 0, { to: g });
+        add(new THREE.SphereGeometry(0.46, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M('#c8633a', { roughness: 0.95 }), 0, TOP - 0.04, 0, { to: g });
+        add(new THREE.CylinderGeometry(0.07, 0.09, 0.3, 10), M('#a84d24', { roughness: 0.95 }), -0.12, TOP + 0.48, -0.12, { to: g });
         const mouth = add(new THREE.CircleGeometry(0.2, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#2a0f06' }), 0, TOP - 0.03, 0.45, { to: g, cast: false });
+        add(new THREE.TorusGeometry(0.21, 0.03, 6, 16, Math.PI), M('#9b4a2a'), 0, TOP - 0.03, 0.45, { to: g });
+        for (let i = 0; i < 3; i++) add(new THREE.CylinderGeometry(0.035, 0.035, 0.32, 8), M('#7a4a22', { roughness: 0.95 }), 0.3, TOP + 0.04 + (i === 2 ? 0.06 : 0), 0.3 + (i === 2 ? 0 : (i - 0.5) * 0.08), { to: g, rz: Math.PI / 2 });
         const light = new THREE.PointLight('#ff8a2a', 0, 2.2, 2); light.position.set(0, TOP + 0.1, 0.7); g.add(light);
         glows.set(st, { ember: mouth, light });
         break;
       }
-      case 'window':
+      case 'window': {
+        // Ventanilla de entregas: pasaplatos de madera que sale a la banqueta, campanita, toldo y pizarrón.
         base(M('#2fa84f'), M('#7fd18f', { roughness: 0.3 }));
-        add(new THREE.TorusGeometry(0.42, 0.05, 8, 24, Math.PI), M('#f2c14e', { metalness: 0.3 }), 0, TOP, 0.45, { to: g });
+        add(RB(0.86, 0.03, 0.6, 0.02), M('#fff6e6', { roughness: 0.6 }), 0, TOP + 0.015, 0.05, { to: g, cast: false });
+        add(RB(1, 0.07, 1.25, 0.03), woodMat, 0, 0.66, 1.3, { to: g });
+        if (st.pass === 0) {
+          add(new THREE.CylinderGeometry(0.09, 0.11, 0.02, 18), M('#3a2418'), 0.3, 0.71, 1.55, { to: g });
+          add(new THREE.SphereGeometry(0.08, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M('#f2c14e', { metalness: 0.85, roughness: 0.2 }), 0.3, 0.72, 1.55, { to: g });
+          add(new THREE.SphereGeometry(0.02, 8, 6), M('#f2c14e', { metalness: 0.85, roughness: 0.2 }), 0.3, 0.81, 1.55, { to: g });
+          add(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 8), M('#6b3e1f'), -0.47, 0.55 + 0.1, 1.95, { to: g });
+          // Pizarrón de pie sobre la banqueta.
+          const sg2 = new THREE.Group(); sg2.position.set(-1.0, 0.08, 1.4); sg2.rotation.y = 0.3; sg2.scale.setScalar(1.5); g.add(sg2);
+          add(new THREE.PlaneGeometry(0.5, 0.4), new THREE.MeshStandardMaterial({ map: T3.sign, roughness: 0.9 }), 0, 0.42, 0.06, { to: sg2, rx: -0.25 });
+          add(new THREE.BoxGeometry(0.52, 0.42, 0.03), M('#8a5a2b'), 0, 0.42, 0.04, { to: sg2, rx: -0.25 });
+          add(new THREE.BoxGeometry(0.5, 0.5, 0.02), M('#8a5a2b'), 0, 0.27, -0.12, { to: sg2, rx: 0.35 });
+        } else {
+          add(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 8), M('#6b3e1f'), 0.47, 0.65, 1.95, { to: g });
+        }
+        // Toldo a rayas (un pedazo por cada lado de la ventanilla).
+        add(new THREE.BoxGeometry(1.0, 0.025, 0.55), new THREE.MeshStandardMaterial({ map: T3.toldo, roughness: 0.8 }), 0, 1.12, 1.78, { to: g, rx: 0.5, cast: false });
+        for (let i = 0; i < 4; i++) add(new THREE.ConeGeometry(0.11, 0.1, 3), M(i % 2 ? '#2fa84f' : '#fff6e6'), -0.375 + i * 0.25, 0.95, 2.03, { to: g, rx: Math.PI });
         break;
+      }
       case 'register':
+        // Comandero: libreta, pincho de comandas y la cajita del dinero.
         base(M('#e4007c'), M('#ff7ab8', { roughness: 0.3 }));
-        add(RB(0.36, 0.04, 0.46, 0.02), M('#fffdf7'), -0.15, TOP + 0.03, 0, { to: g, ry: 0.15 });
-        add(new THREE.SphereGeometry(0.13, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), M('#f2c14e', { metalness: 0.6, roughness: 0.25 }), 0.22, TOP, 0.1, { to: g });
+        add(RB(0.32, 0.03, 0.42, 0.02), M('#fffdf7'), -0.18, TOP + 0.02, 0.02, { to: g, ry: 0.15 });
+        for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.26, 0.004, 0.012), M('#7fb2ff'), -0.18, TOP + 0.04, -0.1 + i * 0.07, { to: g, ry: 0.15, cast: false });
+        add(new THREE.CylinderGeometry(0.008, 0.008, 0.24, 6), M('#5c6170', { metalness: 0.8 }), 0.2, TOP + 0.12, -0.22, { to: g });
+        [0, 1, 2].forEach((i) => add(new THREE.BoxGeometry(0.13, 0.005, 0.16), M(['#fff6e6', '#fff3c4', '#ffe0ec'][i]), 0.2, TOP + 0.05 + i * 0.04, -0.22, { to: g, ry: i * 0.5 }));
+        add(RB(0.3, 0.14, 0.22, 0.03), M('#2fa84f'), 0.2, TOP + 0.07, 0.16, { to: g });
+        add(new THREE.SphereGeometry(0.06, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M('#f2c14e', { metalness: 0.7, roughness: 0.25 }), 0.2, TOP + 0.14, 0.16, { to: g });
         break;
       case 'trash':
-        add(new THREE.CylinderGeometry(0.34, 0.28, 0.8, 20), M('#7a8199', { metalness: 0.3 }), 0, 0.4, 0, { to: g });
-        add(new THREE.CylinderGeometry(0.37, 0.37, 0.06, 20), M('#5c6170'), 0, 0.82, 0, { to: g });
+        add(new THREE.CylinderGeometry(0.34, 0.28, 0.8, 20), M('#3f8a3a', { roughness: 0.6 }), 0, 0.4, 0, { to: g });
+        for (const y of [0.2, 0.6]) add(new THREE.TorusGeometry(0.33 - y * 0.06, 0.015, 6, 24), M('#2f6a2b'), 0, y, 0, { to: g, rx: Math.PI / 2 });
+        add(new THREE.CylinderGeometry(0.37, 0.37, 0.06, 20), M('#2f6a2b'), 0, 0.82, 0, { to: g });
+        add(new THREE.TorusGeometry(0.08, 0.018, 6, 12, Math.PI), M('#2f6a2b'), 0, 0.85, 0, { to: g });
         break;
       default: // counter, plate
         base();
+        // Detallitos en algunas barras libres: tortillero, salsero, jarrito con cubiertos o un ramo de cilantro.
+        if (st.kind === 'counter' && !(st.x === 8 && st.y === 5)) {
+          const v = (st.x * 7 + st.y * 13) % 6;
+          const px = -0.3, pz = -0.3;
+          if (v === 0) { add(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 18), M('#e4007c', { roughness: 0.5 }), px, TOP + 0.04, pz, { to: g }); add(new THREE.CylinderGeometry(0.135, 0.135, 0.02, 18), M('#f2c14e'), px, TOP + 0.09, pz, { to: g }); }
+          else if (v === 1) { add(lathe([[0, 0], [0.1, 0.01], [0.12, 0.06], [0.1, 0.1]], 16), M('#1f4fa8', { roughness: 0.3 }), px, TOP, pz, { to: g }); add(new THREE.CylinderGeometry(0.09, 0.09, 0.01, 16), M('#c0263a', { roughness: 0.3 }), px, TOP + 0.08, pz, { to: g }); }
+          else if (v === 2) { add(new THREE.CylinderGeometry(0.06, 0.05, 0.14, 12), M('#b5562a'), px, TOP + 0.07, pz, { to: g }); [-0.02, 0.02].forEach((d) => add(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6), M('#9aa3b5', { metalness: 0.7 }), px + d, TOP + 0.18, pz, { to: g, rz: d * 6 })); }
+          else if (v === 3) { for (let i = 0; i < 5; i++) add(new THREE.SphereGeometry(0.04, 8, 6), M('#3f8a3a'), px + Math.cos(i * 1.3) * 0.05, TOP + 0.04, pz + Math.sin(i * 1.3) * 0.05, { to: g }); }
+        }
     }
   }
 
@@ -245,25 +400,47 @@ export function createKitchen3D(k, { looks }) {
     chefs.set(a, { g, armL, armR, ring });
   }
 
-  // ── Comensales afuera (se reciclan cada cuadro)
+  // ── Comensales afuera (se reciclan cada cuadro). Cuatro tipos: señor de sombrero, señora de trenzas y falda,
+  // señora de rebozo y chongo, y muchacho de gorra. Cada uno con piernas, zapatos, brazos y cara.
   const SHIRTS = ['#2fa84f', '#7fb2ff', '#f28c28', '#9b5de5', '#e4007c', '#f2c14e', '#d62839'];
   const HAIRS = ['#3a2418', '#1c1c1c', '#6b3e1f', '#3a2418', '#2b2b2b'];
+  const SKINS = ['#c98a5c', '#a8704a', '#f0c7a0', '#7a4a2e'];
+  const PANTS = ['#2b3a67', '#5c4033', '#3a3f4f', '#6b7a3a'];
   const custPool = [];
   const custMesh = (i) => {
     if (custPool[i]) return custPool[i];
     const g = new THREE.Group(); scene.add(g);
-    const shirt = M('#2fa84f');
-    add(new THREE.CapsuleGeometry(0.2, 0.32, 4, 12), shirt, 0, 0.42, 0, { to: g });
-    const skin = M('#c98a5c', { roughness: 0.55 });
-    add(new THREE.SphereGeometry(0.17, 18, 14), skin, 0, 0.88, 0, { to: g });
-    [-0.06, 0.06].forEach((dx) => add(new THREE.SphereGeometry(0.022, 8, 6), M(INK, { roughness: 0.2 }), dx, 0.9, 0.16, { to: g }));
-    [-1, 1].forEach((s) => add(new THREE.CapsuleGeometry(0.06, 0.22, 3, 8), shirt, s * 0.23, 0.48, 0.02, { to: g, rz: s * 0.25 }));
-    const hair = add(new THREE.SphereGeometry(0.18, 16, 8, 0, Math.PI * 2, 0, 1.3), M('#3a2418'), 0, 0.9, -0.02, { to: g });
-    const hat = new THREE.Group(); hat.position.y = 1.0; g.add(hat);
-    add(new THREE.CylinderGeometry(0.34, 0.36, 0.03, 24), M('#e9c46a', { roughness: 0.9 }), 0, 0, 0, { to: hat });
-    add(new THREE.CylinderGeometry(0.12, 0.16, 0.16, 16), M('#e9c46a', { roughness: 0.9 }), 0, 0.09, 0, { to: hat });
-    add(new THREE.TorusGeometry(0.15, 0.02, 6, 16), M('#c8102e'), 0, 0.03, 0, { to: hat, rx: Math.PI / 2 });
-    custPool[i] = { g, shirt, hair, hat, skin };
+    const body = new THREE.Group(); g.add(body);
+    const shirt = M('#2fa84f', { roughness: 0.8 }), skin = M('#c98a5c', { roughness: 0.55 }), hairM = M('#3a2418', { roughness: 0.8 }), pantsM = M('#2b3a67', { roughness: 0.8 });
+    const legs = [-0.07, 0.07].map((dx) => add(new THREE.CapsuleGeometry(0.055, 0.2, 3, 8), pantsM, dx, 0.17, 0, { to: body }));
+    [-0.07, 0.07].forEach((dx) => add(RB(0.09, 0.06, 0.15, 0.02), M('#3a2418'), dx, 0.03, 0.03, { to: body }));
+    const skirt = add(new THREE.CylinderGeometry(0.15, 0.25, 0.3, 18), M('#c0263a', { roughness: 0.8 }), 0, 0.2, 0, { to: body });
+    add(new THREE.CapsuleGeometry(0.17, 0.2, 4, 12), shirt, 0, 0.5, 0, { to: body });
+    const arms = [-1, 1].map((sx) => {
+      const sh = new THREE.Group(); sh.position.set(sx * 0.2, 0.64, 0); body.add(sh);
+      add(new THREE.CapsuleGeometry(0.05, 0.2, 3, 8), shirt, 0, -0.13, 0, { to: sh });
+      add(new THREE.SphereGeometry(0.05, 8, 6), skin, 0, -0.27, 0, { to: sh });
+      sh.rotation.z = sx * 0.18;
+      return sh;
+    });
+    const rebozo = add(new THREE.TorusGeometry(0.17, 0.05, 6, 16), M('#1f8a9a', { roughness: 0.9 }), 0, 0.66, 0, { to: body, rx: Math.PI / 2 });
+    const head = new THREE.Group(); head.position.y = 0.88; body.add(head);
+    add(new THREE.SphereGeometry(0.16, 18, 14), skin, 0, 0, 0, { to: head });
+    [-0.055, 0.055].forEach((dx) => add(new THREE.SphereGeometry(0.02, 8, 6), M(INK, { roughness: 0.2 }), dx, 0.02, 0.145, { to: head }));
+    add(new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI), M('#7a2a1a'), 0, -0.05, 0.145, { to: head, rz: Math.PI });
+    const moustache = add(new THREE.CapsuleGeometry(0.014, 0.06, 2, 6), hairM, 0, -0.025, 0.15, { to: head, rz: Math.PI / 2 });
+    add(new THREE.SphereGeometry(0.17, 16, 8, 0, Math.PI * 2, 0, 1.25), hairM, 0, 0.02, -0.02, { to: head });
+    const braids = [-1, 1].map((sx) => add(new THREE.CapsuleGeometry(0.03, 0.22, 3, 6), hairM, sx * 0.13, -0.18, -0.06, { to: head, rz: sx * 0.15 }));
+    const bun = add(new THREE.SphereGeometry(0.08, 10, 8), hairM, 0, 0.08, -0.16, { to: head });
+    const hat = new THREE.Group(); hat.position.y = 0.12; head.add(hat);
+    add(new THREE.CylinderGeometry(0.34, 0.36, 0.025, 24), M('#e9c46a', { roughness: 0.9 }), 0, 0, 0, { to: hat });
+    add(new THREE.CylinderGeometry(0.11, 0.15, 0.16, 16), M('#e9c46a', { roughness: 0.9 }), 0, 0.09, 0, { to: hat });
+    add(new THREE.TorusGeometry(0.14, 0.02, 6, 16), M('#c8103e'), 0, 0.03, 0, { to: hat, rx: Math.PI / 2 });
+    const cap = new THREE.Group(); cap.position.y = 0.07; head.add(cap);
+    const capM = M('#d62839', { roughness: 0.7 });
+    add(new THREE.SphereGeometry(0.17, 16, 8, 0, Math.PI * 2, 0, 1.2), capM, 0, 0, 0, { to: cap });
+    add(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 16, 1, false, -Math.PI / 2, Math.PI), capM, 0, 0.0, 0.12, { to: cap });
+    custPool[i] = { g, body, head, arms, legs, shirt, hairM, skin, pantsM, skirt, rebozo, moustache, braids, bun, hat, cap, capM };
     return custPool[i];
   };
 
@@ -332,6 +509,13 @@ export function createKitchen3D(k, { looks }) {
     const S = k.sprites;
 
     flags.forEach((f, i) => { f.rotation.x = Math.sin(t * 1.4 + i * 0.7) * 0.15; });
+    // La bandera ondea suave.
+    const fp = flagGeo.attributes.position;
+    for (let i = 0; i < fp.count; i++) {
+      const x = flagBase[i * 3], y = flagBase[i * 3 + 1];
+      fp.array[i * 3 + 2] = Math.sin(x * 5 + t * 2.2) * 0.05 * (0.5 + (0.4 - y)) + 0.03;
+    }
+    fp.needsUpdate = true;
 
     // Estaciones: brasa encendida si algo se cocina; insumos y platos encima.
     for (const st of k.stations) {
@@ -339,7 +523,7 @@ export function createKitchen3D(k, { looks }) {
       const proc = k.stationProc(st.kind);
       const cooking = proc && st.item && !st.item.plate && !PROCESSES[proc].manual && (st.item.hot === proc || k.canProcess(st.item, proc));
       const gl = glows.get(st);
-      if (gl) { gl.light.intensity = cooking ? 2.2 + Math.sin(t * 13 + st.x) * 0.5 : 0; gl.ember.material.color.set(cooking ? '#ff6a1a' : st.kind === 'horno' ? '#2a0f06' : '#3a1a0a'); }
+      if (gl) { gl.light.intensity = cooking ? 2.2 + Math.sin(t * 13 + st.x) * 0.5 : 0; gl.ember.material.color.set(cooking ? '#ff6a1a' : st.kind === 'horno' ? '#2a0f06' : '#3a1a0a'); if (gl.mouth) gl.mouth.material.color.set(cooking ? (Math.sin(t * 9 + st.x) > 0 ? '#ff8a2a' : '#ff5a12') : '#3a1a0a'); }
       // Algo quemándose: la estación tiembla, como en la vista clásica.
       const sg = stationGroups.get(st);
       sg.position.x = cx + (k.visual ? k.visual.shake(st) : 0) / 40;
@@ -386,15 +570,34 @@ export function createKitchen3D(k, { looks }) {
       ...k.callingOrders().slice(0, 6).map((o, i) => ({ o, x: (reg ? reg.x : 7) + 0.5 - i * 1.05 })),
       ...k.activeOrders().slice(0, 6).map((o, i) => ({ o, x: (win ? win.x : 8) + 1.1 + i * 1.1 })),
     ];
+    const calling = new Set(k.callingOrders());
     people.forEach(({ o, x }, i) => {
       const c = custMesh(i);
+      const type = o.id % 4; // 0 sombrero · 1 trenzas · 2 rebozo · 3 gorra
+      const woman = type === 1 || type === 2;
       c.g.visible = true;
-      c.g.position.set(x, Math.abs(Math.sin(t * 3 + i * 1.7)) * 0.03, H + 0.55);
-      c.g.rotation.y = Math.PI;
+      c.g.position.set(x, 0.08, H + 0.55);
+      c.g.rotation.y = Math.PI + (i % 2 ? 0.55 : -0.55);
       c.shirt.color.set(SHIRTS[o.id % SHIRTS.length]);
-      c.hair.material.color.set(HAIRS[o.id % HAIRS.length]);
-      c.hat.visible = o.id % 3 === 0;
-      c.skin.color.set(['#c98a5c', '#a8704a', '#f0c7a0', '#7a4a2e'][o.id % 4]);
+      c.hairM.color.set(HAIRS[o.id % HAIRS.length]);
+      c.skin.color.set(SKINS[(o.id * 3) % 4]);
+      c.pantsM.color.set(PANTS[o.id % 4]);
+      c.skirt.visible = woman; c.skirt.material.color.set(['#c0263a', '#1f4fa8', '#6b3e1f'][o.id % 3]);
+      c.rebozo.visible = type === 2; c.bun.visible = type === 2;
+      c.braids.forEach((b) => { b.visible = type === 1; });
+      c.legs.forEach((l) => { l.visible = !woman; });
+      c.moustache.visible = type === 0;
+      c.hat.visible = type === 0; c.cap.visible = type === 3;
+      c.capM.color.set(SHIRTS[(o.id + 3) % SHIRTS.length]);
+      // Gestos: quien quiere pedir saluda con la mano; quien espera mira alrededor y, si se desespera, taconea.
+      const frac = calling.has(o) ? o.callLeft / o.callPatience : o.left / o.patience;
+      const ph = t + i * 1.7;
+      c.body.position.y = Math.abs(Math.sin(ph * 2.2)) * 0.02;
+      c.head.rotation.y = Math.sin(ph * 0.7) * 0.5;
+      if (calling.has(o)) { c.arms[1].rotation.z = 2.6 + Math.sin(ph * 9) * 0.35; c.arms[0].rotation.z = -0.18; }
+      else if (frac < 0.35) { c.arms[0].rotation.z = -0.9; c.arms[1].rotation.z = 0.9; c.arms[0].rotation.x = c.arms[1].rotation.x = -1.2; c.body.position.y = Math.abs(Math.sin(ph * 12)) * 0.03; }
+      else { c.arms[0].rotation.z = -0.18; c.arms[1].rotation.z = 0.18; c.arms[0].rotation.x = c.arms[1].rotation.x = 0; }
+      if (calling.has(o)) c.arms[0].rotation.x = c.arms[1].rotation.x = 0;
     });
     for (let i = people.length; i < custPool.length; i++) custPool[i].g.visible = false;
     k.custPos3d = people.map(({ o, x }) => ({ o, x, calling: k.callingOrders().includes(o) }));
@@ -520,9 +723,12 @@ export function drawOverlay3D(k, ctx, view) {
     }
   }
   k.topProj = proj;
+  const custProj = new Map();
+  k.custProj3d = custProj;
   // Comensales: campana con paciencia (quieren ordenar) o número de comanda (esperan su plato)
   for (const { o, x, calling } of k.custPos3d || []) {
-    const p = P(x, 1.25, H + 0.55);
+    const p = P(x, 1.35, H + 0.55);
+    custProj.set(o, { x: p.x, y: p.y - 30 });
     if (calling) {
       const frac = Math.max(0, o.callLeft / o.callPatience);
       ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 2;

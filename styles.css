@@ -719,6 +719,9 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .talk.flip { transform: translate(calc(-100% + 22px), -100%); }
 .talk.flip::after { left: auto; right: 16px; }
 .talk b { font-weight: 900; }
+.talk.cust { background: #fff8e6; border-color: #6b3e1f; box-shadow: 0 3px 0 #6b3e1f; font-size: 12px; }
+.talk.cust::after { background: #fff8e6; border-color: #6b3e1f; }
+.talk.cust b { color: #b5562a; }
 @keyframes talk-in { from { opacity: 0; margin-top: 8px; } to { opacity: 1; margin-top: 0; } }
 
 /* ───────── Mi chef ───────── */

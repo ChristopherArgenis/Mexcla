@@ -195,19 +195,30 @@ export function serviceScreen(app, params) {
   // Globos de diálogo de la cuadrilla (encima de cada cocinero).
   const talk = h('div.ov-talk', {});
   const talkEls = new Map();
+  const custLast = new WeakMap();
   const renderTalk = () => {
     const live = new Set(chatter.lines.map((l) => l.id));
     for (const [id, node] of talkEls) if (!live.has(id)) { node.remove(); talkEls.delete(id); }
     for (const l of chatter.lines) {
       let node = talkEls.get(l.id);
       if (!node) {
-        node = h('div.talk', {}, h('b', { style: { color: l.agent.color } }, `${l.agent.name}: `), l.text);
+        node = l.cust
+          ? h('div.talk.cust', {}, h('b', {}, `Cliente #${l.cust.id}: `), l.text)
+          : h('div.talk', {}, h('b', { style: { color: l.agent.color } }, `${l.agent.name}: `), l.text);
         talkEls.set(l.id, node);
         talk.append(node);
       }
       const a = l.agent;
       let x, y;
-      if (pov === 'top' && use3d() && kitchen.topProj?.get(a)) {
+      if (l.cust) {
+        // El cliente habla sobre su cabeza; si ya se fue, en el último lugar donde estuvo.
+        const now = pov === 'top' ? (use3d() ? kitchen.custProj3d : kitchen.custPos2d)?.get(l.cust) : null;
+        if (now) custLast.set(l.cust, now);
+        const p = pov === 'top' ? custLast.get(l.cust) : null;
+        node.style.display = p ? '' : 'none';
+        if (!p) continue;
+        x = p.x; y = p.y;
+      } else if (pov === 'top' && use3d() && kitchen.topProj?.get(a)) {
         const p = kitchen.topProj.get(a);
         x = p.x; y = p.y - 40;
       } else if (pov === 'top') {

@@ -51,6 +51,21 @@ const TO_CHEF = [
   'Chef, échenos la mano en la cocina cuando pueda.',
 ];
 
+// Clientes: saludan, piden, se impacientan, agradecen o se van. {d} = el platillo.
+const CUST = {
+  arrive: ['¡Buenas! ¿Ya se puede pedir?', '¡Qué rico huele desde la calle!', 'Me dijeron que aquí se come como en casa.', '¡Buenas tardes! Vengo con hambre.', '¿Me toma la orden, por favor?', 'Vengo por recomendación de mi comadre.'],
+  order: ['Un {d}, por favor.', 'Se me antojó un {d}.', 'Me da un {d}, bien servido.', 'Quiero el {d}, ¡dicen que es el mejor!', 'Para mí un {d}, y sin prisa… bueno, con poquita.'],
+  wait: ['¿Ya mero sale lo mío?', 'Huele tan rico que me ruge la panza.', 'Joven, ¿falta mucho para mi {d}?', 'Aquí sigo, eh… con hambre.', 'Ya me comí todos los totopos.'],
+  callWait: ['¿Hola? ¿Alguien me toma la orden?', '¡Chef! ¡Aquí afuera!', 'Llevo rato esperando para pedir…'],
+  thanks: ['¡Gracias! Se ve riquísimo.', '¡Mmm, como el de mi abuela!', '¡Esto sí es sazón!', '¡Provecho para mí! Regreso mañana.', '¡Qué buena pinta! Gracias, chef.'],
+  leave: ['Ya me voy, tardaron mucho…', 'Mejor como en otro lado.', 'Uy, se me hizo tarde. ¡Otro día!'],
+};
+// Lo que dice el chef (el jugador) al atender.
+const CHEF = {
+  take: ['¡Bienvenido! ¿Qué le sirvo?', '¡Enseguida lo atendemos!', '¡Pásele, pásele!', '¿Qué se le antoja hoy?'],
+  serve: ['¡Aquí tiene su {d}!', '¡Que lo disfrute!', '¡Provecho!', '¡Calientito, como debe ser!'],
+};
+
 const LINES = {
   start: ['¡A darle, que hoy viene gente!', '¡Manos a la obra, chef!', 'Delantal puesto, cuchillo afilado. ¡Listos!'],
   call: ['¡Chef, hay un cliente en el comandero!', 'Chef, el #{n} quiere ordenar.', '¡Chef, lo buscan en el comandero!', 'Chef, alguien está esperando para pedir.'],
@@ -85,6 +100,20 @@ export class Chatter {
   }
 
   get bots() { return this.k.bots; }
+  // Un cliente dice algo (se dibuja sobre su cabeza). Pocos a la vez para no tapar la cocina.
+  sayCust(o, kind, force = false) {
+    if (!o || (!force && (this.custGap > 0 || this.lines.filter((l) => l.cust).length >= 2))) return false;
+    const text = this.pick(CUST[kind]).replace(/\{d\}/g, o.dish?.n || 'platillo');
+    this.lines = this.lines.filter((l) => l.cust !== o);
+    this.lines.push({ cust: o, text, until: this.k.time + Math.min(4.5, 2 + text.length * 0.04), id: `c${o.id}:${this.k.time}` });
+    this.custGap = 2.5;
+    return true;
+  }
+  sayChef(kind, o) {
+    const p = this.k.player;
+    if (!p || this.talking(p)) return;
+    this.say(p, this.pick(CHEF[kind]).replace(/\{d\}/g, o?.dish?.n || 'platillo'), 2.4);
+  }
   pick(arr) { return arr[Math.floor(this.rnd() * arr.length)]; }
   fill(text, a, b, n) { return text.replace(/\{a\}/g, a?.name || '').replace(/\{b\}/g, b?.name || '').replace(/\{n\}/g, n ?? ''); }
   talking(agent) { return this.lines.some((l) => l.agent === agent); }
@@ -114,6 +143,16 @@ export class Chatter {
   }
 
   event(type, data) {
+    // Clientes y chef (también cuando juegas solo).
+    if (type === 'order' && this.rnd() < 0.6) this.sayCust(data, 'arrive');
+    else if (type === 'take') {
+      if (this.rnd() < 0.5) this.sayChef('take', data);
+      this.queue.push({ cust: data, kind: 'order', t: 1.2 });
+    } else if (type === 'serve') {
+      if (this.rnd() < 0.5) this.sayChef('serve', data);
+      if (this.rnd() < 0.75) this.queue.push({ cust: data, kind: 'thanks', t: 0.9 });
+    } else if (type === 'cancel' && data && !data.reason?.startsWith?.('Desabasto')) this.sayCust(data, 'leave', true);
+    if (!this.bots.length) return;
     if (type === 'ready' && data?.by?.isBot) this.alert('ready', data.order.id, data.by);
     else if (type === 'serve' && this.rnd() < 0.45) this.alert('serve');
     else if (type === 'cancel' && this.rnd() < 0.6) this.alert('cancel');
@@ -122,12 +161,24 @@ export class Chatter {
 
   update(dt) {
     const k = this.k;
-    if (k.paused || k.ended || !this.bots.length) return;
-    this.gap -= dt;
+    if (k.paused || k.ended) return;
     this.lines = this.lines.filter((l) => l.until > k.time);
     for (const q of this.queue) q.t -= dt;
-    for (const q of this.queue.filter((x) => x.t <= 0)) this.say(q.agent, q.text);
+    for (const q of this.queue.filter((x) => x.t <= 0)) {
+      if (q.cust) this.sayCust(q.cust, q.kind, true);
+      else this.say(q.agent, q.text);
+    }
     this.queue = this.queue.filter((x) => x.t > 0);
+    // Clientes impacientes (una vez por cliente).
+    this.custGap = (this.custGap || 0) - dt;
+    for (const o of k.callingOrders()) {
+      if (o.callLeft / o.callPatience < 0.4 && !this.seen.has(`cw${o.id}`) && this.sayCust(o, 'callWait')) this.seen.add(`cw${o.id}`);
+    }
+    for (const o of k.activeOrders()) {
+      if (o.left / o.patience < 0.35 && !this.seen.has(`w${o.id}`) && this.sayCust(o, 'wait')) this.seen.add(`w${o.id}`);
+    }
+    if (!this.bots.length) return;
+    this.gap -= dt;
 
     if (!this.flags.start && k.time > 1.5) { this.flags.start = true; this.say(this.bots[0], this.pick(LINES.start)); this.gap = 3; }
     if (!this.flags.last && k.gameMinutes > 420) { this.flags.last = true; this.alert('lastHour'); }
