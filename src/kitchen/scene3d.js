@@ -424,7 +424,14 @@ export function createKitchen3D(k, { looks }) {
     // Cabeza (con cuello elástico) y gorro con su propio resorte.
     const head = grp(torso, 0, 1.56, 0);
     part(head, new THREE.SphereGeometry(0.42 * S, 24, 18), skin, 0, 0, 0);
-    [-0.15, 0.15].forEach((dx) => part(head, new THREE.SphereGeometry(0.055 * S, 10, 8), M(INK, { roughness: 0.2 }), dx, 0.05, 0.38));
+    [-0.15, 0.15].forEach((dx) => {
+      part(head, new THREE.SphereGeometry(0.055 * S, 10, 8), M(INK, { roughness: 0.2 }), dx, 0.05, 0.38);
+      part(head, new THREE.SphereGeometry(0.018 * S, 6, 4), M('#ffffff', { emissive: '#ffffff' }), dx + 0.02, 0.08, 0.43);
+      part(head, new THREE.CapsuleGeometry(0.02 * S, 0.1 * S, 3, 6), M(lk.hair, { roughness: 0.8 }), dx, 0.17, 0.37, { rz: Math.PI / 2 + (dx > 0 ? -0.2 : 0.2) });
+    });
+    // Sonrisa, con chapitas, como en el dibujo de siempre.
+    const smile = part(head, new THREE.TorusGeometry(0.13 * S, 0.028 * S, 6, 18, Math.PI), M('#7a2a1a', { roughness: 0.4 }), 0, -0.1, 0.37, { rz: Math.PI, rx: 0.3 });
+    [-1, 1].forEach((sx) => part(head, new THREE.SphereGeometry(0.075 * S, 10, 8), M('#ff8fa3', { roughness: 0.6, transparent: true, opacity: 0.55 }), sx * 0.25, -0.06, 0.32, { cast: false }));
     part(head, new THREE.SphereGeometry(0.43 * S, 20, 10, 0, Math.PI * 2, 0, 1.2), M(lk.hair, { roughness: 0.8 }), 0, 0.04, -0.03);
     const hat = grp(head, 0, 0.3, 0);
     if (lk.santa) {
@@ -438,7 +445,7 @@ export function createKitchen3D(k, { looks }) {
     // Aro de color en el piso, como en la vista clásica
     const ring = add(new THREE.RingGeometry(0.3, 0.38, 32), new THREE.MeshBasicMaterial({ color: a.color, transparent: true, opacity: 0.9 }), 0, 0.01, 0, { rx: -Math.PI / 2, cast: false });
     scene.add(ring);
-    chefs.set(a, { g, body, torso, legs, arms, head, hat, apron, ring, S,
+    chefs.set(a, { g, body, torso, legs, arms, head, hat, apron, ring, S, smile,
       // Estado físico: posición anterior, velocidad suavizada, fase del paso y resortes (inclinación, gorro, cuello, lo que carga).
       px: a.x, pz: a.y, vx: 0, vz: 0, speed: 0, phase: 0, lean: 0, leanV: 0, side: 0, sideV: 0, hatX: 0, hatXV: 0, hatZ: 0, hatZV: 0, yawV: 0, nod: 0, nodV: 0, hx: 0, hxV: 0, hz: 0, hzV: 0 });
   }
@@ -477,7 +484,8 @@ export function createKitchen3D(k, { looks }) {
     const head = new THREE.Group(); head.position.y = 0.88; body.add(head);
     add(new THREE.SphereGeometry(0.16, 18, 14), skin, 0, 0, 0, { to: head });
     [-0.055, 0.055].forEach((dx) => add(new THREE.SphereGeometry(0.02, 8, 6), M(INK, { roughness: 0.2 }), dx, 0.02, 0.145, { to: head }));
-    add(new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI), M('#7a2a1a'), 0, -0.05, 0.145, { to: head, rz: Math.PI });
+    const mouth = add(new THREE.TorusGeometry(0.04, 0.009, 4, 10, Math.PI), M('#7a2a1a'), 0, -0.05, 0.145, { to: head, rz: Math.PI });
+    [-1, 1].forEach((sx) => add(new THREE.SphereGeometry(0.03, 8, 6), M('#ff8fa3', { roughness: 0.6, transparent: true, opacity: 0.5 }), sx * 0.09, -0.03, 0.13, { to: head, cast: false }));
     const moustache = add(new THREE.CapsuleGeometry(0.014, 0.06, 2, 6), hairM, 0, -0.025, 0.15, { to: head, rz: Math.PI / 2 });
     add(new THREE.SphereGeometry(0.17, 16, 8, 0, Math.PI * 2, 0, 1.25), hairM, 0, 0.02, -0.02, { to: head });
     const braids = [-1, 1].map((sx) => add(new THREE.CapsuleGeometry(0.03, 0.22, 3, 6), hairM, sx * 0.13, -0.18, -0.06, { to: head, rz: sx * 0.15 }));
@@ -490,7 +498,7 @@ export function createKitchen3D(k, { looks }) {
     const capM = M('#d62839', { roughness: 0.7 });
     add(new THREE.SphereGeometry(0.17, 16, 8, 0, Math.PI * 2, 0, 1.2), capM, 0, 0, 0, { to: cap });
     add(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 16, 1, false, -Math.PI / 2, Math.PI), capM, 0, 0.0, 0.12, { to: cap });
-    custPool[i] = { g, body, head, arms, legs, x: null, vx: 0, phase: 0, lean: 0, leanV: 0, o: null, shirt, hairM, skin, pantsM, skirt, rebozo, moustache, braids, bun, hat, cap, capM };
+    custPool[i] = { g, body, head, arms, legs, mouth, x: null, vx: 0, phase: 0, lean: 0, leanV: 0, o: null, shirt, hairM, skin, pantsM, skirt, rebozo, moustache, braids, bun, hat, cap, capM };
     return custPool[i];
   };
 
@@ -755,6 +763,9 @@ export function createKitchen3D(k, { looks }) {
       // Cabeza: cabecea un poco con el paso; mira hacia lo que trabaja.
       [c.nod, c.nodV] = spring(c.nod, c.nodV, (w ? 0.3 : 0) - c.lean * 0.6, 120, 14, sdt);
       c.head.rotation.x = c.nod + Math.cos(c.phase * 2) * 0.03 * walk;
+      // Sonrisa: se ensancha al terminar algo bueno (cuando cargan un plato listo) y se aprieta un poco al trabajar.
+      const grin = a.held?.plate ? 1.25 : w ? 0.85 : 1;
+      c.smile.scale.x += (grin - c.smile.scale.x) * Math.min(1, sdt * 8);
       // Gorro: resorte que se queda atrás al acelerar y bambolea al pisar.
       [c.hatX, c.hatXV] = spring(c.hatX, c.hatXV, -c.lean * 0.8 - fwdAcc * 0.002, 140, 6, sdt);
       [c.hatZ, c.hatZV] = spring(c.hatZ, c.hatZV, -c.side * 0.9 + step * 0.05 * walk, 140, 6, sdt);
@@ -842,6 +853,10 @@ export function createKitchen3D(k, { looks }) {
       // Gestos: quien quiere pedir saluda con la mano; quien espera mira alrededor y, si se desespera, taconea.
       const frac = calling.has(o) ? o.callLeft / o.callPatience : o.left / o.patience;
       const ph = t + i * 1.7;
+      // Sonríen mientras están a gusto; si se desesperan, la boca se voltea.
+      const happy = frac >= 0.35;
+      c.mouth.rotation.z = happy ? Math.PI : 0;
+      c.mouth.position.y = happy ? -0.05 : -0.075;
       c.body.position.y = walking > 0.1 ? Math.abs(Math.cos(c.phase)) * 0.03 : Math.abs(Math.sin(ph * 2.2)) * 0.02;
       c.head.rotation.y = walking > 0.1 ? 0 : Math.sin(ph * 0.7) * 0.5;
       if (walking > 0.25) { const st2 = Math.sin(c.phase); c.arms[0].rotation.set(-st2 * 0.5, 0, -0.18); c.arms[1].rotation.set(st2 * 0.5, 0, 0.18); return; }
