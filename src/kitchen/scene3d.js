@@ -391,37 +391,60 @@ export function createKitchen3D(k, { looks }) {
   sun.shadow.bias = -0.0006;
   scene.add(sun, sun.target);
 
-  // ── Cocineros: redonditos, con su ropa (piel, manga/filipina, mandil y gorro)
+  // ── Cocineros: redonditos, con su ropa, y con articulaciones (cadera, hombros, cabeza y gorro) para moverse con física.
   const chefs = new Map();
   for (const a of k.agents) {
     const lk = looks.get(a);
+    const S = 0.5;
     const g = new THREE.Group(); scene.add(g);
+    const body = new THREE.Group(); g.add(body); // se inclina y rebota
     const skin = M(lk.skin, { roughness: 0.55 });
     const jacket = M(lk.sleeve, { roughness: 0.75 });
-    const S = 0.5;
-    const part = (geo, mat, x, y, z, o) => add(geo, mat, x * S, y * S, z * S, { to: g, ...o });
-    [-0.18, 0.18].forEach((dx) => { part(new THREE.CapsuleGeometry(0.13 * S, 0.5 * S, 4, 10), M(lk.pants), dx, 0.45, 0); part(RB(0.26 * S, 0.14 * S, 0.4 * S, 0.02), M('#3a2418'), dx, 0.07, 0.07); });
-    part(new THREE.CapsuleGeometry(0.42 * S, 0.55 * S, 6, 16), jacket, 0, 1.4, 0);
-    part(RB(0.62 * S, 0.5 * S, 0.08 * S, 0.015), M(a.color), 0, 1.15, 0.38);
-    const armL = part(new THREE.CapsuleGeometry(0.12 * S, 0.48 * S, 4, 10), jacket, -0.5, 1.35, 0.05, { rz: -0.35 });
-    const armR = part(new THREE.CapsuleGeometry(0.12 * S, 0.48 * S, 4, 10), jacket, 0.5, 1.35, 0.05, { rz: 0.35 });
-    [-1, 1].forEach((s) => part(new THREE.SphereGeometry(0.12 * S, 12, 10), skin, s * 0.64, 1.02, 0.12));
-    part(new THREE.SphereGeometry(0.42 * S, 24, 18), skin, 0, 2.38, 0);
-    [-0.15, 0.15].forEach((dx) => part(new THREE.SphereGeometry(0.055 * S, 10, 8), M(INK, { roughness: 0.2 }), dx, 2.43, 0.38));
-    part(new THREE.SphereGeometry(0.43 * S, 20, 10, 0, Math.PI * 2, 0, 1.2), M(lk.hair, { roughness: 0.8 }), 0, 2.42, -0.03);
+    const grp = (parent, x, y, z) => { const n = new THREE.Group(); n.position.set(x * S, y * S, z * S); parent.add(n); return n; };
+    const part = (to, geo, mat, x, y, z, o) => add(geo, mat, x * S, y * S, z * S, { to, ...o });
+    // Piernas: pivote en la cadera, con zapato al final.
+    const legs = [-0.18, 0.18].map((dx) => {
+      const hip = grp(body, dx, 0.82, 0);
+      part(hip, new THREE.CapsuleGeometry(0.13 * S, 0.5 * S, 4, 10), M(lk.pants), 0, -0.37, 0);
+      part(hip, RB(0.26 * S, 0.14 * S, 0.4 * S, 0.02), M('#3a2418'), 0, -0.75, 0.07);
+      return hip;
+    });
+    const torso = grp(body, 0, 0.82, 0);
+    part(torso, new THREE.CapsuleGeometry(0.42 * S, 0.55 * S, 6, 16), jacket, 0, 0.58, 0);
+    const apron = part(torso, RB(0.62 * S, 0.5 * S, 0.08 * S, 0.015), M(a.color), 0, 0.33, 0.38);
+    // Brazos: pivote en el hombro, con codo y mano.
+    const arms = [-1, 1].map((sx) => {
+      const sh = grp(torso, sx * 0.47, 0.8, 0.02);
+      part(sh, new THREE.CapsuleGeometry(0.12 * S, 0.26 * S, 4, 10), jacket, 0, -0.18, 0);
+      const el = grp(sh, 0, -0.38, 0);
+      part(el, new THREE.CapsuleGeometry(0.11 * S, 0.22 * S, 4, 10), jacket, 0, -0.16, 0);
+      part(el, new THREE.SphereGeometry(0.12 * S, 12, 10), skin, 0, -0.36, 0.02);
+      return { sh, el, sx };
+    });
+    // Cabeza (con cuello elástico) y gorro con su propio resorte.
+    const head = grp(torso, 0, 1.56, 0);
+    part(head, new THREE.SphereGeometry(0.42 * S, 24, 18), skin, 0, 0, 0);
+    [-0.15, 0.15].forEach((dx) => part(head, new THREE.SphereGeometry(0.055 * S, 10, 8), M(INK, { roughness: 0.2 }), dx, 0.05, 0.38));
+    part(head, new THREE.SphereGeometry(0.43 * S, 20, 10, 0, Math.PI * 2, 0, 1.2), M(lk.hair, { roughness: 0.8 }), 0, 0.04, -0.03);
+    const hat = grp(head, 0, 0.3, 0);
     if (lk.santa) {
-      part(new THREE.TorusGeometry(0.38 * S, 0.09 * S, 8, 24), M('#fffdf6', { roughness: 0.9 }), 0, 2.7, 0, { rx: Math.PI / 2 });
-      part(new THREE.ConeGeometry(0.38 * S, 0.8 * S, 20), M('#c8102e', { roughness: 0.7 }), 0.1, 3.06, -0.05, { rz: -0.45 });
-      part(new THREE.SphereGeometry(0.12 * S, 12, 10), M('#fffdf6', { roughness: 0.9 }), 0.45, 3.3, -0.05);
+      part(hat, new THREE.TorusGeometry(0.38 * S, 0.09 * S, 8, 24), M('#fffdf6', { roughness: 0.9 }), 0, 0.02, 0, { rx: Math.PI / 2 });
+      part(hat, new THREE.ConeGeometry(0.38 * S, 0.8 * S, 20), M('#c8102e', { roughness: 0.7 }), 0.1, 0.38, -0.05, { rz: -0.45 });
+      part(hat, new THREE.SphereGeometry(0.12 * S, 12, 10), M('#fffdf6', { roughness: 0.9 }), 0.45, 0.62, -0.05);
     } else if (lk.hat) {
-      part(new THREE.CylinderGeometry(0.36 * S, 0.36 * S, 0.22 * S, 20), M('#ffffff', { roughness: 0.8 }), 0, 2.76, 0);
-      [[-0.18, 0], [0.18, 0], [0, -0.15], [0, 0.15], [0, 0]].forEach(([dx, dz]) => part(new THREE.SphereGeometry(0.24 * S, 14, 10), M('#ffffff', { roughness: 0.8 }), dx, 3.0, dz));
+      part(hat, new THREE.CylinderGeometry(0.36 * S, 0.36 * S, 0.22 * S, 20), M('#ffffff', { roughness: 0.8 }), 0, 0.08, 0);
+      [[-0.18, 0], [0.18, 0], [0, -0.15], [0, 0.15], [0, 0]].forEach(([dx, dz]) => part(hat, new THREE.SphereGeometry(0.24 * S, 14, 10), M('#ffffff', { roughness: 0.8 }), dx, 0.32, dz));
     }
     // Aro de color en el piso, como en la vista clásica
     const ring = add(new THREE.RingGeometry(0.3, 0.38, 32), new THREE.MeshBasicMaterial({ color: a.color, transparent: true, opacity: 0.9 }), 0, 0.01, 0, { rx: -Math.PI / 2, cast: false });
     scene.add(ring);
-    chefs.set(a, { g, armL, armR, ring });
+    chefs.set(a, { g, body, torso, legs, arms, head, hat, apron, ring, S,
+      // Estado físico: posición anterior, velocidad suavizada, fase del paso y resortes (inclinación, gorro, cuello, lo que carga).
+      px: a.x, pz: a.y, vx: 0, vz: 0, speed: 0, phase: 0, lean: 0, leanV: 0, side: 0, sideV: 0, hatX: 0, hatXV: 0, hatZ: 0, hatZV: 0, yawV: 0, nod: 0, nodV: 0, hx: 0, hxV: 0, hz: 0, hzV: 0 });
   }
+  // Resorte amortiguado: acerca x a la meta con rigidez kk y fricción cc (devuelve [x, v]).
+  const spring = (x, v, goal, kk, cc, dt) => { const acc = (goal - x) * kk - v * cc; v += acc * dt; return [x + v * dt, v]; };
+  const hand = new THREE.Vector3();
 
   // ── Comensales afuera (se reciclan cada cuadro). Cuatro tipos: señor de sombrero, señora de trenzas y falda,
   // señora de rebozo y chongo, y muchacho de gorra. Cada uno con piernas, zapatos, brazos y cara.
@@ -435,8 +458,12 @@ export function createKitchen3D(k, { looks }) {
     const g = new THREE.Group(); scene.add(g);
     const body = new THREE.Group(); g.add(body);
     const shirt = M('#2fa84f', { roughness: 0.8 }), skin = M('#c98a5c', { roughness: 0.55 }), hairM = M('#3a2418', { roughness: 0.8 }), pantsM = M('#2b3a67', { roughness: 0.8 });
-    const legs = [-0.07, 0.07].map((dx) => add(new THREE.CapsuleGeometry(0.055, 0.2, 3, 8), pantsM, dx, 0.17, 0, { to: body }));
-    [-0.07, 0.07].forEach((dx) => add(RB(0.09, 0.06, 0.15, 0.02), M('#3a2418'), dx, 0.03, 0.03, { to: body }));
+    const legs = [-0.07, 0.07].map((dx) => {
+      const hip = new THREE.Group(); hip.position.set(dx, 0.3, 0); body.add(hip);
+      add(new THREE.CapsuleGeometry(0.055, 0.2, 3, 8), pantsM, 0, -0.13, 0, { to: hip });
+      add(RB(0.09, 0.06, 0.15, 0.02), M('#3a2418'), 0, -0.27, 0.03, { to: hip });
+      return hip;
+    });
     const skirt = add(new THREE.CylinderGeometry(0.15, 0.25, 0.3, 18), M('#c0263a', { roughness: 0.8 }), 0, 0.2, 0, { to: body });
     add(new THREE.CapsuleGeometry(0.17, 0.2, 4, 12), shirt, 0, 0.5, 0, { to: body });
     const arms = [-1, 1].map((sx) => {
@@ -463,7 +490,7 @@ export function createKitchen3D(k, { looks }) {
     const capM = M('#d62839', { roughness: 0.7 });
     add(new THREE.SphereGeometry(0.17, 16, 8, 0, Math.PI * 2, 0, 1.2), capM, 0, 0, 0, { to: cap });
     add(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 16, 1, false, -Math.PI / 2, Math.PI), capM, 0, 0.0, 0.12, { to: cap });
-    custPool[i] = { g, body, head, arms, legs, shirt, hairM, skin, pantsM, skirt, rebozo, moustache, braids, bun, hat, cap, capM };
+    custPool[i] = { g, body, head, arms, legs, x: null, vx: 0, phase: 0, lean: 0, leanV: 0, o: null, shirt, hairM, skin, pantsM, skirt, rebozo, moustache, braids, bun, hat, cap, capM };
     return custPool[i];
   };
 
@@ -508,6 +535,89 @@ export function createKitchen3D(k, { looks }) {
     fpCam.position.set(a.x - cx * FP_BACK, FP_EYE + bob, a.y - cz * FP_BACK);
     fpCam.lookAt(fpCam.position.x + cx * Math.cos(pitch), fpCam.position.y - Math.sin(pitch), fpCam.position.z + cz * Math.cos(pitch));
   };
+
+  // Manos en primera persona: brazos 3D pegados a la cámara, con resortes (se quedan atrás al girar,
+  // se mecen al caminar) y gestos de trabajo: cuchillo, tejolote, cuchara y espátula.
+  scene.add(fpCam);
+  const fpHands = new Map();
+  const handsFor = (a) => {
+    if (fpHands.has(a)) return fpHands.get(a);
+    const lk = looks.get(a);
+    const root = new THREE.Group(); fpCam.add(root); root.visible = false;
+    const skinM = M(lk.skin, { roughness: 0.5 }), sleeveM = M(lk.sleeve, { roughness: 0.75 });
+    const mk = (sx) => {
+      const g = new THREE.Group(); root.add(g);
+      const n = (geo, mat, x, y, z, o = {}) => { const m = add(geo, mat, x, y, z, { to: g, cast: false, ...o }); return m; };
+      n(new THREE.CapsuleGeometry(0.055, 0.34, 6, 12), sleeveM, 0, -0.02, 0.22, { rx: Math.PI / 2 });
+      n(new THREE.TorusGeometry(0.056, 0.012, 6, 16), M('#ffffff', { roughness: 0.8 }), 0, -0.02, 0.04, {});
+      n(RB(0.1, 0.045, 0.11, 0.02), skinM, 0, -0.02, -0.03);
+      for (let f = 0; f < 4; f++) n(new THREE.CapsuleGeometry(0.012, 0.05, 3, 6), skinM, -0.033 + f * 0.022, -0.03, -0.11, { rx: Math.PI / 2 + 0.3 });
+      n(new THREE.CapsuleGeometry(0.014, 0.04, 3, 6), skinM, sx * -0.055, -0.01, -0.05, { rz: sx * 0.9, rx: Math.PI / 2 });
+      const tool = new THREE.Group(); tool.position.set(0, -0.02, -0.08); g.add(tool);
+      return { g, tool, x: sx * 0.26, y: -0.3, z: -0.55, vx: 0, vy: 0, vz: 0, rx: 0, sx };
+    };
+    const L = mk(-1), R = mk(1);
+    // Herramientas (se ven sólo al trabajar).
+    const T = (geo, mat, x, y, z, o = {}) => add(geo, mat, x, y, z, { to: R.tool, cast: false, ...o });
+    const knife = new THREE.Group(); R.tool.add(knife);
+    add(RB(0.03, 0.035, 0.11, 0.01), M('#1c1c1c'), 0, 0, 0, { to: knife, cast: false });
+    add(RB(0.008, 0.06, 0.2, 0.004), M('#e3e7ef', { metalness: 0.9, roughness: 0.15 }), 0, -0.01, -0.15, { to: knife, cast: false });
+    const pestle = add(new THREE.CylinderGeometry(0.028, 0.04, 0.16, 10), M('#6b6f7a', { roughness: 1 }), 0, -0.06, 0, { to: R.tool, cast: false });
+    const spoon = new THREE.Group(); R.tool.add(spoon);
+    add(new THREE.CylinderGeometry(0.01, 0.01, 0.3, 8), M('#b08050'), 0, -0.1, -0.05, { to: spoon, cast: false, rx: 0.4 });
+    add(new THREE.SphereGeometry(0.035, 10, 6), M('#b08050'), 0, -0.24, -0.1, { to: spoon, cast: false });
+    const spat = new THREE.Group(); R.tool.add(spat);
+    add(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 8), M('#3a2418'), 0, 0, -0.08, { to: spat, cast: false, rx: Math.PI / 2 });
+    add(RB(0.07, 0.006, 0.09, 0.003), M('#c9cdd6', { metalness: 0.8, roughness: 0.3 }), 0, 0, -0.22, { to: spat, cast: false });
+    void T;
+    const H3 = { root, L, R, knife, pestle, spoon, spat, yaw: null, pitch: null, swayX: 0, swayXV: 0, swayY: 0, swayYV: 0 };
+    fpHands.set(a, H3);
+    return H3;
+  };
+  const camPt = new THREE.Vector3();
+  function updateHands(a, t, sdt) {
+    fpHands.forEach((h3, ag) => { h3.root.visible = ag === a; });
+    if (!a) return;
+    const h3 = handsFor(a), c = chefs.get(a);
+    const yaw = a.yaw ?? Math.atan2(a.fy, a.fx), pitch = a.pitch || 0;
+    // Inercia al mirar: las manos se quedan un poco atrás del giro.
+    const dyaw = h3.yaw == null ? 0 : Math.atan2(Math.sin(yaw - h3.yaw), Math.cos(yaw - h3.yaw));
+    const dpitch = h3.pitch == null ? 0 : pitch - h3.pitch;
+    h3.yaw = yaw; h3.pitch = pitch;
+    [h3.swayX, h3.swayXV] = spring(h3.swayX, h3.swayXV, Math.max(-0.12, Math.min(0.12, dyaw / sdt * 0.02)), 90, 11, sdt);
+    [h3.swayY, h3.swayYV] = spring(h3.swayY, h3.swayYV, Math.max(-0.1, Math.min(0.1, dpitch / sdt * 0.02)), 90, 11, sdt);
+    const walk = Math.min(1, c.speed / 2.2), ph = c.phase;
+    const w = a.working?.kind;
+    h3.knife.visible = w === 'tabla'; h3.pestle.visible = w === 'molcajete'; h3.spoon.visible = w === 'olla';
+    h3.spat.visible = w === 'comal' || w === 'freidora';
+    for (const hd of [h3.L, h3.R]) {
+      const sx = hd.sx, right = sx > 0;
+      // Meta de cada mano en el espacio de la cámara (x derecha, y arriba, z hacia atrás).
+      let gx = sx * 0.2, gy = -0.2, gz = -0.5, rot = 0;
+      if (a.held) { gx = sx * 0.12; gy = -0.17; gz = -0.5; rot = -sx * 0.4; }
+      else if (w === 'tabla') { if (right) { const ch = Math.abs(Math.sin(t * 15)); gx = 0.1; gy = -0.2 + ch * 0.08; gz = -0.52; rot = -0.2 - ch * 0.5; } else { gx = -0.14; gy = -0.22; gz = -0.55; } }
+      else if (w === 'molcajete') { if (right) { gx = 0.06 + Math.cos(t * 8) * 0.05; gy = -0.2; gz = -0.54 + Math.sin(t * 8) * 0.04; } else { gx = -0.16; gy = -0.23; } }
+      else if (w === 'olla') { if (right) { gx = 0.05 + Math.cos(t * 5) * 0.06; gy = -0.16; gz = -0.58 + Math.sin(t * 5) * 0.05; } }
+      else if (w === 'comal' || w === 'freidora') { if (right) { const fl = Math.max(0, Math.sin(t * 6)); gx = 0.1; gy = -0.19 + fl * 0.05; gz = -0.55; rot = -fl * 0.8; } }
+      else if (w) { gx = sx * 0.12; gy = -0.2 + Math.sin(t * 9 + sx) * 0.02; gz = -0.52; }
+      // Paso: las manos dibujan un ocho suave, opuestas entre sí.
+      gx += Math.cos(ph) * 0.02 * walk * sx - h3.swayX;
+      gy += -Math.abs(Math.sin(ph)) * 0.025 * walk + h3.swayY + Math.sin(t * 1.6) * 0.004;
+      gz += Math.sin(ph) * 0.02 * walk * sx;
+      [hd.x, hd.vx] = spring(hd.x, hd.vx, gx, 260, 22, sdt);
+      [hd.y, hd.vy] = spring(hd.y, hd.vy, gy, 260, 22, sdt);
+      [hd.z, hd.vz] = spring(hd.z, hd.vz, gz, 260, 22, sdt);
+      hd.rx += (rot - hd.rx) * Math.min(1, sdt * 16);
+      hd.g.position.set(hd.x, hd.y, hd.z);
+      hd.g.rotation.set(hd.rx + 0.15, -sx * 0.18, sx * 0.1);
+    }
+    // Lo que cargas, entre las dos manos.
+    if (a.held) {
+      fpCam.updateMatrixWorld(true);
+      fpCam.localToWorld(camPt.set((h3.L.x + h3.R.x) / 2, (h3.L.y + h3.R.y) / 2 + 0.07, (h3.L.z + h3.R.z) / 2 - 0.04));
+      drawItem(a.held, camPt.x, camPt.y, camPt.z, 0.2);
+    }
+  }
 
   let w0 = 0, h0 = 0;
   const v3 = new THREE.Vector3();
@@ -593,21 +703,72 @@ export function createKitchen3D(k, { looks }) {
       if (st.item) drawItem(st.item, cx, TOP + 0.3, cz, 0.5);
     }
 
-    // Cocineros
+    // Cocineros: velocidad real → paso (piernas y brazos opuestos), inclinación al acelerar, gorro y cuello con resorte,
+    // y gestos de trabajo según la estación (picar, moler, menear, voltear, escribir).
+    const sdt = Math.min(0.05, Math.max(0.001, dt || 1 / 60));
     for (const a of k.agents) {
       const c = chefs.get(a);
       c.g.visible = c.ring.visible = a !== fpAgent;
+      // La física corre aunque no se vea (para que al cambiar de vista no "salte").
+      const vx = (a.x - c.px) / sdt, vz = (a.y - c.pz) / sdt;
+      c.px = a.x; c.pz = a.y;
+      const ax = (vx - c.vx), az = (vz - c.vz);
+      c.vx += (vx - c.vx) * Math.min(1, sdt * 14); c.vz += (vz - c.vz) * Math.min(1, sdt * 14);
+      const speed = Math.min(4, Math.hypot(c.vx, c.vz));
+      c.speed += (speed - c.speed) * Math.min(1, sdt * 10);
+      const walk = Math.min(1, c.speed / 2.2);
+      c.phase += sdt * (4 + c.speed * 4.2) * (walk > 0.05 ? 1 : 0);
       if (a === fpAgent) continue;
-      const moving = a.path && a.path.length;
-      const bob = a.working ? Math.abs(Math.sin(t * 16)) * 0.03 : moving ? Math.abs(Math.sin(t * 12)) * 0.05 : 0;
-      c.g.position.set(a.x, bob, a.y);
+      c.g.position.set(a.x, 0, a.y);
       c.ring.position.set(a.x, 0.012, a.y);
+      // Giro con inercia hacia donde mira.
       const want = Math.atan2(a.fx, a.fy);
       let d = want - c.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
-      c.g.rotation.y += d * Math.min(1, dt * 12);
-      const swing = a.working ? Math.sin(t * 16) * 0.5 : moving ? Math.sin(t * 12) * 0.4 : 0;
-      c.armL.rotation.x = (a.held ? -1.1 : 0) + swing; c.armR.rotation.x = (a.held ? -1.1 : 0) - swing;
-      if (a.held) drawItem(a.held, a.x + a.fx * 0.32, 0.62 + bob, a.y + a.fy * 0.32, 0.42);
+      [, c.yawV] = spring(0, c.yawV, d, 160, 22, sdt);
+      c.g.rotation.y += c.yawV * sdt;
+      // Aceleración en el marco del cocinero: adelante/atrás inclina el cuerpo; a los lados lo ladea.
+      const cy = Math.cos(c.g.rotation.y), sy = Math.sin(c.g.rotation.y);
+      const fwdAcc = (ax * sy + az * cy) / sdt, sideAcc = (ax * cy - az * sy) / sdt;
+      [c.lean, c.leanV] = spring(c.lean, c.leanV, walk * 0.16 + Math.max(-0.25, Math.min(0.25, fwdAcc * 0.004)), 90, 12, sdt);
+      [c.side, c.sideV] = spring(c.side, c.sideV, Math.max(-0.2, Math.min(0.2, -sideAcc * 0.004)), 90, 12, sdt);
+      const step = Math.sin(c.phase);
+      const bob = Math.abs(Math.cos(c.phase)) * 0.035 * walk;
+      c.body.position.y = bob - walk * 0.01;
+      c.body.rotation.x = c.lean; c.body.rotation.z = c.side + step * 0.04 * walk;
+      c.torso.rotation.y = step * 0.12 * walk;
+      // Piernas: zancada según la velocidad; en reposo, quietas.
+      c.legs[0].rotation.x = step * 0.6 * walk; c.legs[1].rotation.x = -step * 0.6 * walk;
+      // Brazos: balanceo opuesto a las piernas, o gestos de trabajo, o cargando.
+      const [L, R] = c.arms;
+      let lx = -step * 0.5 * walk, rx = step * 0.5 * walk, lz = -0.2, rz = 0.2, le = -0.15, re = -0.15;
+      const w = a.working?.kind;
+      if (a.held) { lx = rx = -1.15 + step * 0.06 * walk; le = re = -0.35; lz = -0.05; rz = 0.05; }
+      else if (w === 'tabla') { const ch = Math.abs(Math.sin(t * 15)); rx = -1.1 + ch * 0.5; re = -0.9 + ch * 0.6; lx = -0.9; le = -0.6; }
+      else if (w === 'molcajete') { rx = -1.0 + Math.sin(t * 8) * 0.25; rz = 0.25 + Math.cos(t * 8) * 0.25; re = -0.7; lx = -0.8; le = -0.5; }
+      else if (w === 'olla') { rx = -1.2 + Math.sin(t * 5) * 0.2; rz = 0.15 + Math.cos(t * 5) * 0.3; re = -0.5; }
+      else if (w === 'comal' || w === 'freidora') { const fl = Math.max(0, Math.sin(t * 6)); rx = -1.0 - fl * 0.4; re = -0.6 + fl * 0.5; }
+      else if (w) { rx = -0.9 + Math.sin(t * 9) * 0.15; lx = -0.9 - Math.sin(t * 9) * 0.15; re = le = -0.5; }
+      const ease = Math.min(1, sdt * 14);
+      L.sh.rotation.x += (lx - L.sh.rotation.x) * ease; R.sh.rotation.x += (rx - R.sh.rotation.x) * ease;
+      L.sh.rotation.z += (lz - L.sh.rotation.z) * ease; R.sh.rotation.z += (rz - R.sh.rotation.z) * ease;
+      L.el.rotation.x += (le - L.el.rotation.x) * ease; R.el.rotation.x += (re - R.el.rotation.x) * ease;
+      // Cabeza: cabecea un poco con el paso; mira hacia lo que trabaja.
+      [c.nod, c.nodV] = spring(c.nod, c.nodV, (w ? 0.3 : 0) - c.lean * 0.6, 120, 14, sdt);
+      c.head.rotation.x = c.nod + Math.cos(c.phase * 2) * 0.03 * walk;
+      // Gorro: resorte que se queda atrás al acelerar y bambolea al pisar.
+      [c.hatX, c.hatXV] = spring(c.hatX, c.hatXV, -c.lean * 0.8 - fwdAcc * 0.002, 140, 6, sdt);
+      [c.hatZ, c.hatZV] = spring(c.hatZ, c.hatZV, -c.side * 0.9 + step * 0.05 * walk, 140, 6, sdt);
+      c.hat.rotation.x = Math.max(-0.4, Math.min(0.4, c.hatX)); c.hat.rotation.z = Math.max(-0.4, Math.min(0.4, c.hatZ));
+      // Mandil que se mece con el paso.
+      c.apron.rotation.x = -c.lean * 0.8 + Math.abs(step) * 0.08 * walk;
+      // Lo que carga va entre las manos y se mece con resorte.
+      if (a.held) {
+        c.g.updateMatrixWorld(true);
+        R.el.localToWorld(hand.set(-0.12 * c.S, -0.36 * c.S, 0.1));
+        [c.hx, c.hxV] = spring(c.hx, c.hxV, -c.vx * 0.02, 120, 9, sdt);
+        [c.hz, c.hzV] = spring(c.hz, c.hzV, -c.vz * 0.02, 120, 9, sdt);
+        drawItem(a.held, a.x + a.fx * 0.3 + c.hx, hand.y + 0.08, a.y + a.fy * 0.3 + c.hz, 0.42);
+      }
     }
 
     // Comensales: fila frente al comandero (izquierda) y los que esperan frente a la ventanilla (derecha)
@@ -619,13 +780,54 @@ export function createKitchen3D(k, { looks }) {
       ...k.activeOrders().slice(0, 6).map((o, i) => ({ o, x: (win ? win.x : 8) + 1.1 + i * 1.1 })),
     ];
     const calling = new Set(k.callingOrders());
+    // Cada cliente conserva su muñeco mientras esté en la fila: llega caminando desde la orilla y camina a su lugar.
+    const here = new Set(people.map((p) => p.o));
+    custPool.forEach((c) => {
+      if (!c.o || here.has(c.o)) return;
+      // Se va: camina hacia la orilla más cercana y desaparece.
+      c.leaving = c.leaving ?? (c.x < W / 2 ? -3 : W + 3);
+    });
+    const meshFor = (o) => {
+      let c = custPool.find((m) => m.o === o);
+      if (c) return c;
+      let i = custPool.findIndex((m) => !m.o);
+      if (i < 0) i = custPool.length;
+      c = custMesh(i); c.o = o; c.leaving = null;
+      c.x = o.id % 2 ? -2.5 : W + 2.5; c.vx = 0;
+      return c;
+    };
+    const stepCust = (c, target, i) => {
+      const goal = c.leaving ?? target;
+      const dx = goal - c.x;
+      const want = Math.max(-1.6, Math.min(1.6, dx * 2.5));
+      c.vx += (want - c.vx) * Math.min(1, sdt * 5);
+      c.x += c.vx * sdt;
+      const walk = Math.min(1, Math.abs(c.vx) / 1.2);
+      c.phase += sdt * (3 + Math.abs(c.vx) * 6) * (walk > 0.05 ? 1 : 0);
+      [c.lean, c.leanV] = spring(c.lean, c.leanV, walk * 0.12, 80, 11, sdt);
+      const step = Math.sin(c.phase);
+      c.legs[0].rotation.x = step * 0.7 * walk; c.legs[1].rotation.x = -step * 0.7 * walk;
+      c.g.position.x = c.x;
+      // Camina de lado (mirando hacia donde va); parado, mira a la fonda.
+      const face = walk > 0.25 ? (c.vx > 0 ? Math.PI / 2 : -Math.PI / 2) : Math.PI + (i % 2 ? 0.55 : -0.55);
+      let d = face - c.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+      c.g.rotation.y += d * Math.min(1, sdt * 8);
+      c.body.rotation.x = c.lean;
+      return walk;
+    };
+    custPool.forEach((c, i) => {
+      if (!c.o || c.leaving == null) return;
+      stepCust(c, 0, i);
+      c.arms[0].rotation.set(0, 0, -0.18); c.arms[1].rotation.set(0, 0, 0.18);
+      if (Math.abs(c.x - c.leaving) < 0.3) { c.o = null; c.leaving = null; c.g.visible = false; }
+    });
     people.forEach(({ o, x }, i) => {
-      const c = custMesh(i);
+      const c = meshFor(o);
       const type = o.id % 4; // 0 sombrero · 1 trenzas · 2 rebozo · 3 gorra
       const woman = type === 1 || type === 2;
       c.g.visible = true;
-      c.g.position.set(x, 0.08, H + 0.55);
-      c.g.rotation.y = Math.PI + (i % 2 ? 0.55 : -0.55);
+      c.g.position.set(c.x, 0.08, H + 0.55);
+      const walking = stepCust(c, x, i);
       c.shirt.color.set(SHIRTS[o.id % SHIRTS.length]);
       c.hairM.color.set(HAIRS[o.id % HAIRS.length]);
       c.skin.color.set(SKINS[(o.id * 3) % 4]);
@@ -640,19 +842,21 @@ export function createKitchen3D(k, { looks }) {
       // Gestos: quien quiere pedir saluda con la mano; quien espera mira alrededor y, si se desespera, taconea.
       const frac = calling.has(o) ? o.callLeft / o.callPatience : o.left / o.patience;
       const ph = t + i * 1.7;
-      c.body.position.y = Math.abs(Math.sin(ph * 2.2)) * 0.02;
-      c.head.rotation.y = Math.sin(ph * 0.7) * 0.5;
+      c.body.position.y = walking > 0.1 ? Math.abs(Math.cos(c.phase)) * 0.03 : Math.abs(Math.sin(ph * 2.2)) * 0.02;
+      c.head.rotation.y = walking > 0.1 ? 0 : Math.sin(ph * 0.7) * 0.5;
+      if (walking > 0.25) { const st2 = Math.sin(c.phase); c.arms[0].rotation.set(-st2 * 0.5, 0, -0.18); c.arms[1].rotation.set(st2 * 0.5, 0, 0.18); return; }
       if (calling.has(o)) { c.arms[1].rotation.z = 2.6 + Math.sin(ph * 9) * 0.35; c.arms[0].rotation.z = -0.18; }
       else if (frac < 0.35) { c.arms[0].rotation.z = -0.9; c.arms[1].rotation.z = 0.9; c.arms[0].rotation.x = c.arms[1].rotation.x = -1.2; c.body.position.y = Math.abs(Math.sin(ph * 12)) * 0.03; }
       else { c.arms[0].rotation.z = -0.18; c.arms[1].rotation.z = 0.18; c.arms[0].rotation.x = c.arms[1].rotation.x = 0; }
       if (calling.has(o)) c.arms[0].rotation.x = c.arms[1].rotation.x = 0;
     });
-    for (let i = people.length; i < custPool.length; i++) custPool[i].g.visible = false;
-    k.custPos3d = people.map(({ o, x }) => ({ o, x, calling: k.callingOrders().includes(o) }));
+    custPool.forEach((c) => { if (!c.o) c.g.visible = false; });
+    k.custPos3d = people.map(({ o }) => ({ o, x: custPool.find((m) => m.o === o).x, calling: calling.has(o) }));
 
     for (let i = sprN; i < sprPool.length; i++) sprPool[i].visible = false;
     for (let i = plateN; i < platePool.length; i++) platePool[i].visible = false;
     if (fpAgent) placeFp(fpAgent, t);
+    updateHands(fpAgent, t, sdt);
     town.visible = !!fpAgent;
     scene.background = fpAgent ? sky : bgTop;
     renderer.render(scene, aimCam());

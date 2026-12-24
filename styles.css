@@ -1145,3 +1145,20 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .gfx-row > small { font-weight: 900; color: #5a6380; }
 .gfx-row button { padding: 6px 14px; font-size: 13px; font-weight: 900; border-radius: 999px; background: #fff; color: #1f3c88; border: 2px solid #1f3c88; box-shadow: none; }
 .gfx-row button.on { background: #1f3c88; color: #fff; }
+
+/* Comandas compactas: dibujo chico a la izquierda, nombre y precio a la derecha, ingredientes abajo (tapan menos la cocina). */
+.tk { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 2px; min-width: 150px; max-width: 190px; }
+.tk-bar { grid-column: 1 / -1; height: 7px; }
+.tk-top { grid-row: span 2; padding: 3px 0 0 5px; align-items: center; }
+.tk-art svg { width: 46px; }
+.tk-no { left: 2px; top: 1px; font-size: 9.5px; padding: 0 4px; }
+.tk-name { text-align: left; font-size: 10.5px; line-height: 1.1; padding: 5px 6px 1px 2px; align-self: end; }
+.tk-price { text-align: left; font-size: 9px; margin: 0; padding: 0 6px 3px 2px; align-self: start; white-space: normal; }
+.tk-comps { grid-column: 1 / -1; gap: 3px; padding: 3px 4px 4px; }
+.tk-comp { min-width: 24px; padding: 1px; border-radius: 6px; border-width: 1.5px; }
+.tk-ing svg { width: 18px; height: 18px; }
+.tk-step svg { width: 14px; height: 14px; }
+.tk-ok { font-size: 11px; line-height: 14px; }
+.tk-note { grid-column: 1 / -1; font-size: 9px; padding-bottom: 3px; }
+.tk.call, .tk.empty { display: block; max-width: none; }
+.tk.empty { display: flex; }

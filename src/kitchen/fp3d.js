@@ -701,7 +701,7 @@ function hud(ctx, k, a, S, opts, focus, AX, AY) {
   const vig = ctx.createRadialGradient(CX, CH * 0.5, CH * 0.45, CX, CH * 0.5, CW * 0.72);
   vig.addColorStop(0, 'rgba(13,26,64,0)'); vig.addColorStop(1, 'rgba(13,26,64,.28)');
   ctx.fillStyle = vig; ctx.fillRect(0, 0, CW, CH);
-  drawHands(ctx, k, a, S, opts.look);
+  if (!opts.hands3d) drawHands(ctx, k, a, S, opts.look);
 
   // Mira y lo que tienes enfrente
   // Mira: un punto; se vuelve aro amarillo cuando tienes algo que hacer enfrente.
@@ -808,7 +808,7 @@ export function drawFirstPersonOver3D(k, ctx, S, view, opts = {}) {
     ctx.fillStyle = f.color; ctx.fillText(f.text, p.x, p.y);
     ctx.globalAlpha = 1;
   }
-  hud(ctx, k, a, S, opts, focus, FP3D_AIM.x, FP3D_AIM.y);
+  hud(ctx, k, a, S, { ...opts, hands3d: true }, focus, FP3D_AIM.x, FP3D_AIM.y);
   ctx.restore();
   return { pick3d: true };
 }
