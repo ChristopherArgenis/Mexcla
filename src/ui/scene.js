@@ -6,7 +6,8 @@ import { RANKS } from '../core/crew.js';
 import { INGREDIENTS } from '../data/ingredients.js';
 import { regionIngredients } from '../data/regions.js';
 import { customerSvg, dishArt } from './art.js';
-import { crewSvg } from './chefArt.js';
+import { crewSvg, crewLook } from './chefArt.js';
+import { fondaStage } from './office3d.js';
 
 const W = 680, H = 250;
 const SKINS = ['#c98a5c', '#a8704a', '#e0ac7e', '#8d5a3b', '#d9a06f'];
@@ -98,10 +99,7 @@ export function shopScene(s) {
   const bubble = (l, side) => h(`div.bubble.${side}${l.alert ? '.alert' : ''}`, {}, h('b', {}, `${l.who}: `), l.text, h('i'));
   const cook = (b, side) => h(`div.cook-at.${side}`, { html: crewSvg(b, 110) });
   return h(`section.scene${atService ? '.fiesta' : ''}`, {},
-    h('div', { html: shopSvg('FONDA MEXCLA', a.serviceDone ? 'CERRADO' : 'ABIERTO'), style: { position: 'absolute', inset: '0' } }),
-    vitrina(reg.dishes, 'l', 0), vitrina(reg.dishes, 'r', 1),
-    guests,
-    cook(s.crew[0], 'left'), cook(s.crew[1], 'right'),
+    h('div.fonda3d', {}, fondaStage({ dishes: reg.dishes, crew: s.crew.slice(0, 2).map((b) => ({ outfit: 'chef', apron: b?.color || '#e4007c', ...crewLook(b) })), open: !a.serviceDone, fiesta: atService, guests: n, month: a.month })),
     bubble(t.left, 'left'), bubble(t.right, 'right'),
     badge(s.crew[0], 'left'), badge(s.crew[1], 'right'),
     t.coin && !a.serviceDone ? h('div.coin', {}, t.coin) : null);

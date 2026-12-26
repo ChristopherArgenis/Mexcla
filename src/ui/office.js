@@ -3,6 +3,9 @@ import { h, modal, pct, sign } from './dom.js';
 import { sidebar, hud, SECTIONS } from './shell.js';
 import { shopScene } from './scene.js';
 import { upgradeSvg, dishArt } from './art.js';
+import { upgradeShot, markDawn, hubStage, setHubBack, takeEnterFx } from './office3d.js';
+import { networkMapSvg } from './map.js';
+import { crewLook } from './chefArt.js';
 import { icon } from './icons.js';
 import { miChef } from './mychef.js';
 import { perfil } from './profile.js';
@@ -19,12 +22,61 @@ export function officeScreen(app, params) {
   const s = app.state;
   if (!s.active) { setTimeout(() => app.go('map')); return h('div'); }
   const tab = params.tab || 'operacion';
+  // Versión B: Operación es la fonda por dentro, a pantalla completa (sin menú lateral).
+  if (tab === 'operacion') return h('div.shell.hubshell', {}, h('div.shell-main', {}, hud(app), hubView(app)));
+  setHubBack(tab);
+  const fx = takeEnterFx();
   const body = { operacion, abasto, inventario, cartas, mejoras, cuadrilla, chef: miChef, red, analitica, perfil }[tab](app, params);
   return h('div.shell', {},
     sidebar(app, tab),
     h('div.shell-main', {},
       hud(app),
-      h(`div.shell-body${tab === 'operacion' ? '' : '.is-sec'}`, {}, body)));
+      h(`div.shell-body.is-sec${fx ? '.zoom-in' : ''}`, {}, body)));
+}
+
+// ───────────────────────── Versión B: la fonda por dentro ─────────────────────────
+const iconHtml = (...a) => { const e = icon(...a); return typeof e === 'string' ? e : e.outerHTML; };
+function hubView(app) {
+  const s = app.state;
+  const a = s.active;
+  const reg = E.region(s);
+  const sum = E.monthSummary(s);
+  const kind = E.serviceToday(s);
+  const ings = regionIngredients(reg);
+  const cover = Math.min(...ings.map((i) => E.forecastHorizon(s, i)));
+  const ups = Object.fromEntries(Object.keys(E.UPGRADES).map((k) => [k, { n: E.UPGRADES[k].n, lvl: E.upLevel(a, k), max: E.UPGRADES[k].max, cost: money(E.upgradeCost(s, k)) }]));
+  const canBuy = Object.keys(E.UPGRADES).filter((k) => E.upLevel(a, k) < E.UPGRADES[k].max && s.capital >= E.upgradeCost(s, k)).length;
+  const missing = Object.keys(E.UPGRADES).filter((k) => !E.upLevel(a, k)).length;
+  const cart = Object.values(a.cart || {}).filter(Boolean).length;
+  const mapSvg = networkMapSvg(s.branches).replace(/class="st net/g, 'stroke="#0d1a40" stroke-width="1.4" class="st net').replace(/class="star-pin"/g, 'fill="#fff" stroke="#0d1a40" stroke-width="3" class="star-pin"').replace(/class="star"/g, 'fill="#e4007c" class="star"');
+  const go = (id) => app.go('office', id === 'mejoras' ? { tab: 'mejoras', sub: 'fonda' } : { tab: id });
+  let going = false;
+  const advance = () => {
+    if (going) return; going = true;
+    const run = () => { E.advanceDay(s); markDawn(); app.refresh({ bar: null }); };
+    if (stage.dayChange) stage.dayChange(run); else run();
+  };
+  const stage = hubStage({
+    month: a.month, day: a.day, monthName: MONTHS[a.month - 1], dayNote: kind ? '¡Hoy hay servicio!' : `Servicio en ${E.nextServiceDay(s) - a.day} días`,
+    open: !a.serviceDone, upgrades: ups, ings, dishes: reg.dishes.map((d) => d.n), cash: money(sum.ventas + sum.servicio + sum.propinas),
+    crew: s.crew.slice(0, 2).map((b) => ({ outfit: 'chef', apron: b?.color || '#e4007c', ...crewLook(b) })), chef: s.look, mapSvg,
+    pins: [
+      { id: 'inventario', icon: iconHtml('inventario', 22, 'ico'), label: 'Bodega', sub: `Alcanza ${cover >= 99 ? '99+' : cover} días`, tone: cover < 4 ? 'bad' : '' },
+      { id: 'abasto', icon: iconHtml('abasto', 22, 'ico'), label: 'Abastecimiento', sub: cart ? `${cart} en el carrito` : 'Camioneta lista' },
+      { id: 'mejoras', icon: iconHtml('mejoras', 22, 'ico'), label: 'Mejoras', sub: `${missing} por instalar`, tone: canBuy ? 'good' : '' },
+      { id: 'cuadrilla', icon: iconHtml('cuadrilla', 22, 'ico'), label: 'Cuadrilla', sub: s.crew.map((b) => `${b.name} Nv ${b.tier}`).join(' · ') },
+      { id: 'cartas', icon: iconHtml('cartas', 22, 'ico'), label: 'Cartas', sub: `${reg.dishes.length} platillos hoy` },
+      { id: 'analitica', icon: iconHtml('analitica', 22, 'ico'), label: 'Caja', sub: `Ventas ${money(sum.ventas + sum.servicio + sum.propinas)}` },
+      { id: 'red', icon: iconHtml('red', 22, 'ico'), label: 'Sucursales', sub: `${s.branches.length} fonda${s.branches.length === 1 ? '' : 's'}` },
+      { id: 'chef', icon: iconHtml('chef', 22, 'ico'), label: 'Mi chef', sub: 'Tu traje y tu cara' },
+    ],
+    onPick: go,
+  });
+  const kpis = h('div.hub3-kpis', {},
+    [['Ventas', money(sum.ventas + sum.servicio + sum.propinas)], ['Platillos', `${sum.vendidos} · ${sum.perdidos} perdidos`], ['Merma', money(sum.merma)], ['Utilidad', money(sum.operativa)]].map(([k, v]) => h('div', {}, h('small', {}, k), h('b', {}, v))));
+  const title = h('div.hub3-title', {}, h('small', {}, `${reg.n} · ${MONTHS[a.month - 1]} día ${a.day}`), h('b', {}, 'Fonda Mexcla'));
+  const btn = bigButton(app, kind, advance);
+  return h('div.hub3-wrap', {}, stage, title, kpis, h('div.hub3-go', {}, btn), h('button.hub3-menu', { onclick: () => app.go('title') }, '☰ Menú'));
 }
 
 // ───────────────────────── Operación ─────────────────────────
@@ -39,7 +91,14 @@ function operacion(app, params) {
   const prev = s.history.filter((x) => x.regionId === a.regionId).slice(-1)[0];
   const replay = E.replayableMonths(s);
 
-  const advance = () => { E.advanceDay(s); app.refresh({ bar: null }); };
+  // Al pasar de día la fachada anochece y baja cortinas; la de mañana amanece y las sube.
+  let going = false;
+  const advance = () => {
+    if (going) return; going = true;
+    const st = document.querySelector('.fonda3d canvas');
+    const go = () => { E.advanceDay(s); markDawn(); app.refresh({ bar: null }); };
+    if (st?.dayChange) st.dayChange(go); else go();
+  };
 
   const banners = [
     E.isTutorial(s) ? h('div.assist', {},
@@ -284,7 +343,7 @@ function upCard(app, key) {
   const maxed = lvl >= u.max;
   const [eff, note] = upEffect(s, key, lvl);
   return h('div.up-card', {},
-    h('div.up-art', { style: { background: UP_BG[key] } }, h('span.flota-y', { html: upgradeSvg(key, 84) }), h('b', {}, `Nivel ${lvl}/${u.max}`)),
+    h('div.up-art', { style: { background: UP_BG[key] } }, h('img.up3d', { src: upgradeShot(key), alt: '' }), h('b', {}, `Nivel ${lvl}/${u.max}`)),
     h('div.up-body', {},
       h('h3', {}, u.n),
       h('p.muted', {}, u.desc),

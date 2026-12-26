@@ -3,6 +3,7 @@
 // Los números quedan en una etiqueta colgante; el detalle sale al tocar la pieza.
 import { h } from './dom.js';
 import { ingSvg } from './art.js';
+import { bodegaStage } from './office3d.js';
 
 export const COLD = ['carne', 'marisco', 'lacteo'];
 const KIND = { masa: 'canasta', grano: 'costal', verdura: 'huacal', fruta: 'huacal', citrico: 'huacal', especia: 'frasco', dulce: 'frasco', carne: 'charola', marisco: 'charola', lacteo: 'charola' };
@@ -95,6 +96,12 @@ export function bodegaView(rows, opts) {
   const dry = rows.filter((r) => !COLD.includes(r.info.cat));
   const cold = rows.filter((r) => COLD.includes(r.info.cat));
   const mk = (r) => slot(r, { ...opts, reserve: opts.reserveOf(r.ing), central: opts.centralOf(r.ing) });
+  // Propuesta 3D: alacena y refri modelados; las etiquetas (con su detalle) flotan sobre cada recipiente.
+  if (!opts.flat) {
+    const stage = bodegaStage(rows, rows.map(mk), { cold: (r) => COLD.includes(r.info.cat), refriLvl: opts.refriLvl });
+    stage.addEventListener('click', () => stage.querySelectorAll('.bd-slot.open').forEach((x) => x.classList.remove('open')));
+    return stage;
+  }
   const root = h('div.bd', {},
     h('div.bd-alacena', {},
       h('div.bd-crown', {}, h('span', {}, 'ALACENA'), h('small', {}, `${dry.length} insumos`)),

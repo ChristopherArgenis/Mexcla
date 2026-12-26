@@ -4,8 +4,10 @@ import { icon } from './icons.js';
 import { cookTip } from './shell.js';
 import { ingSvg, CAT_BG, dishArt, truckSvg, basketSvg, jarSvg } from './art.js';
 import { crewSvg } from './chefArt.js';
+import { dishShot, hasDish3D } from './look3d.js';
 import { networkMapSvg, NET_COLORS } from './map.js';
 import { bodegaView } from './bodega.js';
+import { truckShot, marketShot } from './office3d.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
@@ -54,13 +56,13 @@ export function abasto(app) {
 
   const choices = h('div.choice-row', {},
     h('div.panel.choice', {},
-      h('span', { html: truckSvg(92), class: 'flota-y' }),
+      h('img.ab3d', { src: truckShot(), alt: '' }),
       h('div.choice-text', {}, h('h2', {}, 'Compra directa'), h('p', {}, 'Llega hoy a tu bodega.'),
         h('div', {}, chip('Hoy', 'verde'), ' ', chip(`+${surcharge}% precio`, 'naranja'))),
       h('button.chunky.verde', { disabled: !directAll, onclick: () => { try { ings.forEach((i) => { const q = suggested(i); if (q) E.buyDirect(s, i, q); }); app.refresh(); } catch (e) { errModal(e); app.refresh(); } } },
         h('b', {}, 'COMPRAR'), h('small', {}, `${money(directAll)} sugerido`))),
     h('div.panel.choice', {},
-      h('span', { html: basketSvg(92), class: 'flota-y' }),
+      h('img.ab3d', { src: marketShot(), alt: '' }),
       h('div.choice-text', {}, h('h2', {}, 'Central de Abasto'), h('p', {}, 'Más barato, pero el chef sale.'),
         h('div', {}, chip(`−${Math.round((1 - E.CENTRAL_FACTOR) * 100)}%`, 'verde'), ' ', chip('−30% merma', 'azul'), ' ', chip('1 día', 'rosa'))),
       h('button.chunky.azul', { disabled: !cartAll || atService, onclick: () => { ings.forEach((i) => { const q = suggested(i); if (q) a.cart[i] = (a.cart[i] || 0) + q; }); app.refresh(); } },
@@ -195,7 +197,7 @@ export function cartas(app) {
     return h('div.dish-board', {},
       h('div.dish-top', {},
         h('span.sem', {}, h('i', { style: { background: LV[risk.level] } }), `Éxito ${pct(risk.p)}`),
-        h('span.flota-y', { html: art }),
+        hasDish3D(d.n) ? h('span.flota-y', {}, h('img.dish3d', { src: dishShot(d.n), width: 220, height: 147, alt: '' })) : h('span.flota-y', { html: art }),
         h('h2', {}, d.n)),
       h('div.dish-body', {},
         h('div.dish-ings', {}, d.c.map((c) => h('span.ing-chip', { title: c.steps.map((p) => PROCESSES[p].n).join(' → ') },
