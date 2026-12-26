@@ -1209,8 +1209,8 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .hub3-menu { position: absolute; right: 16px; top: 14px; min-height: 0; padding: 6px 14px; color: var(--tinta); background: #fff; border: 3px solid var(--azul-osc); border-radius: 12px; box-shadow: 0 3px 0 var(--azul-osc); font-weight: 900; }
 .hub3-wrap, .fonda3d { background: #141b3d; }
 /* Transición de zoom entre la fonda y sus secciones */
-.hub3-wrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, rgba(255,247,230,0) 30%, #f4efe4 75%); opacity: 0; transition: opacity .45s ease .35s; }
-.hub3-wrap:has(.zooming)::after { opacity: 1; }
+.hub3::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--zf, 0);
+  background: radial-gradient(ellipse at 50% 45%, rgba(244,239,228,0) 0%, rgba(244,239,228,.55) 35%, #f4efe4 70%); }
 .zooming ~ .hub3-title, .zooming ~ .hub3-kpis, .zooming ~ .hub3-go, .zooming ~ .hub3-menu { opacity: 0; transform: scale(.96); transition: opacity .3s, transform .3s; }
 .shell-body.zoom-in { animation: zoomIn .5s cubic-bezier(.2,.8,.25,1) both; transform-origin: 50% 40%; }
 @keyframes zoomIn { from { opacity: 0; transform: scale(1.12); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
@@ -1253,3 +1253,38 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 @keyframes zoomIn { from { opacity: 0; transform: scale(1.05); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
 .hub3-pins .hub3-pin, .hub3-pins .hub3-pin:hover:not(:disabled), .hub3-pins .hub3-pin:active:not(:disabled) { transform: translate(-50%, -100%); }
 .hub3-pins .hub3-pin:hover:not(:disabled) { box-shadow: 0 4px 0 var(--azul-osc); }
+/* ── Panel sin desplazamiento: todo cabe en la pantalla ── */
+.shell { height: 100vh; }
+.shell-main.fit { overflow: hidden; gap: clamp(8px, 1.4vh, 14px); padding: clamp(8px, 1.4vh, 14px) clamp(12px, 1.4vw, 18px); }
+.shell-main.fit > .shell-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.shell-main.fit .sec { gap: clamp(8px, 1.4vh, 14px); }
+.sidenav { gap: 2px; padding: clamp(10px, 1.8vh, 18px) 12px clamp(8px, 1.4vh, 14px); overflow: hidden; }
+.sidenav > * { flex-shrink: 0; }
+.sidenav .item { min-height: clamp(32px, 5vh, 46px); font-size: clamp(13px, 1.75vh, 15px); }
+.side-group { padding: clamp(4px, 1vh, 10px) 10px 2px; }
+.side-logo { font-size: clamp(26px, 4.2vh, 36px); margin-bottom: clamp(2px, .8vh, 8px); }
+.side-home { margin: 2px 0 clamp(4px, 1vh, 10px); }
+.side-home img, .side-home-ph { height: clamp(34px, 5.4vh, 46px); width: clamp(56px, 8.6vh, 74px); }
+.sec-hero { min-height: clamp(78px, 13vh, 138px); padding: clamp(24px, 3.6vh, 34px) 22px clamp(8px, 1.6vh, 16px); }
+.sec-hero .sec-title h1 { font-size: clamp(26px, 4.4vh, 40px); }
+.sec-hero .sec-badge { width: clamp(42px, 6.6vh, 58px); height: clamp(42px, 6.6vh, 58px); }
+.sec-hero .sec-badge svg { width: 70%; height: 70%; }
+.sec-hero .hero-prop { height: clamp(96px, 17vh, 150px); }
+.hero-back { top: clamp(18px, 3vh, 26px); }
+.sec-hero .sec-right { margin-top: 0; }
+@media (max-height: 820px) { .hud-bar .pill-res { min-height: 36px; padding-top: 2px; padding-bottom: 2px; } .hud-bar .pill-res .sym { width: 28px; height: 28px; } }
+/* Mi chef: vestidor por pestañas, compacto */
+.look-grid { grid-template-columns: clamp(220px, 22vw, 300px) 1fr; align-items: stretch; flex: 1; min-height: 0; }
+.look-panel { position: static; gap: 8px; }
+.look-stage { padding: 8px 0 4px; }
+.ward { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.ward-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.ward-tab { display: flex; align-items: center; gap: 8px; min-height: 0; padding: 7px 14px; background: #fff; color: var(--tinta); border: 3px solid var(--azul-osc); border-radius: 12px; box-shadow: 0 3px 0 var(--azul-osc); }
+.ward-tab small { font-weight: 900; color: var(--gris); }
+.ward-tab.on { background: var(--azul); color: #fff; } .ward-tab.on small { color: #c9d4f0; }
+.ward-note { margin-top: -2px; }
+.ward-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; margin-top: 0; }
+.ward-card { padding: 8px; gap: 3px; }
+.ward-card small { min-height: 0; font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ward-art img { width: 84px; height: 119px; }
+.bd3 { aspect-ratio: auto; height: clamp(250px, 47vh, 540px); }

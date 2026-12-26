@@ -27,12 +27,34 @@ export function officeScreen(app, params) {
   setHubBack(tab);
   const fx = takeEnterFx();
   const body = { operacion, abasto, inventario, cartas, mejoras, cuadrilla, chef: miChef, red, analitica, perfil }[tab](app, params);
-  return h('div.shell', {},
+  const el = h('div.shell', {},
     sidebar(app, tab),
-    h('div.shell-main', {},
+    h('div.shell-main.fit', {},
       hud(app),
       h(`div.shell-body.is-sec${fx ? '.zoom-in' : ''}`, {}, body)));
+  requestAnimationFrame(() => fitPanel(el));
+  return el;
 }
+
+// El Panel nunca se desplaza: si la sección no cabe en la pantalla, se escala completa (zoom) hasta que quepa.
+// Así se ve igual en una laptop de 768 px de alto que en un monitor grande.
+export function fitPanel(root = document) {
+  const main = root.querySelector?.('.shell-main.fit') || document.querySelector('.shell-main.fit');
+  const body = main?.querySelector('.shell-body');
+  if (!body || !main.isConnected) return;
+  const fits = (z) => { body.style.zoom = String(z); return main.scrollHeight - main.clientHeight <= 1; };
+  if (!body.dataset.fitHook) { body.dataset.fitHook = '1'; body.addEventListener('animationend', () => fitPanel()); }
+  if (fits(1)) return;
+  // Si ni el mínimo cabe, la sección aún se está armando: se deja normal y se reintenta en un momento.
+  if (!fits(0.55)) { body.style.zoom = '1'; clearTimeout(fitT); fitT = setTimeout(() => fitPanel(), 200); return; }
+  let lo = 0.55, hi = 1;
+  for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  fits(lo);
+}
+let fitT = 0;
+window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => fitPanel(), 80); });
+// Las secciones con imágenes 3D cambian de alto cuando terminan de cargar.
+new MutationObserver(() => { clearTimeout(fitT); fitT = setTimeout(() => fitPanel(), 60); }).observe(document.documentElement, { childList: true, subtree: true });
 
 // ───────────────────────── Versión B: la fonda por dentro ─────────────────────────
 const iconHtml = (...a) => { const e = icon(...a); return typeof e === 'string' ? e : e.outerHTML; };

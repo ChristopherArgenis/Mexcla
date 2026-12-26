@@ -707,6 +707,43 @@ export function hubStage(m) {
     Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 }); sun.shadow.bias = -0.0005; scene.add(sun);
     const DAYBG = new THREE.Color('#bfe3f2'), NIGHTBG = new THREE.Color('#141b3d'), DUSK = new THREE.Color('#ff9f7a');
     scene.background = DAYBG.clone();
+    // ── Cielo: un telón pintado detrás de la fonda, de frente a la cámara (la cámara mira hacia abajo y nunca ve el
+    // horizonte real). Lleva cielo, cerros, volcán y pueblito; encima pasan nubes, y de noche salen estrellas y luna.
+    const BW = 230, BH = 72, HZ = 0.30; // horizonte a 30% desde arriba del telón
+    const backdrop = new THREE.Group(); scene.add(backdrop);
+    { const P0 = new THREE.Vector3(0.2 + Math.sin(0.42) * 17.5, 11.5, 0.6 + Math.cos(0.42) * 17.5), L0 = new THREE.Vector3(0.2, 0.6, 0.6);
+      backdrop.position.copy(L0).addScaledVector(L0.clone().sub(P0).normalize(), 62); backdrop.lookAt(P0); backdrop.translateY(-4.5); }
+    const skyT = canvasTex(2048, 640, (c, w, h) => {
+      const hz = h * HZ, g = c.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, '#2a6fc4'); g.addColorStop(0.7, '#4ea6e6'); g.addColorStop(0.94, '#b4e0f6'); g.addColorStop(1, '#ffdcb0');
+      c.fillStyle = g; c.fillRect(0, 0, w, hz + 2);
+      const fg = c.createLinearGradient(0, hz, 0, h); fg.addColorStop(0, '#a9c98a'); fg.addColorStop(0.3, '#8db56c'); fg.addColorStop(1, '#c9a86a'); c.fillStyle = fg; c.fillRect(0, hz, w, h - hz);
+      const ridge = (col, base, amp, seed) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 16) c.lineTo(x, base - (Math.sin(x * 0.004 + seed) * 0.6 + Math.sin(x * 0.011 + seed * 2) * 0.4 + 1) * amp); c.lineTo(w, h); c.fill(); };
+      ridge('#9fb6c9', hz + 4, 26, 1.3); // cerros lejanos, azulados
+      // volcán nevado
+      c.fillStyle = '#8f93b0'; c.beginPath(); c.moveTo(1180, hz + 4); c.lineTo(1330, hz - 92); c.lineTo(1372, hz - 96); c.lineTo(1520, hz + 4); c.fill();
+      c.fillStyle = '#f6f8ff'; c.beginPath(); c.moveTo(1300, hz - 66); c.lineTo(1330, hz - 92); c.lineTo(1372, hz - 96); c.lineTo(1402, hz - 68); c.lineTo(1380, hz - 74); c.lineTo(1352, hz - 62); c.lineTo(1326, hz - 72); c.fill();
+      ridge('#7fa86a', hz + 10, 18, 4.1); // lomas verdes
+      // pueblito: casitas de colores y la parroquia
+      const cols = ['#f28c28', '#e4007c', '#2fa84f', '#1fb5c9', '#f2c14e', '#9b5de5', '#d62839', '#f7f0e1'];
+      for (let i = 0, x = 40; x < 2010; i++) { const bw = 13 + ((i * 7) % 3) * 5, bh = 9 + ((i * 5) % 4) * 4; c.fillStyle = cols[i % cols.length]; c.fillRect(x, hz + 12 - bh, bw, bh); c.fillStyle = '#b65a2a'; c.fillRect(x - 1, hz + 12 - bh - 3, bw + 2, 3); c.fillStyle = 'rgba(40,30,60,.55)'; c.fillRect(x + 3, hz + 12 - bh + 3, 3, 3); c.fillRect(x + bw - 6, hz + 12 - bh + 3, 3, 3); x += bw + 2 + ((i * 3) % 4) * 5; if (i % 9 === 8) x += 60; }
+      const cx = 1660; c.fillStyle = '#f4d9b0'; c.fillRect(cx, hz - 26, 52, 38); c.fillRect(cx - 12, hz - 52, 14, 64); c.fillRect(cx + 50, hz - 52, 14, 64);
+      c.fillStyle = '#d95f2b'; [cx - 12, cx + 50].forEach((x) => { c.beginPath(); c.moveTo(x - 2, hz - 52); c.lineTo(x + 7, hz - 66); c.lineTo(x + 16, hz - 52); c.fill(); });
+      c.fillStyle = '#f2c14e'; c.beginPath(); c.arc(cx + 26, hz - 26, 16, Math.PI, 0); c.fill();
+    });
+    skyT.wrapS = skyT.wrapT = THREE.ClampToEdgeWrapping;
+    const skyMat = new THREE.MeshBasicMaterial({ map: skyT, fog: false, depthWrite: false, toneMapped: false });
+    mesh(new THREE.PlaneGeometry(BW, BH), skyMat, 0, 0, 0, { to: backdrop }).renderOrder = -10;
+    const cloudT = canvasTex(2048, 640, (c, w, h) => { for (let i = 0; i < 16; i++) { const x0 = (i * 131) % w, y0 = h * (0.13 + ((i * 37) % 11) / 100), k = 0.7 + ((i * 13) % 5) / 6; for (let j = 0; j < 6; j++) { const x = x0 + (j - 2.5) * 22 * k, y = y0 + Math.sin(j * 1.7) * 6 * k, rr = (20 + ((j * 7) % 3) * 8) * k; const g = c.createRadialGradient(x, y, rr * 0.2, x, y, rr); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.75, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); } } });
+    cloudT.wrapS = THREE.RepeatWrapping;
+    const cloudMat = new THREE.MeshBasicMaterial({ map: cloudT, transparent: true, fog: false, depthWrite: false, toneMapped: false });
+    mesh(new THREE.PlaneGeometry(BW, BH), cloudMat, 0, 0, 0.5, { to: backdrop }).renderOrder = -9;
+    const starT = canvasTex(1024, 320, (c, w, h) => { for (let i = 0; i < 420; i++) { const x = Math.random() * w, y = Math.random() * h * (HZ - 0.02); c.fillStyle = `rgba(255,255,255,${0.4 + Math.random() * 0.6})`; c.fillRect(x, y, Math.random() < 0.15 ? 2 : 1, Math.random() < 0.15 ? 2 : 1); } });
+    const starMat = new THREE.MeshBasicMaterial({ map: starT, transparent: true, opacity: 0, fog: false, depthWrite: false });
+    mesh(new THREE.PlaneGeometry(BW, BH), starMat, 0, 0, 0.3, { to: backdrop }).renderOrder = -9;
+    const sunTex = canvasTex(128, 128, (c, w) => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, '#fffdf0'); g.addColorStop(0.25, '#fff2b0'); g.addColorStop(0.5, 'rgba(255,220,130,.35)'); g.addColorStop(1, 'rgba(255,220,130,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
+    const sunSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false, fog: false })); sunSp.scale.set(12, 12, 1); sunSp.position.set(-30, 19, 1); sunSp.renderOrder = -8; backdrop.add(sunSp);
+    const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, color: '#cfe0ff', transparent: true, opacity: 0, depthWrite: false, fog: false })); moon.scale.set(8, 8, 1); moon.position.set(28, 19, 1); moon.renderOrder = -8; backdrop.add(moon);
+    const clouds = []; const stars = { material: starMat };
     const add = (geo, mat, x, y, z, o = {}) => mesh(geo, mat, x, y, z, { to: scene, ...o });
     const tile = canvasTex(256, 256, (c, w) => { c.fillStyle = '#f7f0e1'; c.fillRect(0, 0, w, w); c.strokeStyle = '#6f93d6'; c.lineWidth = 10; c.beginPath(); c.arc(128, 128, 62, 0, 7); c.stroke(); c.fillStyle = '#6f93d6'; for (let i = 0; i < 4; i++) { c.save(); c.translate(128, 128); c.rotate(i * Math.PI / 2); c.beginPath(); c.ellipse(0, -100, 18, 32, 0, 0, 7); c.fill(); c.restore(); } c.fillStyle = '#f2c14e'; c.beginPath(); c.arc(128, 128, 26, 0, 7); c.fill(); c.strokeStyle = 'rgba(80,60,40,.25)'; c.lineWidth = 4; c.strokeRect(0, 0, w, w); });
     tile.repeat.set(14, 9);
@@ -800,7 +837,7 @@ export function hubStage(m) {
     const sp = signpost(scene); sp.position.set(-6.3, 0, 5.2);
     anchors.mapa = new THREE.Vector3(-6.3, 2.5, 5.2);
     // Mariachi en el comedor, en media luna mirando a las mesas.
-    const band = ['guitarron', 'violin', 'trompeta', 'guitarra', 'violin'].map((inst, i) => { const mm = mariachi(inst, SKINS[(i * 3 + 1) % 4]); const x = -1.5 + i * 1.15; mm.g.position.set(x, 0, 0.55 + Math.abs(x - 0.8) * 0.12); mm.g.rotation.y = -(x - 0.8) * 0.12; mm.g.scale.setScalar(0.9); mm.phase = i * 1.3; scene.add(mm.g); return mm; });
+    const band = ['guitarron', 'violin', 'trompeta', 'guitarra', 'violin'].map((inst, i) => { const mm = mariachi(inst, SKINS[(i * 3 + 1) % 4]); const x = -3.5 + i * 0.98; mm.g.position.set(x, 0, 5.25 + Math.abs(x + 1.5) * 0.06); mm.g.rotation.y = 0.32 - (x + 1.5) * 0.05; mm.g.scale.setScalar(0.92); mm.base = mm.g.rotation.y; mm.phase = i * 1.3; scene.add(mm.g); return mm; });
     // Mesera que da la vuelta entre las mesas con su charola.
     const waiter = person('#fff6e6', SKINS[1], false); waiter.g.scale.setScalar(0.95); scene.add(waiter.g);
     mesh(RB(0.5, 0.18, 0.06, 0.02), M('#e4007c'), 0, 0.62, 0.2, { to: waiter.g });
@@ -808,11 +845,43 @@ export function hubStage(m) {
     mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 20), M('#c9d0dc', { metalness: 0.7, roughness: 0.3 }), 0, 0, 0, { to: tray });
     [[-0.08, 0], [0.09, 0.05]].forEach(([x, z]) => mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.12, 10), glass({ color: '#f2c14e', opacity: 0.8 }), x, 0.07, z, { to: tray }));
     waiter.arms[1].rotation.set(-1.4, 0, 0.3);
+    const wk = { d: 0, wait: 0, last: -9 };
     const route = new THREE.CatmullRomCurve3([[-1.4, 1.4], [-4.6, 1.0], [-4.6, 3.6], [-1.2, 4.0], [2.0, 4.0], [5.2, 3.4], [5.4, 1.0], [3.0, 1.4]].map(([x, z]) => new THREE.Vector3(x, 0, z)), true);
     // Gente caminando por la banqueta y la calle.
-    const walkers = Array.from({ length: 7 }, (_, i) => { const w = person(SHIRTS[(i + 2) % SHIRTS.length], SKINS[i % 4], i % 3 === 0); w.g.scale.setScalar(0.9); w.lane = i % 2 ? 6.2 : 9.4 + (i % 3) * 0.5; w.dir = i % 2 ? 1 : -1; w.off = i * 4.3; w.speed = 0.55 + (i % 3) * 0.12; scene.add(w.g); return w; });
+    // Cada uno camina a su paso: la zancada sigue a la velocidad, con rebote, balanceo y brazos contrarios.
+    const LANES = [6.6, 6.6, 9.3, 9.9, 10.5];
+    const walkers = [
+      { lane: 0, dir: 1, off: 0, sp: 0.62 }, { lane: 0, dir: 1, off: 0.55, sp: 0.62, dz: 0.34 }, // pareja
+      { lane: 1, dir: -1, off: 9, sp: 0.7 }, { lane: 1, dir: -1, off: 9.4, sp: 0.7, kid: true, dz: 0.34 }, // mamá con niño
+      { lane: 2, dir: 1, off: 15, sp: 0.85 }, { lane: 3, dir: -1, off: 4, sp: 0.55, hat: true }, { lane: 4, dir: 1, off: 22, sp: 0.75 },
+      { lane: 3, dir: -1, off: 26, sp: 0.6 },
+    ].map((o, i) => { const w = person(SHIRTS[(i + 2) % SHIRTS.length], SKINS[i % 4], !!o.hat || i === 4); Object.assign(w, o); w.z = LANES[o.lane] + (o.dz || 0); w.g.scale.setScalar(o.kid ? 0.6 : 0.9); w.stride = o.kid ? 0.22 : 0.34; scene.add(w.g); return w; });
+    // Perrito callejero que sigue a la pareja
+    const dog = new THREE.Group(); scene.add(dog);
+    { const fur = M('#b07a45', { roughness: 0.9 }); mesh(new THREE.CapsuleGeometry(0.09, 0.26, 4, 8), fur, 0, 0.2, 0, { to: dog, rx: Math.PI / 2 }); mesh(new THREE.SphereGeometry(0.09, 10, 8), fur, 0, 0.28, 0.2, { to: dog }); mesh(new THREE.SphereGeometry(0.03, 6, 4), M(INK), 0, 0.27, 0.29, { to: dog });
+      dog.userData.legs = [[-0.05, 0.1], [0.05, 0.1], [-0.05, -0.1], [0.05, -0.1]].map(([x, z]) => mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 5), fur, x, 0.07, z, { to: dog }));
+      dog.userData.tail = mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.16, 5), fur, 0, 0.3, -0.2, { to: dog, rx: -0.6 }); }
+    // Paletero empujando su carrito
+    const pal = person('#fff6e6', SKINS[2], true); pal.g.scale.setScalar(0.9); scene.add(pal.g);
+    const cart = new THREE.Group(); pal.g.add(cart); cart.position.set(0, 0, 0.75);
+    mesh(RB(0.6, 0.5, 0.45, 0.05), M('#f7f0e1'), 0, 0.55, 0, { to: cart }); mesh(new THREE.BoxGeometry(0.62, 0.12, 0.47), M('#1fb5c9'), 0, 0.86, 0, { to: cart });
+    [-0.2, 0.2].forEach((x) => mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 14), M('#1c1c1c'), x, 0.13, 0, { to: cart, rz: Math.PI / 2 }));
+    mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 6), M('#c9d0dc', { metalness: 0.7 }), 0.27, 1.2, 0, { to: cart });
+    mesh(new THREE.ConeGeometry(0.42, 0.22, 10), M('#e4007c'), 0.27, 1.8, 0, { to: cart });
+    pal.arms.forEach((a) => a.rotation.set(-1.2, 0, 0));
+    Object.assign(pal, { z: 9.6, dir: 1, off: 6, sp: 0.38, stride: 0.26 });
+    const stepWalker = (w, t) => {
+      const span = 36, d = t * w.sp + w.off, x = (d % span) - span / 2;
+      w.g.position.set(x * w.dir, 0, w.z);
+      const ph = (d / w.stride) * Math.PI, st = Math.sin(ph);
+      w.g.position.y = Math.abs(Math.cos(ph)) * 0.035;
+      w.g.rotation.set(0, w.dir > 0 ? Math.PI / 2 : -Math.PI / 2, st * 0.035);
+      w.legs[0].rotation.x = st * 0.5; w.legs[1].rotation.x = -st * 0.5;
+      if (w !== pal) { w.arms[0].rotation.x = -st * 0.35; w.arms[1].rotation.x = st * 0.35; }
+      return x;
+    };
     // Dos curiosos leyendo el pizarrón.
-    [[2.2, 6.1, 2.9], [3.1, 6.2, -2.8]].forEach(([x, z, ry], i) => { const q = person(SHIRTS[i + 3], SKINS[(i + 2) % 4], i === 0); q.g.position.set(x, 0, z); q.g.rotation.y = ry; q.g.scale.setScalar(0.9); scene.add(q.g); diners.push(Object.assign(q, { standing: true, phase: i * 2 })); });
+    [[2.1, 5.95, 2.9], [3.1, 6.0, -2.8]].forEach(([x, z, ry], i) => { const q = person(SHIRTS[i + 3], SKINS[(i + 2) % 4], i === 0); q.g.position.set(x, 0, z); q.g.rotation.y = ry; q.g.scale.setScalar(0.9); scene.add(q.g); diners.push(Object.assign(q, { standing: true, phase: i * 2 })); });
     // Cocineros en la cocina y tu chef junto al escritorio.
     const chefs = (m.crew || []).map((look, i) => { const c = buildChef(look); c.position.set(i ? 1.5 : -1.5, 0, -2.6); c.rotation.y = i ? 2.6 : -2.6; c.scale.setScalar(0.95); scene.add(c); return c; });
     anchors.cuadrilla = new THREE.Vector3(-1.5, 2.0, -2.6);
@@ -855,9 +924,9 @@ export function hubStage(m) {
       const mid = Math.min(1, u * 2), late = Math.max(0, u * 2 - 1);
       scene.background.copy(DAYBG).lerp(DUSK, mid).lerp(NIGHTBG, late);
       winM.forEach((w) => w.material.color.copy(scene.background));
-      sun.intensity = 2.2 * (1 - u * 0.95); sun.color.set(lerpHex('#ffe2b8', '#ff9a5a', mid));
-      hemi.intensity = 1.05 - u * 0.75; hemi.color.set(lerpHex('#fff4e0', '#6a7ad0', u));
-      lamps.forEach((L) => { L.intensity = u * 5; }); bulbs.forEach((b) => { b.material.emissiveIntensity = 0.3 + u * 2.2; });
+      skyMat.color.set('#ffffff').lerp(new THREE.Color('#ffb48a'), mid * (1 - late)).lerp(new THREE.Color('#1a2352'), late);
+      cloudMat.color.set('#ffffff').lerp(new THREE.Color('#ffc2a0'), mid * (1 - late)).lerp(new THREE.Color('#3a4374'), late); cloudMat.opacity = 1 - late * 0.6;
+      sunSp.material.opacity = 1 - u; sunSp.position.y = 19 - u * 14; stars.material.opacity = late; moon.material.opacity = late;
     };
     if (dawn) ambient(1);
     const v = new THREE.Vector3(), look = new THREE.Vector3(0.2, 0.6, 0.6), lookT = new THREE.Vector3();
@@ -879,14 +948,30 @@ export function hubStage(m) {
         if (u >= 1) { if (anim.kind === 'dusk') { if (!anim.fired) { anim.fired = true; setTimeout(() => anim?.done?.(), 250); } } else anim = null; }
       }
       if (myDecor) myDecor(t);
+      cloudT.offset.x -= dt * 0.0025;
       flags.forEach((f, i) => { f.rotation.x = Math.sin(t * 0.9 + i * 0.7) * 0.08; });
-      chefs.forEach((c, i) => { c.rotation.y = (i ? 2.6 : -2.6) + Math.sin(t * 0.35 + i * 2) * 0.12; });
-      if (boss) boss.rotation.y = -0.4 + Math.sin(t * 0.25) * 0.12;
+      chefs.forEach((c, i) => { c.rotation.y = (i ? 2.6 : -2.6) + Math.sin(t * 0.35 + i * 2) * 0.12; c.scale.set(0.95, 0.95 * (1 + Math.sin(t * 1.7 + i) * 0.008), 0.95); });
+      if (boss) { boss.rotation.y = -0.4 + Math.sin(t * 0.25) * 0.12; boss.scale.y = 1 + Math.sin(t * 1.5) * 0.008; }
       diners.forEach((p) => { const u = Math.sin(t * 0.9 + p.phase); if (p.standing) { p.g.rotation.z = u * 0.02; return; } p.arms[1].rotation.x = -0.5 + Math.max(0, u) * 0.35; });
-      band.forEach((mm) => { const b = Math.sin(t * 2.2 + mm.phase); mm.head.rotation.z = b * 0.05; mm.g.position.y = Math.max(0, b) * 0.012;
-        if (mm.inst === 'violin') mm.ins.userData.bow.position.x = 0.26 + b * 0.08; else if (mm.inst === 'trompeta') mm.ins.rotation.x = Math.PI / 2 - 0.2 + b * 0.04; else mm.arms[1].rotation.x = -1.1 + Math.sin(t * 6 + mm.phase) * 0.12; });
-      { const u = (t * 0.018) % 1, pt = route.getPointAt(u), ah = route.getPointAt((u + 0.004) % 1); waiter.g.position.copy(pt); waiter.g.rotation.y = Math.atan2(ah.x - pt.x, ah.z - pt.z); const st = Math.sin(t * 5.5); waiter.legs[0].rotation.x = st * 0.4; waiter.legs[1].rotation.x = -st * 0.4; waiter.arms[0].rotation.x = -st * 0.3; }
-      walkers.forEach((w) => { const span = 34, x = ((t * w.speed + w.off) % span) - span / 2; w.g.position.set(x * w.dir, 0, w.lane); w.g.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2; const st = Math.sin(t * 5 * w.speed + w.off); w.legs[0].rotation.x = st * 0.45; w.legs[1].rotation.x = -st * 0.45; w.arms[0].rotation.x = -st * 0.3; w.arms[1].rotation.x = st * 0.3; });
+      // El mariachi lleva el compás (≈100 bpm): todos mueven la cabeza y el cuerpo a tiempo, cada quien con su instrumento.
+      const beat = t * Math.PI * 1.67;
+      band.forEach((mm, i) => { const b = Math.sin(beat + i * 0.15), half = Math.sin(beat / 2 + i * 0.4);
+        mm.head.rotation.x = Math.max(0, b) * 0.06; mm.head.rotation.z = half * 0.04; mm.g.rotation.y = mm.base + half * 0.05; mm.g.position.y = Math.max(0, b) * 0.01;
+        if (mm.inst === 'violin') mm.ins.userData.bow.position.x = 0.26 + Math.sin(beat / 2 + i) * 0.09;
+        else if (mm.inst === 'trompeta') mm.ins.rotation.x = Math.PI / 2 - 0.2 + Math.max(0, half) * 0.12;
+        else mm.arms[1].rotation.x = -1.1 + Math.sin(beat * 2 + i) * 0.1; });
+      // Mesera: avanza, se detiene un momento en cada mesa y gira con suavidad.
+      { const len = route.getLength(); wk.d += dt * (wk.wait > 0 ? 0 : 0.75); if (wk.wait > 0) wk.wait -= dt;
+        const u = (wk.d / len) % 1; const near = [0.08, 0.36, 0.62].some((q) => Math.abs(u - q) < 0.004);
+        if (near && wk.wait <= 0 && t - wk.last > 3) { wk.wait = 1.6; wk.last = t; }
+        const pt = route.getPointAt(u), ah = route.getPointAt((u + 0.01) % 1); waiter.g.position.copy(pt);
+        const goal = Math.atan2(ah.x - pt.x, ah.z - pt.z); let dy = goal - waiter.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); waiter.g.rotation.y += dy * Math.min(1, dt * 6);
+        const moving = wk.wait <= 0, ph = (wk.d / 0.32) * Math.PI, st = moving ? Math.sin(ph) : 0;
+        waiter.legs[0].rotation.x += (st * 0.45 - waiter.legs[0].rotation.x) * Math.min(1, dt * 10); waiter.legs[1].rotation.x += (-st * 0.45 - waiter.legs[1].rotation.x) * Math.min(1, dt * 10);
+        waiter.arms[0].rotation.x = -st * 0.3; waiter.g.position.y = moving ? Math.abs(Math.cos(ph)) * 0.03 : 0; }
+      walkers.forEach((w) => stepWalker(w, t));
+      { const lead = walkers[1], x = lead.g.position.x - 0.9 * lead.dir; dog.position.set(x, 0, lead.z + 0.35); dog.rotation.y = lead.dir > 0 ? Math.PI / 2 : -Math.PI / 2; const st = Math.sin(t * 14); dog.userData.legs.forEach((l, k) => { l.rotation.x = (k % 2 ? st : -st) * 0.5; }); dog.userData.tail.rotation.z = Math.sin(t * 12) * 0.5; dog.position.y = Math.abs(st) * 0.02; }
+      stepWalker(pal, t);
       yaw += (yawT - yaw) * Math.min(1, dt * 5);
       const f = focus && anchors[focus];
       lookT.set(f ? f.x * 0.5 : 0.2, f ? 0.9 : 0.6, f ? f.z * 0.5 + 0.3 : 0.6);
@@ -895,16 +980,18 @@ export function hubStage(m) {
       cam.position.set(look.x + Math.sin(yaw + 0.42) * R, 11.5 - (f ? 1 : 0), look.z + Math.cos(yaw + 0.42) * R);
       const za = zoom.id && anchors[zoom.id];
       if (za) {
-        zoom.z += Math.sign(zoom.goal - zoom.z) * dt / (zoom.goal ? 0.9 : 1.2); zoom.z = Math.max(0, Math.min(1, zoom.z));
-        const e = zoom.z * zoom.z * (3 - 2 * zoom.z);
-        const close = v.copy(cam.position).sub(za).normalize().multiplyScalar(2.6).add(za);
-        cam.position.lerp(close, e);
-        cam.lookAt(look.clone().lerp(za, e));
-        cam.fov = 34 - e * 8; cam.updateProjectionMatrix();
+        zoom.z += Math.sign(zoom.goal - zoom.z) * dt / (zoom.goal ? 1.05 : 1.25); zoom.z = Math.max(0, Math.min(1, zoom.z));
+        const z0 = zoom.z, e = z0 < 0.5 ? 4 * z0 * z0 * z0 : 1 - Math.pow(-2 * z0 + 2, 3) / 2; // ease in-out cúbica
+        const aim = Math.min(1, e * 1.6); // la mirada llega antes que la cámara
+        const close = v.copy(cam.position).sub(za).normalize().multiplyScalar(3.0).add(za);
+        cam.position.lerp(close, e); cam.position.y += Math.sin(e * Math.PI) * 1.2; // pequeño arco
+        cam.lookAt(look.clone().lerp(za, aim));
+        cam.fov = 34 - e * 10; cam.updateProjectionMatrix();
+        wrap.style.setProperty('--zf', zoom.goal ? String(Math.max(0, (e - 0.55) / 0.45)) : String(Math.max(0, e - 0.3)));
         if (zoom.goal && zoom.z >= 1 && zoom.done) { const d = zoom.done; zoom.done = null; d(); }
         if (!zoom.goal && zoom.z <= 0) zoom.id = null;
-        pinsEl.style.opacity = String(1 - e);
-      } else { cam.lookAt(look); pinsEl.style.opacity = '1'; }
+        pinsEl.style.opacity = String(Math.max(0, 1 - e * 3));
+      } else { cam.lookAt(look); pinsEl.style.opacity = '1'; wrap.style.setProperty('--zf', '0'); }
       // Fotos de cada rincón para el encabezado de su sección (una cada pocos cuadros, sin que se note).
       if (t - (born ??= t) > 1.2 && !zoom.id && shotQ.length && (frameN++ % 5 === 0)) {
         if (!frameShot(shotQ.shift())) shotQ.length = 0;

@@ -8,6 +8,7 @@ import { OUTFITS, OUTFIT_BY_ID, SKINS, SKIN_NAMES, HAIRS, HAIR_NAMES, ensureLook
 
 const GROUPS = [['temporada', '🎄 Edición navideña', 'Gratis · sólo del 25 de diciembre al 1 de enero'], ['tipico', 'Trajes típicos', 'Se ganan abriendo fonda en su estado'], ['formal', 'De cocina y de gala', 'Se compran o se ganan con reputación']];
 
+let wardTab = null;
 export function miChef(app) {
   const s = app.state;
   const look = ensureLook(s);
@@ -37,6 +38,19 @@ export function miChef(app) {
       action);
   };
 
+  // Vestidor por pestañas: un grupo a la vez, para que todo quepa sin desplazarse.
+  const groups = GROUPS.filter(([g]) => OUTFITS.some((o) => o.group === g));
+  if (!groups.some(([g]) => g === wardTab)) wardTab = (groups.find(([g]) => g === look.group) || groups.find(([g]) => OUTFITS.some((o) => o.group === g && o.id === look.outfit)) || groups[0])[0];
+  const wardrobe = () => {
+    const [, , note] = groups.find(([g]) => g === wardTab);
+    return h('section.panel.ward', {},
+      h('div.ward-tabs', {}, groups.map(([g, title]) => {
+        const n = OUTFITS.filter((o) => o.group === g), got = n.filter((o) => outfitStatus(s, o.id).ok).length;
+        return h(`button.ward-tab${g === wardTab ? '.on' : ''}`, { onclick: () => { wardTab = g; app.refresh(); } }, h('b', {}, title), h('small', {}, `${got}/${n.length}`));
+      })),
+      h('small.muted.ward-note', {}, note),
+      h('div.ward-grid', {}, OUTFITS.filter((o) => o.group === wardTab).map(card)));
+  };
   const preview = h('section.panel.look-panel', {},
     h('div.look-stage', {}, chefStage(look), h('small.look-hint', {}, '↔ Arrastra para girarlo')),
     h('div.look-name', {}, h('b', {}, OUTFIT_BY_ID[look.outfit].n), h('small.muted', {}, 'Así sales a la cocina')),
@@ -47,7 +61,5 @@ export function miChef(app) {
     secHead('chef', 'Cocina', 'Mi chef', chip(`${owned} de ${OUTFITS.length} atuendos`, 'line')),
     h('div.look-grid', {},
       preview,
-      h('div.ward', {}, GROUPS.map(([g, title, note]) => h('section.panel', {},
-        h('div.row-between', {}, h('h2', {}, title), h('small.muted', {}, note)),
-        h('div.ward-grid', {}, OUTFITS.filter((o) => o.group === g).map(card)))))));
+      wardrobe()));
 }
