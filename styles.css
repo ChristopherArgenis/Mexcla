@@ -1217,3 +1217,39 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .hub3-wrap { animation: hubOut .6s ease both; }
 @keyframes hubOut { from { opacity: .4; } to { opacity: 1; } }
 .hub3-pins { transition: opacity .2s; }
+/* ── Panel renovado: encabezado con la foto de su rincón de la fonda ── */
+.sec-hero { position: relative; min-height: 138px; padding: 34px 22px 16px; border: var(--borde); border-radius: 22px; overflow: hidden; box-shadow: 0 5px 0 var(--azul-osc);
+  background: radial-gradient(circle at 85% 30%, #ffffff33, transparent 45%), linear-gradient(115deg, var(--hero) 0%, color-mix(in srgb, var(--hero) 70%, #0d1a40) 100%); isolation: isolate; }
+.sec-hero .hero-photo { position: absolute; inset: 0 0 0 22%; background-size: cover; background-position: center 50%; z-index: -1;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 38%); mask-image: linear-gradient(90deg, transparent 0%, #000 38%); }
+.sec-hero.has-shot::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--hero) 18%, color-mix(in srgb, var(--hero) 35%, transparent) 55%, transparent 80%); }
+.sec-hero .hero-prop { position: absolute; right: 26px; bottom: -14px; height: 150px; z-index: -1; filter: drop-shadow(0 8px 10px rgba(0,0,0,.25)); }
+.sec-hero:not(.has-shot) .sec-right { margin-right: 230px; }
+.sec-hero .hero-pic { position: absolute; left: 0; right: 0; top: 0; height: 22px; z-index: 1; pointer-events: none;
+  background: conic-gradient(from 135deg at 50% 100%, #fff6e6 0 90deg, transparent 0) 0 0 / 22px 22px repeat-x; opacity: .9;
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 66px, transparent 66px 74px); mask-image: repeating-linear-gradient(90deg, #000 0 66px, transparent 66px 74px); }
+.sec-hero .sec-title small { color: #ffffffcc; text-shadow: 0 1px 0 #0003; }
+.sec-hero .sec-title h1 { color: #fff; font-size: 40px; text-shadow: 0 3px 0 #0d1a4080; }
+.sec-hero .sec-badge { background: #fff; }
+.sec-hero .sec-badge svg { animation: none; }
+.sec-hero .sec-right { position: relative; z-index: 1; }
+.sec-hero .sec-right .chip { background: #ffffffe6; }
+.hero-back { position: absolute; top: 26px; right: 14px; z-index: 2; min-height: 0; padding: 5px 12px; font-size: 13px; font-weight: 900; color: var(--tinta); background: #fff; border: 3px solid var(--azul-osc); border-radius: 999px; box-shadow: 0 3px 0 var(--azul-osc); }
+.hero-back:hover { background: #fff7d6; }
+.sec-hero .sec-right { margin-top: 18px; }
+/* Menú lateral: regreso a la fonda con su foto */
+.side-home { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; padding: 6px; min-height: 0; text-align: left; color: var(--tinta); background: var(--oro); border: 3px solid var(--azul-osc); border-radius: 14px; box-shadow: 0 4px 0 var(--azul-osc); }
+.side-home img, .side-home-ph { width: 74px; height: 46px; border-radius: 9px; object-fit: cover; border: 2px solid var(--azul-osc); flex: none; background: linear-gradient(#bfe3f2, #f28c28); }
+.side-home span { display: flex; flex-direction: column; line-height: 1.1; }
+.side-home b { font-size: 15px; font-weight: 900; } .side-home small { font-size: 11px; font-weight: 800; color: #5a4a20; }
+.side-home:hover { background: #ffd75e; }
+@media (max-width: 1100px) { .side-home span { display: none; } .side-home img, .side-home-ph { width: 48px; } }
+/* Animaciones más tranquilas */
+.hub3-pin, .hub3-pin:hover { transform: translate(-50%, -100%); transition: background .15s, border-color .15s; }
+.hub3-pin:hover { background: #fff7d6; border-color: var(--rosa); }
+.sidenav .item.activo .ico { animation: none; }
+.sidenav .item:hover .ico { transform: scale(1.08); }
+.shell-body.zoom-in { animation-duration: .45s; }
+@keyframes zoomIn { from { opacity: 0; transform: scale(1.05); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+.hub3-pins .hub3-pin, .hub3-pins .hub3-pin:hover:not(:disabled), .hub3-pins .hub3-pin:active:not(:disabled) { transform: translate(-50%, -100%); }
+.hub3-pins .hub3-pin:hover:not(:disabled) { box-shadow: 0 4px 0 var(--azul-osc); }

@@ -6,9 +6,10 @@ import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { soundToggles } from './audio.js';
 import { regionIngredients } from '../data/regions.js';
+import { hubShot } from './office3d.js';
 
 export const SECTIONS = [
-  { group: 'Negocio', items: [['operacion', 'Operación'], ['abasto', 'Abastecimiento'], ['inventario', 'Inventario']] },
+  { group: 'Negocio', items: [['abasto', 'Abastecimiento'], ['inventario', 'Inventario']] },
   { group: 'Cocina', items: [['cartas', 'Cartas'], ['mejoras', 'Mejoras'], ['cuadrilla', 'Cuadrilla'], ['chef', 'Mi chef']] },
   { group: 'Expansión', items: [['red', 'Sucursales'], ['analitica', 'Analítica']] },
   { group: 'Tú', items: [['perfil', 'Mi perfil']] },
@@ -32,6 +33,9 @@ export function sidebar(app, current) {
   const tags = badges(s);
   return h('nav.sidenav', {},
     h('div.side-logo', {}, 'MEXCLA'),
+    h('button.side-home', { onclick: () => app.go('office', { tab: 'operacion' }) },
+      hubShot('__all') ? h('img', { src: hubShot('__all'), alt: '' }) : h('span.side-home-ph'),
+      h('span', {}, h('b', {}, 'La fonda'), h('small', {}, 'Volver al lobby'))),
     SECTIONS.map((g) => [
       h('div.side-group', {}, g.group),
       g.items.map(([id, n]) => {

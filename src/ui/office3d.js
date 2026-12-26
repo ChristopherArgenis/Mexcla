@@ -202,6 +202,13 @@ function live(w, h, setup, opts = {}) {
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(opts.fov || 26, w / h, 0.1, 200);
   const tick = setup(scene, cam, el);
+  el.snapshot = (q = 0.82, c2 = null, sw = 0, sh = 0) => {
+    const pw = el.width, ph = el.height, pr = r.getPixelRatio();
+    if (sw) { r.setPixelRatio(1); r.setSize(sw, sh, false); }
+    r.render(scene, c2 || cam); const u = el.toDataURL('image/jpeg', q);
+    if (sw) { r.setPixelRatio(pr); r.setSize(pw / pr, ph / pr, false); }
+    if (c2) r.render(scene, cam); return u;
+  };
   let last = performance.now(), born = last, alive = true, cw = 0, ch = 0;
   const loop = (now) => {
     if (!alive) return;
@@ -614,9 +621,70 @@ export function bodegaStage(rows, slots, { cold, refriLvl = 0 }) {
 // Casita de muñecas: bodega, cocina, oficina y comedor sin muro de enfrente. Cada parte es un acceso a su sección
 // (marcas flotantes). Las mejoras son muebles: las instaladas se ven sólidas y las que faltan, como fantasmas.
 let hubBack = null;
+const hubShots = {}; // fotos de la fonda: '__all' la vista completa; por sección, el acercamiento al entrar
+export const hubShot = (id) => hubShots[id] || null;
 let enterFx = false;
 export const setHubBack = (id) => { hubBack = id; };
 export const takeEnterFx = () => { const v = enterFx; enterFx = false; return v; }; // marca de la que venimos: la escena arranca cerca de ahí y se aleja
+// Mariachi: traje de charro negro con botonadura de plata, moño rojo, sombrero grande y su instrumento.
+function mariachi(inst, skin) {
+  const g = new THREE.Group();
+  const suit = M('#14161f', { roughness: 0.6 }), silver = M('#d9dde6', { metalness: 0.9, roughness: 0.25 }), sk = M(skin, { roughness: 0.5 });
+  const legs = [-0.09, 0.09].map((x) => { const hp = new THREE.Group(); hp.position.set(x, 0.42, 0); g.add(hp); mesh(new THREE.CapsuleGeometry(0.07, 0.27, 4, 8), suit, 0, -0.2, 0, { to: hp }); for (let k = 0; k < 4; k++) mesh(new THREE.SphereGeometry(0.014, 6, 4), silver, x > 0 ? 0.07 : -0.07, -0.05 - k * 0.08, 0, { to: hp }); mesh(RB(0.12, 0.07, 0.2, 0.02), M('#1a0f08'), 0, -0.38, 0.04, { to: hp }); return hp; });
+  mesh(new THREE.CapsuleGeometry(0.21, 0.28, 6, 12), suit, 0, 0.72, 0, { to: g });
+  mesh(new THREE.BoxGeometry(0.16, 0.26, 0.02), M('#fff6e6'), 0, 0.78, 0.2, { to: g });
+  [-0.04, 0.04].forEach((x) => mesh(new THREE.SphereGeometry(0.05, 8, 6), M('#d62839'), x, 0.9, 0.22, { to: g, s: [1.4, 1, 1] }));
+  [-0.15, 0.15].forEach((x) => { for (let k = 0; k < 3; k++) mesh(new THREE.SphereGeometry(0.016, 6, 4), silver, x, 0.85 - k * 0.09, 0.19, { to: g }); });
+  const arms = [-1, 1].map((sx) => { const a = new THREE.Group(); a.position.set(sx * 0.26, 0.9, 0); g.add(a); mesh(new THREE.CapsuleGeometry(0.06, 0.26, 4, 8), suit, 0, -0.17, 0, { to: a }); mesh(new THREE.SphereGeometry(0.06, 8, 6), sk, 0, -0.34, 0, { to: a }); return a; });
+  const head = new THREE.Group(); head.position.y = 1.18; g.add(head);
+  mesh(new THREE.SphereGeometry(0.2, 18, 14), sk, 0, 0, 0, { to: head });
+  [-0.07, 0.07].forEach((x) => mesh(new THREE.SphereGeometry(0.025, 8, 6), M(INK), x, 0.02, 0.18, { to: head }));
+  mesh(new THREE.BoxGeometry(0.16, 0.03, 0.03), M('#2b1a10'), 0, -0.05, 0.19, { to: head });
+  mesh(new THREE.TorusGeometry(0.05, 0.012, 4, 10, Math.PI), M('#7a2a1a'), 0, -0.09, 0.18, { to: head, rz: Math.PI });
+  mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.03, 28), suit, 0, 0.19, 0, { to: head });
+  mesh(new THREE.TorusGeometry(0.53, 0.025, 6, 28), silver, 0, 0.21, 0, { to: head, rx: Math.PI / 2 });
+  mesh(new THREE.TorusGeometry(0.36, 0.02, 6, 24), M('#e9b949', { metalness: 0.8, roughness: 0.3 }), 0, 0.21, 0, { to: head, rx: Math.PI / 2 });
+  mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.28, 18), suit, 0, 0.34, 0, { to: head });
+  mesh(new THREE.TorusGeometry(0.19, 0.018, 6, 18), silver, 0, 0.23, 0, { to: head, rx: Math.PI / 2 });
+  const ins = new THREE.Group(); g.add(ins);
+  const wood = M('#a0582a', { roughness: 0.45 }), dark = M('#3a1f10');
+  if (inst === 'guitarron' || inst === 'guitarra') {
+    ins.position.set(0, 0.72, 0.28); ins.rotation.z = -0.5; ins.scale.setScalar(inst === 'guitarron' ? 1.35 : 0.85);
+    mesh(RB(0.42, 0.5, 0.14, 0.12), wood, 0, 0, 0, { to: ins }); mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 14), dark, 0, 0.05, 0.075, { to: ins, rx: Math.PI / 2 });
+    mesh(new THREE.BoxGeometry(0.06, 0.42, 0.04), dark, 0, 0.45, 0, { to: ins });
+    arms[0].rotation.set(-0.9, 0, -0.5); arms[1].rotation.set(-1.1, 0, 0.6);
+  } else if (inst === 'violin') {
+    ins.position.set(-0.16, 1.02, 0.2); ins.rotation.set(0.2, 0.3, 1.2); ins.scale.setScalar(0.55);
+    mesh(RB(0.3, 0.46, 0.1, 0.1), wood, 0, 0, 0, { to: ins }); mesh(new THREE.BoxGeometry(0.05, 0.3, 0.04), dark, 0, 0.36, 0, { to: ins });
+    ins.userData.bow = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.62, 4), M('#e9d6a6'), 0.26, 0.98, 0.3, { to: g, rz: 1.3 });
+    arms[0].rotation.set(-1.6, 0, -0.6); arms[1].rotation.set(-1.2, 0, 0.9);
+  } else {
+    ins.position.set(0, 1.12, 0.34); ins.rotation.x = Math.PI / 2 - 0.2;
+    const gold = M('#e9b949', { metalness: 0.85, roughness: 0.25, side: THREE.DoubleSide });
+    mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 10), gold, 0, 0, 0, { to: ins }); mesh(new THREE.ConeGeometry(0.09, 0.14, 16, 1, true), gold, 0, 0.24, 0, { to: ins });
+    arms[0].rotation.set(-1.4, 0, -0.35); arms[1].rotation.set(-1.4, 0, 0.35);
+  }
+  return { g, legs, arms, head, ins, inst };
+}
+function trophyCase(to) {
+  const g = new THREE.Group(); to.add(g);
+  mesh(RB(1.1, 1.9, 0.45, 0.04), M('#6b3e1f'), 0, 0.95, 0, { to: g });
+  const gold = M('#e9b949', { metalness: 0.85, roughness: 0.25 });
+  [0.55, 1.15, 1.7].forEach((y, row) => { mesh(new THREE.BoxGeometry(1.0, 0.04, 0.4), M('#8a5a2b'), 0, y - 0.18, 0.05, { to: g }); [-0.3, 0, 0.3].forEach((x, k) => { if ((row + k) % 3 === 2) { mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 16), M('#e4007c'), x, y - 0.03, 0.2, { to: g, rx: Math.PI / 2 }); return; } mesh(lathe([[0, 0], [0.07, 0], [0.07, 0.03], [0.02, 0.05], [0.02, 0.12], [0.09, 0.16], [0.1, 0.28], [0, 0.26]]), gold, x, y - 0.16, 0.08, { to: g }); }); });
+  mesh(new THREE.BoxGeometry(0.98, 1.72, 0.02), glass({ opacity: 0.15 }), 0, 0.98, 0.23, { to: g });
+  return g;
+}
+function signpost(to) {
+  const g = new THREE.Group(); to.add(g);
+  mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.2, 10), M('#5a3a1c'), 0, 1.1, 0, { to: g });
+  [['CDMX', '#2fa84f', 1.85, 0.5], ['OAXACA', '#e4007c', 1.5, -0.4], ['MAPA', '#1f4fa8', 1.15, 0.2]].forEach(([t, c, y, ry]) => {
+    const tex = canvasTex(256, 64, (cx, w, h) => { cx.fillStyle = c; cx.fillRect(0, 0, w, h); cx.fillStyle = '#fff'; cx.font = '900 38px Nunito, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(`${t} ➜`, w / 2, h / 2 + 2); });
+    const a = new THREE.Group(); a.position.y = y; a.rotation.y = ry; g.add(a);
+    const face = new THREE.MeshStandardMaterial({ map: tex });
+    mesh(new THREE.BoxGeometry(0.95, 0.24, 0.04), [M(c), M(c), M(c), M(c), face, face], 0.42, 0, 0, { to: a });
+  });
+  return g;
+}
 const ghostMat = () => new THREE.MeshStandardMaterial({ color: '#8fc1ff', emissive: '#3f7ad0', emissiveIntensity: 0.35, transparent: true, opacity: 0.28, depthWrite: false });
 export function hubStage(m) {
   const wrap = document.createElement('div'); wrap.className = 'hub3';
@@ -629,7 +697,9 @@ export function hubStage(m) {
   // Zoom: z va de 0 (vista general) a 1 (pegado a la marca). Al elegir, sube y luego cambia de sección.
   let zoom = { id: hubBack, z: hubBack ? 1 : 0, goal: 0, done: null };
   hubBack = null;
-  const pick = (id) => { if (zoom.goal === 1) return; const a = anchors[id] ? id : 'mejoras'; zoom = { id: a, z: 0, goal: 1, done: () => m.onPick?.(id) }; wrap.classList.add('zooming'); enterFx = true; };
+  let shotFor = () => {};
+  const shoot = (id) => { try { hubShots[id] = canvas.snapshot(); } catch { /* sin foto */ } };
+  const pick = (id) => { if (zoom.goal === 1) return; shoot('__all'); const a = anchors[id] ? id : 'mejoras'; zoom = { id: a, z: 0, goal: 1, done: () => { shotFor(id); m.onPick?.(id); } }; wrap.classList.add('zooming'); enterFx = true; };
   const canvas = live(1100, 640, (scene, cam, el) => {
     cam.fov = 34;
     const hemi = new THREE.HemisphereLight('#fff4e0', '#8a6a8a', 1.05); scene.add(hemi);
@@ -721,10 +791,28 @@ export function hubStage(m) {
     [[-3.0, 2.2], [0.4, 2.9], [3.6, 2.0]].forEach(([x, z], i) => {
       add(new THREE.CylinderGeometry(0.85, 0.85, 0.06, 32), [M('#8a5a2b'), new THREE.MeshStandardMaterial({ map: topT(i), roughness: 0.4 }), M('#8a5a2b')], x, 0.78, z);
       add(new THREE.CylinderGeometry(0.08, 0.12, 0.75, 10), M('#5a3a1c'), x, 0.38, z);
-      [0, 1, 2, 3].forEach((k) => { const a = k * Math.PI / 2 + 0.4; const cx = x + Math.cos(a) * 1.15, cz = z + Math.sin(a) * 1.15; const ch = new THREE.Group(); ch.position.set(cx, 0, cz); ch.rotation.y = -a - Math.PI / 2; scene.add(ch); mesh(RB(0.5, 0.06, 0.5, 0.02), M(['#e4007c', '#2fa84f', '#f2c14e', '#1f4fa8'][(k + i) % 4]), 0, 0.46, 0, { to: ch }); mesh(RB(0.5, 0.6, 0.06, 0.02), M(['#e4007c', '#2fa84f', '#f2c14e', '#1f4fa8'][(k + i) % 4]), 0, 0.78, -0.24, { to: ch }); [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([dx, dz]) => mesh(new THREE.BoxGeometry(0.05, 0.45, 0.05), M('#5a3a1c'), dx, 0.22, dz, { to: ch })); if (m.open && (k + i) % 3 === 0) { const p = person(SHIRTS[(k + i) % SHIRTS.length], SKINS[(k * 3 + i) % 4], (k + i) % 2 === 0); p.g.position.set(cx, 0.06, cz); p.g.rotation.y = -a + Math.PI / 2; p.legs.forEach((l) => { l.rotation.x = -1.4; }); p.g.scale.setScalar(0.9); scene.add(p.g); diners.push(p); } });
+      [0, 1, 2, 3].forEach((k) => { const a = k * Math.PI / 2 + 0.4; const cx = x + Math.cos(a) * 1.15, cz = z + Math.sin(a) * 1.15; const ch = new THREE.Group(); ch.position.set(cx, 0, cz); ch.rotation.y = -a - Math.PI / 2; scene.add(ch); mesh(RB(0.5, 0.06, 0.5, 0.02), M(['#e4007c', '#2fa84f', '#f2c14e', '#1f4fa8'][(k + i) % 4]), 0, 0.46, 0, { to: ch }); mesh(RB(0.5, 0.6, 0.06, 0.02), M(['#e4007c', '#2fa84f', '#f2c14e', '#1f4fa8'][(k + i) % 4]), 0, 0.78, -0.24, { to: ch }); [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([dx, dz]) => mesh(new THREE.BoxGeometry(0.05, 0.45, 0.05), M('#5a3a1c'), dx, 0.22, dz, { to: ch })); if (m.open && (k + i * 2) % 4 !== 3) { const p = person(SHIRTS[(k + i) % SHIRTS.length], SKINS[(k * 3 + i) % 4], (k + i) % 2 === 0); p.g.position.set(cx, 0.06, cz); p.g.rotation.y = -a + Math.PI / 2; p.legs.forEach((l) => { l.rotation.x = -1.4; }); p.g.scale.setScalar(0.9); p.phase = k + i * 4; scene.add(p.g); diners.push(p); } });
     });
     placeUp('rockola', 6.4, 0, 0.6, 0.8, -Math.PI / 2 + 0.3);
     anchors.cartas = new THREE.Vector3(2.6, 2.2, 5.3);
+    const tc = trophyCase(scene); tc.position.set(6.6, 0, -1.55); tc.rotation.y = -Math.PI / 2; tc.scale.setScalar(0.85);
+    anchors.perfil = new THREE.Vector3(6.6, 2.1, -1.55);
+    const sp = signpost(scene); sp.position.set(-6.3, 0, 5.2);
+    anchors.mapa = new THREE.Vector3(-6.3, 2.5, 5.2);
+    // Mariachi en el comedor, en media luna mirando a las mesas.
+    const band = ['guitarron', 'violin', 'trompeta', 'guitarra', 'violin'].map((inst, i) => { const mm = mariachi(inst, SKINS[(i * 3 + 1) % 4]); const x = -1.5 + i * 1.15; mm.g.position.set(x, 0, 0.55 + Math.abs(x - 0.8) * 0.12); mm.g.rotation.y = -(x - 0.8) * 0.12; mm.g.scale.setScalar(0.9); mm.phase = i * 1.3; scene.add(mm.g); return mm; });
+    // Mesera que da la vuelta entre las mesas con su charola.
+    const waiter = person('#fff6e6', SKINS[1], false); waiter.g.scale.setScalar(0.95); scene.add(waiter.g);
+    mesh(RB(0.5, 0.18, 0.06, 0.02), M('#e4007c'), 0, 0.62, 0.2, { to: waiter.g });
+    const tray = new THREE.Group(); tray.position.set(0.32, 1.08, 0.12); waiter.g.add(tray);
+    mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 20), M('#c9d0dc', { metalness: 0.7, roughness: 0.3 }), 0, 0, 0, { to: tray });
+    [[-0.08, 0], [0.09, 0.05]].forEach(([x, z]) => mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.12, 10), glass({ color: '#f2c14e', opacity: 0.8 }), x, 0.07, z, { to: tray }));
+    waiter.arms[1].rotation.set(-1.4, 0, 0.3);
+    const route = new THREE.CatmullRomCurve3([[-1.4, 1.4], [-4.6, 1.0], [-4.6, 3.6], [-1.2, 4.0], [2.0, 4.0], [5.2, 3.4], [5.4, 1.0], [3.0, 1.4]].map(([x, z]) => new THREE.Vector3(x, 0, z)), true);
+    // Gente caminando por la banqueta y la calle.
+    const walkers = Array.from({ length: 7 }, (_, i) => { const w = person(SHIRTS[(i + 2) % SHIRTS.length], SKINS[i % 4], i % 3 === 0); w.g.scale.setScalar(0.9); w.lane = i % 2 ? 6.2 : 9.4 + (i % 3) * 0.5; w.dir = i % 2 ? 1 : -1; w.off = i * 4.3; w.speed = 0.55 + (i % 3) * 0.12; scene.add(w.g); return w; });
+    // Dos curiosos leyendo el pizarrón.
+    [[2.2, 6.1, 2.9], [3.1, 6.2, -2.8]].forEach(([x, z, ry], i) => { const q = person(SHIRTS[i + 3], SKINS[(i + 2) % 4], i === 0); q.g.position.set(x, 0, z); q.g.rotation.y = ry; q.g.scale.setScalar(0.9); scene.add(q.g); diners.push(Object.assign(q, { standing: true, phase: i * 2 })); });
     // Cocineros en la cocina y tu chef junto al escritorio.
     const chefs = (m.crew || []).map((look, i) => { const c = buildChef(look); c.position.set(i ? 1.5 : -1.5, 0, -2.6); c.rotation.y = i ? 2.6 : -2.6; c.scale.setScalar(0.95); scene.add(c); return c; });
     anchors.cuadrilla = new THREE.Vector3(-1.5, 2.0, -2.6);
@@ -757,7 +845,7 @@ export function hubStage(m) {
       if (hoverKey) { const u = m.upgrades[hoverKey]; tip.style.display = ''; tip.style.left = `${e.clientX - b.left + 14}px`; tip.style.top = `${e.clientY - b.top + 10}px`; tip.innerHTML = `<b>${u.n}</b><span>Nivel ${u.lvl}/${u.max}</span><em>${u.lvl >= u.max ? 'Al máximo ★' : `${u.lvl ? 'Mejorar' : 'Instalar'} · ${u.cost}`}</em>`; el.style.cursor = 'pointer'; }
       else { tip.style.display = 'none'; el.style.cursor = drag != null ? 'grabbing' : 'grab'; }
     });
-    el.addEventListener('click', () => { if (!hoverKey) return; const g = hoverables.find((o) => o.userData.key === hoverKey); anchors.__up = new THREE.Vector3().setFromMatrixPosition(g.matrixWorld).add(new THREE.Vector3(0, 1, 0)); zoom = { id: '__up', z: 0, goal: 1, done: () => m.onPick?.('mejoras') }; wrap.classList.add('zooming'); enterFx = true; });
+    el.addEventListener('click', () => { if (!hoverKey) return; const g = hoverables.find((o) => o.userData.key === hoverKey); anchors.__up = new THREE.Vector3().setFromMatrixPosition(g.matrixWorld).add(new THREE.Vector3(0, 1, 0)); shoot('__all'); zoom = { id: '__up', z: 0, goal: 1, done: () => { shotFor('mejoras'); m.onPick?.('mejoras'); } }; wrap.classList.add('zooming'); enterFx = true; });
     // Ciclo de día (igual que la fachada).
     let anim = null;
     const dawn = pendingDawn; pendingDawn = false;
@@ -773,6 +861,17 @@ export function hubStage(m) {
     };
     if (dawn) ambient(1);
     const v = new THREE.Vector3(), look = new THREE.Vector3(0.2, 0.6, 0.6), lookT = new THREE.Vector3();
+    const frameShot = (id) => {
+      const A = anchors[id]; if (!A) return false;
+      const c2 = new THREE.PerspectiveCamera(30, 1100 / 300, 0.1, 200);
+      const dir = new THREE.Vector3(Math.sin(0.42), 0.42, Math.cos(0.42)).normalize();
+      const tgt = A.clone(); tgt.y = Math.min(1.3, A.y * 0.45);
+      c2.position.copy(tgt).addScaledVector(dir, id === 'abasto' || id === 'mapa' ? 8.5 : 7); c2.lookAt(tgt);
+      flags.forEach((f) => { f.visible = false; });
+      try { hubShots[id] = canvas.snapshot(0.8, c2, 1100, 300); return true; } catch { return false; } finally { flags.forEach((f) => { f.visible = true; }); }
+    };
+    shotFor = (id) => { if (!hubShots[id]) frameShot(id); };
+    let born = null, frameN = 0; const shotQ = Object.keys(anchors).filter((k) => !k.startsWith('__'));
     const tick = (t, dt) => {
       if (anim) {
         anim.t += dt; const u = Math.min(1, anim.t / anim.dur);
@@ -780,12 +879,15 @@ export function hubStage(m) {
         if (u >= 1) { if (anim.kind === 'dusk') { if (!anim.fired) { anim.fired = true; setTimeout(() => anim?.done?.(), 250); } } else anim = null; }
       }
       if (myDecor) myDecor(t);
-      flags.forEach((f, i) => { f.rotation.x = Math.sin(t * 1.6 + i * 0.7) * 0.2; });
-      chefs.forEach((c, i) => { c.position.y = Math.abs(Math.sin(t * 3 + i)) * 0.03; c.rotation.y = (i ? 2.6 : -2.6) + Math.sin(t * 0.8 + i * 2) * 0.25; });
-      if (boss) boss.rotation.y = -0.4 + Math.sin(t * 0.5) * 0.3;
-      diners.forEach((p, i) => { p.arms[1].rotation.x = -0.6 + Math.sin(t * 3 + i) * 0.3; });
-      if (drag == null) yawT *= 0.995;
-      yaw += (yawT + Math.sin(t * 0.15) * 0.05 - yaw) * Math.min(1, dt * 4);
+      flags.forEach((f, i) => { f.rotation.x = Math.sin(t * 0.9 + i * 0.7) * 0.08; });
+      chefs.forEach((c, i) => { c.rotation.y = (i ? 2.6 : -2.6) + Math.sin(t * 0.35 + i * 2) * 0.12; });
+      if (boss) boss.rotation.y = -0.4 + Math.sin(t * 0.25) * 0.12;
+      diners.forEach((p) => { const u = Math.sin(t * 0.9 + p.phase); if (p.standing) { p.g.rotation.z = u * 0.02; return; } p.arms[1].rotation.x = -0.5 + Math.max(0, u) * 0.35; });
+      band.forEach((mm) => { const b = Math.sin(t * 2.2 + mm.phase); mm.head.rotation.z = b * 0.05; mm.g.position.y = Math.max(0, b) * 0.012;
+        if (mm.inst === 'violin') mm.ins.userData.bow.position.x = 0.26 + b * 0.08; else if (mm.inst === 'trompeta') mm.ins.rotation.x = Math.PI / 2 - 0.2 + b * 0.04; else mm.arms[1].rotation.x = -1.1 + Math.sin(t * 6 + mm.phase) * 0.12; });
+      { const u = (t * 0.018) % 1, pt = route.getPointAt(u), ah = route.getPointAt((u + 0.004) % 1); waiter.g.position.copy(pt); waiter.g.rotation.y = Math.atan2(ah.x - pt.x, ah.z - pt.z); const st = Math.sin(t * 5.5); waiter.legs[0].rotation.x = st * 0.4; waiter.legs[1].rotation.x = -st * 0.4; waiter.arms[0].rotation.x = -st * 0.3; }
+      walkers.forEach((w) => { const span = 34, x = ((t * w.speed + w.off) % span) - span / 2; w.g.position.set(x * w.dir, 0, w.lane); w.g.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2; const st = Math.sin(t * 5 * w.speed + w.off); w.legs[0].rotation.x = st * 0.45; w.legs[1].rotation.x = -st * 0.45; w.arms[0].rotation.x = -st * 0.3; w.arms[1].rotation.x = st * 0.3; });
+      yaw += (yawT - yaw) * Math.min(1, dt * 5);
       const f = focus && anchors[focus];
       lookT.set(f ? f.x * 0.5 : 0.2, f ? 0.9 : 0.6, f ? f.z * 0.5 + 0.3 : 0.6);
       look.lerp(lookT, Math.min(1, dt * 3));
@@ -793,7 +895,7 @@ export function hubStage(m) {
       cam.position.set(look.x + Math.sin(yaw + 0.42) * R, 11.5 - (f ? 1 : 0), look.z + Math.cos(yaw + 0.42) * R);
       const za = zoom.id && anchors[zoom.id];
       if (za) {
-        zoom.z += Math.sign(zoom.goal - zoom.z) * dt / (zoom.goal ? 0.75 : 1.1); zoom.z = Math.max(0, Math.min(1, zoom.z));
+        zoom.z += Math.sign(zoom.goal - zoom.z) * dt / (zoom.goal ? 0.9 : 1.2); zoom.z = Math.max(0, Math.min(1, zoom.z));
         const e = zoom.z * zoom.z * (3 - 2 * zoom.z);
         const close = v.copy(cam.position).sub(za).normalize().multiplyScalar(2.6).add(za);
         cam.position.lerp(close, e);
@@ -803,6 +905,10 @@ export function hubStage(m) {
         if (!zoom.goal && zoom.z <= 0) zoom.id = null;
         pinsEl.style.opacity = String(1 - e);
       } else { cam.lookAt(look); pinsEl.style.opacity = '1'; }
+      // Fotos de cada rincón para el encabezado de su sección (una cada pocos cuadros, sin que se note).
+      if (t - (born ??= t) > 1.2 && !zoom.id && shotQ.length && (frameN++ % 5 === 0)) {
+        if (!frameShot(shotQ.shift())) shotQ.length = 0;
+      }
       // Marcas: siguen a su objeto en pantalla.
       const W2 = wrap.clientWidth, H2 = wrap.clientHeight;
       for (const p of pinsEl.children) { const a = anchors[p.dataset.id]; if (!a) { p.style.display = 'none'; continue; } v.copy(a).project(cam); p.style.left = `${((v.x + 1) / 2) * W2}px`; p.style.top = `${((1 - v.y) / 2) * H2}px`; }
@@ -812,7 +918,6 @@ export function hubStage(m) {
   (m.pins || []).forEach((p) => {
     const b = document.createElement('button'); b.className = `hub3-pin ${p.tone || ''}`; b.dataset.id = p.id;
     b.innerHTML = `<span class="ico">${p.icon || ''}</span><span class="txt"><b>${p.label}</b><small>${p.sub || ''}</small></span>`;
-    b.addEventListener('mouseenter', () => { focus = p.id; }); b.addEventListener('mouseleave', () => { focus = null; });
     b.addEventListener('click', () => pick(p.id));
     pinsEl.append(b);
   });

@@ -49,7 +49,7 @@ function hubView(app) {
   const missing = Object.keys(E.UPGRADES).filter((k) => !E.upLevel(a, k)).length;
   const cart = Object.values(a.cart || {}).filter(Boolean).length;
   const mapSvg = networkMapSvg(s.branches).replace(/class="st net/g, 'stroke="#0d1a40" stroke-width="1.4" class="st net').replace(/class="star-pin"/g, 'fill="#fff" stroke="#0d1a40" stroke-width="3" class="star-pin"').replace(/class="star"/g, 'fill="#e4007c" class="star"');
-  const go = (id) => app.go('office', id === 'mejoras' ? { tab: 'mejoras', sub: 'fonda' } : { tab: id });
+  const go = (id) => (id === 'mapa' ? app.go('map') : app.go('office', id === 'mejoras' ? { tab: 'mejoras', sub: 'fonda' } : { tab: id }));
   let going = false;
   const advance = () => {
     if (going) return; going = true;
@@ -69,6 +69,8 @@ function hubView(app) {
       { id: 'analitica', icon: iconHtml('analitica', 22, 'ico'), label: 'Caja', sub: `Ventas ${money(sum.ventas + sum.servicio + sum.propinas)}` },
       { id: 'red', icon: iconHtml('red', 22, 'ico'), label: 'Sucursales', sub: `${s.branches.length} fonda${s.branches.length === 1 ? '' : 's'}` },
       { id: 'chef', icon: iconHtml('chef', 22, 'ico'), label: 'Mi chef', sub: 'Tu traje y tu cara' },
+      { id: 'perfil', icon: iconHtml('perfil', 22, 'ico'), label: 'Mi perfil', sub: 'Trofeos y récords' },
+      { id: 'mapa', icon: iconHtml('mapa', 22, 'ico'), label: 'Mapa de México', sub: 'Rutas y nuevas plazas' },
     ],
     onPick: go,
   });

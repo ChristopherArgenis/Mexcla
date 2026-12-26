@@ -7,7 +7,7 @@ import { crewSvg } from './chefArt.js';
 import { dishShot, hasDish3D } from './look3d.js';
 import { networkMapSvg, NET_COLORS } from './map.js';
 import { bodegaView } from './bodega.js';
-import { truckShot, marketShot } from './office3d.js';
+import { truckShot, marketShot, hubShot, upgradeShot } from './office3d.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
@@ -18,8 +18,18 @@ import { SKINS, HAIRS } from '../data/outfits.js';
 const ICON_KEY = { abasto: 'abasto', inventario: 'inventario', cartas: 'cartas', mejoras: 'mejoras', cuadrilla: 'cuadrilla', chef: 'chef', red: 'red', analitica: 'analitica', perfil: 'perfil' };
 
 // ───────── Piezas comunes ─────────
+// Encabezado de sección: una foto del rincón de la fonda de donde sale (tomada en el lobby), con su color.
+const HERO = {
+  abasto: ['#1fb5c9', 'proveedor'], inventario: ['#2fa84f', 'refri'], cartas: ['#f28c28', 'letrero'], mejoras: ['#e4007c', 'estufa'],
+  cuadrilla: ['#1d6fb8', 'capacitacion'], chef: ['#9b5de5', 'cuchillos'], red: ['#d62839', 'letrero'], analitica: ['#c99a1e', 'servicio'], perfil: ['#f2a900', 'rockola'],
+};
 export function secHead(tab, group, title, ...right) {
-  return h('div.sec-head', {},
+  const [col, prop] = HERO[tab] || ['#e4007c', 'servicio'];
+  const shot = hubShot(tab);
+  return h(`div.sec-head.sec-hero${shot ? '.has-shot' : ''}`, { style: { '--hero': col } },
+    shot ? h('div.hero-photo', { style: { backgroundImage: `url(${shot})` } }) : h('img.hero-prop', { src: upgradeShot(prop, 260, 190), alt: '' }),
+    h('div.hero-pic'),
+    h('button.hero-back', { onclick: () => window.mexcla?.go('office', { tab: 'operacion' }), title: 'Volver a la fonda' }, '← La fonda'),
     h('span.sec-badge', {}, icon(ICON_KEY[tab], 38, '')),
     h('div.sec-title', {}, h('small', {}, group), h('h1', {}, title)),
     h('div.sec-right', {}, right));
