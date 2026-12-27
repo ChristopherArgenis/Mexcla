@@ -339,3 +339,24 @@ test('decoración: se compra con dinero del juego, se coloca en su lugar y da bo
   s.capital = 0;
   assert.throws(() => E.buyDecor(s, 'fuente'), /Capital/);
 });
+
+test('adornos con potenciador: cocina más rápida, menos merma, Central más barata y aguas más caras', () => {
+  const s = E.newGame(11);
+  E.openBranch(s, 'PUE');
+  s.capital = 500000;
+  const { decorBonus, DECOR, DECOR_SLOTS } = require_decor;
+  // Cada adorno tiene un lugar que existe y al menos un bono.
+  for (const it of Object.values(DECOR)) { assert.ok(Object.values(DECOR_SLOTS).some((sl) => sl.kind === it.kind)); assert.ok(Object.keys(it.bonus).length); }
+  const ing = Object.keys(s.active.inventory)[0];
+  const central0 = E.centralPrice(s, ing);
+  E.buyDecor(s, 'comal'); E.buyDecor(s, 'alacena'); E.buyDecor(s, 'bici'); E.buyDecor(s, 'barril');
+  assert.equal(decorBonus(s, 'coccion'), 0.06);
+  assert.equal(decorBonus(s, 'merma'), 0.1);
+  assert.ok(E.centralPrice(s, ing) < central0, 'la bici abarata la Central');
+  assert.equal(E.drinksFor('festivo', {}, decorBonus(s, 'bebidas')).price, E.DRINK_PRICE + 3);
+  const k0 = kitchenFor(s), k1 = kitchenFor(s, { boost: { coccion: decorBonus(s, 'coccion'), corte: 0.08, paciencia: 0.06 } });
+  assert.ok(k1.autoSpeed > k0.autoSpeed && k1.manualSpeed > k0.manualSpeed && k1.patienceMult > k0.patienceMult);
+  // Los bonos que reducen tienen tope.
+  s.decor.placed = { 'cocina-a': 'alacena', 'piso-a': 'tinaja', 'piso-b': 'tinaja', 'pared-a': 'tinaja', 'pared-b': 'tinaja' };
+  assert.equal(decorBonus(s, 'merma'), 0.3);
+});

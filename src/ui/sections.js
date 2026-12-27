@@ -143,7 +143,7 @@ export function inventario(app) {
     const info = INGREDIENTS[ing];
     const { stock, need, missing, cart, st } = status[ing];
     const use = usage[ing] || 0.01;
-    const rate = (info.perish / 1.05 ** E.upLevel(a, 'refri')) * (a.centralQuality[ing] ? 0.7 : 1);
+    const rate = (info.perish / 1.05 ** E.upLevel(a, 'refri')) * (1 - E.decorBonus(s, 'merma')) * (a.centralQuality[ing] ? 0.7 : 1);
     const days = stock / use;
     return { ing, info, stock, use, need, missing, cart, rate, days, st };
   });

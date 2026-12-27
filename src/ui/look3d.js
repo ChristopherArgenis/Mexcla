@@ -43,6 +43,15 @@ const WEAR = {
   guayabera: { top: '#eaf4ff', trim: '#cfe2f7', bottom: 'pants', low: '#d8c4a0', hat: 'none' },
   gala: { top: '#2b3a67', trim: '#2b3a67', bottom: 'pants', low: '#2b3a67', tie: '#c8102e', shirt: true, hat: 'none' },
   smoking: { top: '#14161d', trim: '#14161d', bottom: 'pants', low: '#14161d', bowtie: '#14161d', shirt: true, hat: 'none' },
+  norteno: { top: '#3a5a8a', trim: '#f2e6c8', buttons: '#f2e6c8', bottom: 'pants', low: '#2b3a67', hat: 'sombrero', brim: '#e9d7a8', band: '#6b3e1f', scarf: '#c8102e' },
+  huasteco: { top: '#ffffff', trim: '#f0f0f0', bottom: 'pants', low: '#ffffff', hat: 'sombrero', brim: '#f2e6c8', band: '#1c1c22', scarf: '#c8102e', bag: '#e4007c' },
+  purepecha: { top: '#ffffff', trim: '#1f4fa8', bottom: 'skirt', low: '#1c1c22', skirtTrim: '#e4007c', rebozo: '#1f4fa8', braids: true, hat: 'none', long: true },
+  chiapaneca: { top: '#1c1c22', trim: '#f2c14e', flowers: true, bottom: 'skirt', low: '#1c1c22', layers: ['#1c1c22', '#2a2a33'], sequins: true, skirtTrim: '#f2c14e', hat: 'flores', long: true },
+  taquero: { top: '#ffffff', bottom: 'pants', low: '#2b3a67', apron: true, hat: 'gorra', cap: '#c8102e', scarf: '#2fa84f' },
+  panadero: { top: '#fff3dc', buttons: '#c4955a', bottom: 'pants', low: '#6b3e1f', apron: true, hat: 'toque', toque: '#fff3dc' },
+  pastelera: { top: '#ffd1e8', buttons: '#ffffff', bottom: 'skirt', low: '#e4007c', skirtTrim: '#ffffff', hat: 'toque', toque: '#ffd1e8', long: true },
+  mariachi: { top: '#fffdf6', trim: '#d9a520', buttons: '#d9a520', bottom: 'pants', low: '#fffdf6', sideButtons: true, hat: 'sombrero', brim: '#fffdf6', band: '#d9a520', bow: '#c8102e' },
+  dorado: { top: '#d9a520', buttons: '#fffdf6', bottom: 'pants', low: '#14161d', hat: 'toque', toque: '#f2c14e', scarf: '#14161d', gold: true },
   vestido: { top: '#9b1d4a', trim: '#f2c14e', bottom: 'dress', low: '#9b1d4a', hat: 'none', sparkle: true, long: true },
 };
 
@@ -53,7 +62,7 @@ export function buildChef(look) {
   const hr = HAIRS[look.hair] || HAIRS.negro;
   const g = new THREE.Group();
   const skin = M(sk, { roughness: 0.5 }), hair = M(hr, { roughness: 0.75 });
-  const topM = M(w.top, { roughness: 0.7 }), lowM = M(w.low, { roughness: 0.75 });
+  const topM = M(w.top, w.gold ? { metalness: 0.55, roughness: 0.35 } : { roughness: 0.7 }), lowM = M(w.low, { roughness: 0.75 });
   const trimM = M(w.trim || w.top, { roughness: 0.6 });
   // Piernas y zapatos
   if (w.bottom === 'pants') {
@@ -89,6 +98,7 @@ export function buildChef(look) {
   if (w.scarf) mesh(new THREE.TorusGeometry(0.17, 0.05, 8, 20), M(w.scarf), 0, 1.5, 0.02, { to: g, rx: Math.PI / 2 });
   if (w.tie) mesh(new THREE.ConeGeometry(0.05, 0.3, 4), M(w.tie), 0, 1.25, 0.3, { to: g, rx: Math.PI });
   if (w.bowtie || w.bow) [-1, 1].forEach((s) => mesh(new THREE.ConeGeometry(0.055, 0.1, 4), M(w.bowtie || w.bow), s * 0.05, 1.45, 0.25, { to: g, rz: s * Math.PI / 2 }));
+  if (w.bag) { mesh(new THREE.TorusGeometry(0.42, 0.02, 6, 24, Math.PI), M(w.bag), 0.05, 1.05, 0.05, { to: g, rz: -0.9 }); mesh(RB(0.26, 0.28, 0.06, 0.03), M(w.bag, { roughness: 0.8 }), 0.36, 0.72, 0.12, { to: g }); }
   if (w.rebozo) mesh(new THREE.TorusGeometry(0.33, 0.07, 8, 32, Math.PI * 1.3), M(w.rebozo, { roughness: 0.85 }), 0, 1.32, -0.02, { to: g, rx: Math.PI / 2 + 0.25, rz: Math.PI * 0.85 });
   // Brazos
   const arm = (s) => {
@@ -137,6 +147,11 @@ export function buildChef(look) {
     mesh(new THREE.TorusGeometry(0.265, 0.03, 8, 28), M(w.band, { metalness: 0.5, roughness: 0.4 }), 0, 0.26, 0, { to: head, rx: Math.PI / 2 });
   } else if (w.hat === 'flores') {
     for (let i = 0; i < 7; i++) { const a = -1.3 + i * 0.43; mesh(new THREE.SphereGeometry(0.08, 12, 10), M(['#e4007c', '#f2c14e', '#c8102e', '#ff7ab8'][i % 4], { roughness: 0.5 }), Math.sin(a) * 0.33, 0.24 + Math.cos(a) * 0.05, Math.cos(a) * 0.12 - 0.05, { to: head }); }
+  } else if (w.hat === 'gorra') {
+    const cm = M(w.cap || '#c8102e', { roughness: 0.7 });
+    mesh(new THREE.SphereGeometry(0.385, 28, 14, 0, Math.PI * 2, 0, 1.35), cm, 0, 0.06, 0, { to: head });
+    mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 24, 1, false, -Math.PI / 2, Math.PI), cm, 0, 0.12, 0.2, { to: head, rx: 0.12, s: [1, 1, 1.3] });
+    mesh(new THREE.SphereGeometry(0.04, 8, 6), cm, 0, 0.44, 0, { to: head });
   } else if (w.hat === 'cinta') {
     mesh(new THREE.TorusGeometry(0.365, 0.035, 8, 32), M(w.band), 0, 0.12, 0, { to: head, rx: Math.PI / 2 - 0.1 });
   }

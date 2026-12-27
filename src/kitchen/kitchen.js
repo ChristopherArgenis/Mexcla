@@ -44,9 +44,11 @@ export class Kitchen {
     this.claims = new Map();
     this.fx = [];
     this.toasts = [];
-    this.manualSpeed = 1.1 ** (opts.upgrades.cuchillos || 0);
-    this.autoSpeed = 1.05 ** (opts.upgrades.estufa || 0);
-    this.patienceMult = 1.05 ** (opts.upgrades.servicio || 0);
+    // Mejoras (niveles) y adornos de la fonda (opts.boost: fracciones extra) se multiplican.
+    const boost = opts.boost || {};
+    this.manualSpeed = 1.1 ** (opts.upgrades.cuchillos || 0) * (1 + (boost.corte || 0));
+    this.autoSpeed = 1.05 ** (opts.upgrades.estufa || 0) * (1 + (boost.coccion || 0));
+    this.patienceMult = 1.05 ** (opts.upgrades.servicio || 0) * (1 + (boost.paciencia || 0));
     this.burnMult = 1.25 ** (opts.upgrades.extractor || 0);
     this.spareLife = SPARE_LIFE + 20 * (opts.upgrades.banomaria || 0);
     this.tipMult = 1.15 ** (opts.upgrades.rockola || 0);

@@ -1544,3 +1544,26 @@ body.hub-photo .hub3-wrap { height: calc(calc(100 * var(--vh)) - 28px); }
 .shell-main.fit .dish-body .goal-meter + small, .shell-main.fit .dish-body small.goal-note { display: none; }
 .shell-main.fit .yest b { font-size: 16px; } .shell-main.fit .yest > div { padding: 2px 0; }
 .shell-main.fit .dec-grid { gap: 8px; } .shell-main.fit .dec-card .dec-img { height: 62px; } .shell-main.fit .dec-buy { padding: 4px 8px; }
+/* Decoración: pestañas por lugar */
+.dec-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dec-tabs { display: flex; gap: 8px; }
+.dec-tab { display: flex; align-items: baseline; gap: 8px; min-height: 0; padding: 5px 14px; background: #fff; color: var(--tinta); border: 3px solid var(--azul-osc); border-radius: 12px; box-shadow: 0 3px 0 var(--azul-osc); }
+.dec-tab b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 17px; }
+.dec-tab small { font-weight: 900; color: var(--gris); }
+.dec-tab.on { background: var(--azul); color: #fff; } .dec-tab.on small { color: #c9d4f0; }
+.dec-cell { padding: 3px 8px; } .dec-cell b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dec-bon .chip { font-size: 11px; }
+.dec-map { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.dec-cell { min-width: 0; padding: 2px 7px; } .dec-cell small { font-size: 9.5px; }
+.shell-main.fit .dec-side { gap: 5px; padding: 10px 12px; }
+.shell-main.fit .dec-side h2 { font-size: 20px; }
+.dec-style .dec-sw { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.dec-opt { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 1px 4px; padding: 3px 4px; font-size: 10px; line-height: 1.1; }
+.dec-opt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dec-opt small { width: 100%; text-align: center; font-size: 9.5px; }
+.sw-multi i, .sw-one { height: 12px; width: 9px; } .sw-one { width: 22px; }
+.shell-main.fit .dec-card .dec-img { height: 70px; width: 110px; }
+.shell-main.fit .ward-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.shell-main.fit .ward-card { padding: 6px 5px; }
+.shell-main.fit .ward-card b { font-size: 13px; line-height: 1.1; }
+.shell-main.fit .ward-tab { padding: 5px 10px; gap: 6px; }

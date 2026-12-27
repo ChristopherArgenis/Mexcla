@@ -3,19 +3,28 @@
 import { REGION_BY_ID } from './regions.js';
 
 export const OUTFITS = [
-  { id: 'chef', n: 'Chef clásico', group: 'formal', tag: 'Base' },
+  { id: 'chef', n: 'Chef clásico', group: 'oficio', tag: 'Base' },
   { id: 'charro', n: 'Charro', group: 'tipico', region: 'JAL' },
   { id: 'china', n: 'China poblana', group: 'tipico', region: 'PUE' },
-  { id: 'tehuana', n: 'Tehuana', group: 'tipico', region: 'OAX' },
-  { id: 'jarocha', n: 'Jarocha', group: 'tipico', region: 'VER' },
-  { id: 'jarocho', n: 'Jarocho', group: 'tipico', region: 'VER' },
-  { id: 'huipil', n: 'Huipil yucateco', group: 'tipico', region: 'YUC' },
+  { id: 'tehuana', n: 'Tehuana', group: 'sur', region: 'OAX' },
+  { id: 'jarocha', n: 'Jarocha', group: 'sur', region: 'VER' },
+  { id: 'jarocho', n: 'Jarocho', group: 'sur', region: 'VER' },
+  { id: 'huipil', n: 'Huipil yucateco', group: 'sur', region: 'YUC' },
   { id: 'raramuri', n: 'Rarámuri', group: 'tipico', region: 'CHIH' },
-  { id: 'guayabera', n: 'Guayabera', group: 'tipico', tag: 'Yucatán', price: 2500 },
+  { id: 'guayabera', n: 'Guayabera', group: 'sur', tag: 'Yucatán', price: 2500 },
   { id: 'gala', n: 'Traje de gala', group: 'formal', price: 8000 },
   { id: 'smoking', n: 'Smoking', group: 'formal', rep: 80 },
   { id: 'vestido', n: 'Vestido de noche', group: 'formal', rep: 80 },
-  { id: 'ejecutivo', n: 'Chef ejecutivo', group: 'formal', franchise: true },
+  { id: 'ejecutivo', n: 'Chef ejecutivo', group: 'oficio', franchise: true },
+  { id: 'norteno', n: 'Norteño', group: 'tipico', region: 'NL' },
+  { id: 'huasteco', n: 'Huasteco', group: 'tipico', region: 'SLP' },
+  { id: 'purepecha', n: 'Purépecha', group: 'tipico', region: 'MICH' },
+  { id: 'chiapaneca', n: 'Chiapaneca', group: 'sur', region: 'CHIS' },
+  { id: 'taquero', n: 'Taquero', group: 'oficio', price: 3000 },
+  { id: 'panadero', n: 'Panadero', group: 'oficio', price: 4000 },
+  { id: 'pastelera', n: 'Pastelera', group: 'oficio', price: 5000 },
+  { id: 'mariachi', n: 'Mariachi de gala', group: 'formal', rep: 60 },
+  { id: 'dorado', n: 'Chef de oro', group: 'oficio', rep: 95 },
   { id: 'navidad', n: 'Chef navideño', group: 'temporada', event: 'navidad', tag: 'Navidad' },
   { id: 'navidena', n: 'Chef navideña', group: 'temporada', event: 'navidad', tag: 'Navidad' },
 ];
@@ -62,7 +71,7 @@ export function outfitStatus(state, id) {
     return state.branches.some((b) => b.regionId === o.region) ? { ok: true } : { ok: false, lock: REGION_BY_ID[o.region]?.n || o.region, why: 'Abre una fonda en su estado para ganarlo.' };
   }
   if (o.price) return { ok: false, lock: `$${o.price.toLocaleString('es-MX')}`, why: `Cuesta $${o.price.toLocaleString('es-MX')}.`, price: o.price, canBuy: state.capital >= o.price };
-  if (o.rep) return bestRep(state) >= o.rep ? { ok: true } : { ok: false, lock: '4★', why: `Llega a ${o.rep} de reputación en una fonda.` };
+  if (o.rep) return bestRep(state) >= o.rep ? { ok: true } : { ok: false, lock: o.rep >= 95 ? '5★' : o.rep >= 80 ? '4★' : '3★', why: `Llega a ${o.rep} de reputación en una fonda.` };
   if (o.franchise) return state.branches.some((b) => b.status && b.status !== 'active') ? { ok: true } : { ok: false, lock: 'Franquicia', why: 'Completa un año en una fonda.' };
   return { ok: true };
 }
@@ -84,5 +93,5 @@ export function wearOutfit(state, id) {
 }
 
 // Color de la manga de cada atuendo (para las manos en primera persona).
-const SLEEVE = { chef: '#ffffff', ejecutivo: '#ffffff', charro: '#1c1c22', jarocho: '#ffffff', jarocha: '#ffffff', guayabera: '#fff6e6', gala: '#1c1c22', smoking: '#111116', vestido: '#7a1030', china: '#ffffff', tehuana: '#3a1b5a', huipil: '#ffffff', raramuri: '#e4007c', navidad: '#c8102e', navidena: '#1f8a4c' };
+const SLEEVE = { chef: '#ffffff', ejecutivo: '#ffffff', charro: '#1c1c22', jarocho: '#ffffff', jarocha: '#ffffff', guayabera: '#fff6e6', gala: '#1c1c22', smoking: '#111116', vestido: '#7a1030', china: '#ffffff', tehuana: '#3a1b5a', huipil: '#ffffff', raramuri: '#e4007c', navidad: '#c8102e', navidena: '#1f8a4c', norteno: '#3a5a8a', huasteco: '#ffffff', purepecha: '#ffffff', chiapaneca: '#1c1c22', taquero: '#ffffff', panadero: '#fff3dc', pastelera: '#ffd1e8', mariachi: '#fffdf6', dorado: '#d9a520' };
 export const sleeveOf = (outfit) => SLEEVE[outfit] || '#ffffff';

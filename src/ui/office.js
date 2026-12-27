@@ -12,6 +12,7 @@ import { perfil } from './profile.js';
 import { abasto, inventario, cartas, cuadrilla, red, analitica, secHead, chip } from './sections.js';
 import { decoracion } from './decorShop.js';
 import { takeMorph, flyImage } from './morph.js';
+import { DECOR_SLOTS } from '../core/decor.js';
 import { DECOR_STYLES, ensureDecor } from '../core/decor.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
@@ -110,7 +111,7 @@ function hubView(app) {
       { id: 'cartas', icon: iconHtml('cartas', 22, 'ico'), label: 'Cartas', sub: `${reg.dishes.length} platillos hoy` },
       { id: 'analitica', icon: iconHtml('analitica', 22, 'ico'), label: 'Caja', sub: `Ventas ${money(sum.ventas + sum.servicio + sum.propinas)}` },
       { id: 'red', icon: iconHtml('red', 22, 'ico'), label: 'Sucursales', sub: `${s.branches.length} fonda${s.branches.length === 1 ? '' : 's'}` },
-      { id: 'decoracion', icon: iconHtml('decoracion', 22, 'ico'), label: 'Decoración', sub: `${Object.keys(s.decor.placed).length}/6 adornos puestos` },
+      { id: 'decoracion', icon: iconHtml('decoracion', 22, 'ico'), label: 'Decoración', sub: `${Object.keys(s.decor.placed).length}/${Object.keys(DECOR_SLOTS).length} adornos puestos` },
       { id: 'chef', icon: iconHtml('chef', 22, 'ico'), label: 'Mi chef', sub: 'Tu traje y tu cara' },
       { id: 'perfil', icon: iconHtml('perfil', 22, 'ico'), label: 'Mi perfil', sub: 'Trofeos y récords' },
       { id: 'mapa', icon: iconHtml('mapa', 22, 'ico'), label: 'Mapa de México', sub: 'Rutas y nuevas plazas' },

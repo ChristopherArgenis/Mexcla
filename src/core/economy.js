@@ -5,6 +5,7 @@ import { REGION_BY_ID, regionIngredients, MONTHS, FESTIVE } from '../data/region
 import { SUPPLIERS } from '../data/regions.js';
 import { createCrew, TRAINING, trainLevel, trainCost, ensureTraining, CREW_MAX, HIRE_COSTS, newCook, ensureCrew, moodOf, setMood, loves, PERSONALITIES } from './crew.js';
 import { DECOR, DECOR_STYLES, ensureDecor, addDecor, applyStyle, styleOwned, decorBonus } from './decor.js';
+export { decorBonus };
 import { defaultLook } from '../data/outfits.js';
 import { hash01, rand, clamp, round5, money } from './rng.js';
 
@@ -32,7 +33,7 @@ export const GROUP = 4; // cada comanda del día de servicio es una mesa de 4 co
 export const DRINK_PRICE = 25;
 export const DRINK_COST = 7;
 export const DRINK_UP = 4; // pesos más por vaso por nivel de vitroleros
-export const drinksFor = (kind, upgrades = {}) => ({ rounds: 1, price: DRINK_PRICE + DRINK_UP * (upgrades.vitroleros || 0), cost: DRINK_COST });
+export const drinksFor = (kind, upgrades = {}, extra = 0) => ({ rounds: 1, price: DRINK_PRICE + DRINK_UP * (upgrades.vitroleros || 0) + extra, cost: DRINK_COST });
 
 export const UPGRADES = {
   refri: { n: 'Refrigeración', desc: 'Velocidad de refrigeración 1.05x: menos merma en bodega.', base: 6000, max: 5 },
@@ -139,7 +140,7 @@ export function marketPrice(state, ing, monthOfYear = state.active.month, gMonth
 
 export const directSurcharge = (state) => DIRECT_SURCHARGE - 0.02 * (state.active ? upLevel(state.active, 'proveedor') : 0);
 export const directPrice = (state, ing) => Math.round(marketPrice(state, ing) * directSurcharge(state) * 2) / 2;
-export const centralPrice = (state, ing) => Math.round(marketPrice(state, ing) * CENTRAL_FACTOR * 2) / 2;
+export const centralPrice = (state, ing) => Math.round(marketPrice(state, ing) * CENTRAL_FACTOR * (1 - decorBonus(state, 'central')) * 2) / 2;
 
 export function nextMonthTrend(state, ing) {
   const a = state.active;
@@ -691,7 +692,7 @@ function applyMerma(state) {
   for (const ing of Object.keys(a.inventory)) {
     const stock = a.inventory[ing];
     if (stock <= 0) continue;
-    let rate = INGREDIENTS[ing].perish / 1.05 ** a.upgrades.refri;
+    let rate = INGREDIENTS[ing].perish / 1.05 ** a.upgrades.refri * (1 - decorBonus(state, 'merma'));
     if (a.centralQuality[ing]) rate *= 0.7;
     const frac = (a.mermaFrac[ing] || 0) + stock * rate;
     const lost = Math.min(stock, Math.floor(frac));
