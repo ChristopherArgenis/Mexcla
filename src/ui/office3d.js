@@ -4,6 +4,8 @@
 // - truckShot() / marketShot(): la camioneta de la compra directa y el puesto de la Central.
 // - bodegaStage(rows, slots, opts): alacena y refri abiertos con cada insumo en su recipiente.
 import * as THREE from '../vendor/three.module.js';
+import { uiDpr } from './stage.js';
+import { setMorph } from './morph.js';
 import { studio, shadowCatcher, snap, canvasTex, mesh, M, lathe, cache, buildChef, buildDish, hasDish3D } from './look3d.js';
 import { RoundedBoxGeometry } from '../vendor/three-roundedbox.js';
 // Esquinas redondeadas con poco detalle: a la distancia del lobby no se nota y son 5 veces menos triángulos.
@@ -200,10 +202,14 @@ export function marketShot(w = 220, h = 150) {
 function live(w, h, setup, opts = {}) {
   const PF = new URLSearchParams(location.search).get('perf') || '';
   const r = new THREE.WebGLRenderer({ antialias: opts.aa !== false && !PF.includes('noaa'), alpha: !!opts.alpha });
-  r.setPixelRatio(PF.includes('half') ? 0.5 : Math.min(opts.maxDpr || 2, window.devicePixelRatio || 1));
+  // Densidad: la de la pantalla por la escala del escenario (src/ui/stage.js), para que nunca se vea borroso al crecer.
+  const maxRf = () => (PF.includes('half') ? 0.5 : uiDpr(opts.maxDpr || 2));
+  r.setPixelRatio(maxRf());
   r.shadowMap.enabled = !PF.includes('nosh'); r.shadowMap.type = PF.includes('basicsh') ? THREE.BasicShadowMap : opts.shadowEvery || opts.staticShadow ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   if (opts.shadowEvery || opts.staticShadow) r.shadowMap.autoUpdate = false;
-  const maxR = PF.includes('half') ? 0.5 : Math.min(opts.maxDpr || 2, window.devicePixelRatio || 1); let ratio = maxR, acc = 0, accN = 0, calm = 20, ceil = maxR, ceilT = 0;
+  let maxR = maxRf(), ratio = maxR, acc = 0, accN = 0, calm = 20, ceil = maxR, ceilT = 0;
+  // Piso de nitidez: nunca baja de 85% en pantallas normales (ni de 65% de la densidad en pantallas retina).
+  const floorR = () => Math.min(maxR, Math.max(0.85, maxR * 0.65));
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
   const el = r.domElement; el.__r = r; el.style.width = '100%'; el.style.height = '100%'; el.style.display = 'block';
   const scene = new THREE.Scene(); el.__scene = scene;
@@ -232,14 +238,15 @@ function live(w, h, setup, opts = {}) {
     const W2 = el.clientWidth || w, H2 = el.clientHeight || h;
     if (W2 !== cw || H2 !== ch) {
       const resized = cw !== 0; cw = W2; ch = H2;
-      if (opts.adaptive && resized && ratio < maxR) { ratio = maxR; r.setPixelRatio(ratio); }
+      maxR = maxRf(); if (opts.adaptive ? resized || ratio > maxR : true) { ratio = maxR; ceil = maxR; r.setPixelRatio(ratio); }
       r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix(); tick.resize?.(W2, H2);
       calm = frame + 30; acc = 0; accN = 0;
     }
-    if (opts.adaptive && frame > calm) { const d = now - last; if (d < 120) { acc += d; accN++; }
+    // Sólo cuentan los cuadros con la cámara quieta: mover o acercar la cámara nunca baja la nitidez.
+    if (opts.adaptive && frame > calm && !el.moving) { const d = now - last; if (d < 120) { acc += d; accN++; }
       if (accN >= 30) { const avg = acc / accN; acc = 0; accN = 0;
         let nr = ratio;
-        if (avg > 25) { ceil = ratio; ceilT = now + 8000; nr = Math.max(avg > 40 ? 0.42 : 0.5, ratio * 0.85); }
+        if (avg > 25) { ceil = ratio; ceilT = now + 8000; nr = Math.max(floorR(), ratio * 0.88); }
         else if (avg < 18.5) nr = Math.max(ratio, Math.min(maxR, now < ceilT ? ceil * 0.97 : maxR, ratio * 1.15));
         if (Math.abs(nr - ratio) > 0.01) { ratio = nr; r.setPixelRatio(ratio); r.setSize(W2, H2, false); calm = frame + 10; } } }
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
@@ -924,11 +931,13 @@ export function hubStage(m) {
   const hoverables = []; // { obj, key }
   let hoverKey = null, focus = null;
   // Zoom: z va de 0 (vista general) a 1 (pegado a la marca). Al elegir, sube y luego cambia de sección.
-  let zoom = { id: hubBack, z: hubBack ? 1 : 0, goal: 0, done: null };
+  let zoom = { id: hubBack, z: hubBack ? 1 : 0, goal: 0, done: null, hold: hubBack ? 0.6 : 0 };
   hubBack = null;
   let shotFor = () => {};
   const shoot = (id) => { try { hubShots[id] = canvas.snapshot(); } catch { /* sin foto */ } };
-  const pick = (id) => { if (id === 'evento') { m.onPick?.(id); return; } if (zoom.goal === 1) return; shoot('__all'); const a = anchors[id] ? id : 'mejoras'; zoom = { id: a, z: 0, goal: 1, done: () => { shotFor(id); m.onPick?.(id); } }; wrap.classList.add('zooming'); enterFx = true; };
+  const pick = (id) => { if (id === 'evento') { m.onPick?.(id); return; } if (zoom.goal === 1) return; shoot('__all'); const a = anchors[id] ? id : 'mejoras'; zoom = { id: a, z: 0, goal: 1, done: () => { keepFrame(); shotFor(id); m.onPick?.(id); } }; wrap.classList.add('zooming'); enterFx = true; };
+  // La última imagen del acercamiento viaja al encabezado del panel (src/ui/morph.js).
+  const keepFrame = () => { try { setMorph({ url: canvas.snapshot(0.9), rect: wrap.getBoundingClientRect() }); } catch { setMorph(null); } };
   const canvas = live(1100, 640, (scene, cam, el) => {
     cam.fov = 34;
     const hemi = new THREE.HemisphereLight('#fff4e0', '#8a6a8a', 1.05); scene.add(hemi);
@@ -1264,7 +1273,7 @@ export function hubStage(m) {
       if (hoverKey) { const u = m.upgrades[hoverKey]; tip.style.display = ''; tip.style.left = `${e.x - b.left + 14}px`; tip.style.top = `${e.y - b.top + 10}px`; tip.innerHTML = `<b>${u.n}</b><span>Nivel ${u.lvl}/${u.max}</span><em>${u.lvl >= u.max ? 'Al máximo ★' : `${u.lvl ? 'Mejorar' : 'Instalar'} · ${u.cost}`}</em>`; el.style.cursor = 'pointer'; }
       else { tip.style.display = 'none'; el.style.cursor = drag ? 'grabbing' : 'grab'; }
     };
-    el.addEventListener('click', () => { if (!hoverKey || dragMoved > 6) return; const g = hoverables.find((o) => o.userData.key === hoverKey); anchors.__up = new THREE.Vector3().setFromMatrixPosition(g.matrixWorld).add(new THREE.Vector3(0, 1, 0)); shoot('__all'); zoom = { id: '__up', z: 0, goal: 1, done: () => { shotFor('mejoras'); m.onPick?.('mejoras'); } }; wrap.classList.add('zooming'); enterFx = true; });
+    el.addEventListener('click', () => { if (!hoverKey || dragMoved > 6) return; const g = hoverables.find((o) => o.userData.key === hoverKey); anchors.__up = new THREE.Vector3().setFromMatrixPosition(g.matrixWorld).add(new THREE.Vector3(0, 1, 0)); shoot('__all'); zoom = { id: '__up', z: 0, goal: 1, done: () => { keepFrame(); shotFor('mejoras'); m.onPick?.('mejoras'); } }; wrap.classList.add('zooming'); enterFx = true; });
     // Botones de zoom (para quien no usa rueda)
     const zbar = document.createElement('div'); zbar.className = 'hub3-zoom';
     [['＋', 'Acercar', () => setZoom(zoomT * 0.78)], ['−', 'Alejar', () => setZoom(zoomT / 0.78)], ['⤢', 'Ver todo', () => { zoomT = 1; panT.set(0, 0, 0); yawT = 0; }]].forEach(([t, lab, f]) => {
@@ -1333,7 +1342,12 @@ export function hubStage(m) {
         c.updateMatrixWorld(); let moved = false; const a = c.matrixWorld.elements, b = c.projectionMatrix.elements;
         for (let i = 0; i < 16; i++) { if (Math.abs(a[i] - lastM[i]) > 1e-5 || Math.abs(b[i] - lastM[16 + i]) > 1e-5) moved = true; lastM[i] = a[i]; lastM[16 + i] = b[i]; }
         r.getDrawingBufferSize(sz);
-        if (rt.width !== sz.x || rt.height !== sz.y) { rt.setSize(sz.x, sz.y); valid = false; }
+        // Con la cámara quieta, la capa fija se dibuja una vez al doble de resolución (bordes suaves, sin dientes)
+        // y se reduce al pegarla; si la pantalla ya es muy densa no hace falta. Tope: ~8 megapíxeles.
+        const ss = r.getPixelRatio() >= 1.8 ? 1 : Math.max(1, Math.min(2, Math.sqrt(8.3e6 / (sz.x * sz.y))));
+        const tw = Math.round(sz.x * ss), th = Math.round(sz.y * ss);
+        if (rt.width !== tw || rt.height !== th) { rt.setSize(tw, th); valid = false; }
+        el.moving = moved || !!anim || !!zoom.id;
         if (moved || anim || (PFX || '').includes('nocache')) { still = 0; valid = false; }
         else still++;
         if (!valid && still < 2) { c.layers.enableAll(); r.render(sc, c); return; }
@@ -1346,6 +1360,17 @@ export function hubStage(m) {
       };
     }
     const v = new THREE.Vector3(), look = new THREE.Vector3(0.2, 0.6, 0.6), lookT = new THREE.Vector3();
+    // Dónde termina el acercamiento: de frente, a la altura de lo que se mira (el rostro para la cuadrilla y tu chef).
+    const FOCUS = { cuadrilla: [2.6, 1.8, 0.2, 28], chef: [2.6, 1.8, 0.2, 28], mejoras: [3.0, 1.1, 0.9, 30], inventario: [3.0, 1.2, 0.8, 30], analitica: [2.6, 1.1, 0.8, 30],
+      red: [3.0, 2.1, 0.1, 30], cartas: [2.6, 0.95, 0.6, 30], perfil: [2.6, 1.0, 0.7, 30], mapa: [3.2, 1.5, 0.7, 30], abasto: [4.4, 0.9, 1.0, 30], decoracion: [3.0, 1.9, 0.2, 30], __up: [2.6, null, 0.7, 30] };
+    const endPose = (id, from) => {
+      const A = anchors[id], [d, fy, up, fov] = FOCUS[id] || [3.0, 1.2, 0.8, 30];
+      const target = new THREE.Vector3(A.x, fy == null ? A.y - 0.6 : fy, A.z);
+      if (id === 'cuadrilla' && chefs[0]) target.set(chefs[0].position.x, fy, chefs[0].position.z);
+      if (id === 'chef' && boss) target.set(boss.position.x, fy, boss.position.z);
+      const dir = new THREE.Vector3(from.x - target.x, 0, from.z - target.z).normalize();
+      return { pos: target.clone().addScaledVector(dir, d).add(new THREE.Vector3(0, up, 0)), target, fov };
+    };
     const frameShot = (id) => {
       const A = anchors[id]; if (!A) return false;
       const c2 = new THREE.PerspectiveCamera(30, 1100 / 300, 0.1, 200); c2.layers.enableAll();
@@ -1358,6 +1383,7 @@ export function hubStage(m) {
     shotFor = (id) => { if (!hubShots[id]) frameShot(id); };
     let born = null, frameN = 0; const shotQ = Object.keys(anchors).filter((k) => !k.startsWith('__') && !hubShots[k]);
     const tick = (t, dt) => {
+      const ease = (k) => 1 - Math.exp(-dt * k); // suavizado igual a cualquier velocidad de cuadros
       if (anim) {
         anim.t += dt; const u = Math.min(1, anim.t / anim.dur);
         ambient(anim.kind === 'dusk' ? u : 1 - u);
@@ -1367,8 +1393,11 @@ export function hubStage(m) {
       decorAnim.forEach((a, i) => a.userData.tick?.(t + i));
       cloudT.offset.x -= dt * 0.0025;
       flags.forEach((f, i) => { f.rotation.x = Math.sin(t * 0.9 + i * 0.7) * 0.08; });
-      chefs.forEach((c, i) => { c.rotation.y = c.userData.ry + Math.sin(t * 0.35 + i * 2) * 0.12; c.scale.set(0.95, 0.95 * (1 + Math.sin(t * 1.7 + i) * 0.008), 0.95); });
-      if (boss) { boss.rotation.y = -0.4 + Math.sin(t * 0.25) * 0.12; boss.scale.y = 1 + Math.sin(t * 1.5) * 0.008; }
+      // Al acercarte a la cuadrilla (o a tu chef), voltea a verte; al alejarte regresa a lo suyo.
+      const faceCam = (o, want, base, wob) => { const tgt = want ? Math.atan2(cam.position.x - o.position.x, cam.position.z - o.position.z) : base;
+        o.userData.cur ??= base; let dd = tgt - o.userData.cur; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); o.userData.cur += dd * ease(want ? 5 : 3); o.rotation.y = o.userData.cur + (want ? 0 : wob); };
+      chefs.forEach((c, i) => { faceCam(c, zoom.id === 'cuadrilla' && i === 0 && zoom.goal === 1 || (zoom.id === 'cuadrilla' && i === 0 && zoom.z > 0.5), c.userData.ry, Math.sin(t * 0.35 + i * 2) * 0.12); c.scale.set(0.95, 0.95 * (1 + Math.sin(t * 1.7 + i) * 0.008), 0.95); });
+      if (boss) { faceCam(boss, zoom.id === 'chef' && (zoom.goal === 1 || zoom.z > 0.5), -0.4, Math.sin(t * 0.25) * 0.12); boss.scale.y = 1 + Math.sin(t * 1.5) * 0.008; }
       diners.forEach((p) => { const u = Math.sin(t * 0.9 + p.phase); if (p.standing) { p.g.rotation.z = u * 0.02; return; } p.arms[1].rotation.x = -0.5 + Math.max(0, u) * 0.35; });
       // El mariachi lleva el compás (≈100 bpm): todos mueven la cabeza y el cuerpo a tiempo, cada quien con su instrumento.
       const beat = t * Math.PI * 1.67;
@@ -1389,31 +1418,34 @@ export function hubStage(m) {
       walkers.forEach((w) => stepWalker(w, t));
       { const lead = walkers[1], x = lead.g.position.x - 0.9 * lead.dir; dog.position.set(x, 0, lead.z + 0.35); dog.rotation.y = lead.dir > 0 ? Math.PI / 2 : -Math.PI / 2; const st = Math.sin(t * 14); dog.userData.legs.forEach((l, k) => { l.rotation.x = (k % 2 ? st : -st) * 0.5; }); dog.userData.tail.rotation.z = Math.sin(t * 12) * 0.5; dog.position.y = Math.abs(st) * 0.02; }
       stepWalker(pal, t);
-      yaw += (yawT - yaw) * Math.min(1, dt * 5); if (Math.abs(yawT - yaw) < 1e-5) yaw = yawT;
-      tilt += (tiltT - tilt) * Math.min(1, dt * 5); if (Math.abs(tiltT - tilt) < 1e-5) tilt = tiltT;
+      yaw += (yawT - yaw) * ease(6); if (Math.abs(yawT - yaw) < 1e-5) yaw = yawT;
+      tilt += (tiltT - tilt) * ease(6); if (Math.abs(tiltT - tilt) < 1e-5) tilt = tiltT;
       // El telón del cielo gira con la cámara: al rodear la fonda nunca se le ve la orilla.
       if (backdrop.userData.yaw !== yaw) { const B = backdrop.userData.base, q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
         backdrop.position.copy(B.p).sub(B.L0).applyQuaternion(q).add(B.L0); backdrop.quaternion.copy(q).multiply(B.q); backdrop.userData.yaw = yaw; }
-      const ez = Math.min(1, dt * 7); zoomU += (zoomT - zoomU) * ez; pan.lerp(panT, ez);
+      const ez = ease(8); zoomU += (zoomT - zoomU) * ez; pan.lerp(panT, ez);
       if (Math.abs(zoomT - zoomU) < 1e-4) zoomU = zoomT; if (pan.distanceToSquared(panT) < 1e-8) pan.copy(panT);
       pickHover();
       const f = focus && anchors[focus];
       lookT.set(f ? f.x * 0.5 : 0.2, f ? 0.9 : 0.6, f ? f.z * 0.5 + 0.3 : 0.6).add(pan);
-      look.lerp(lookT, Math.min(1, dt * 3)); if (look.distanceToSquared(lookT) < 1e-8) look.copy(lookT);
+      look.lerp(lookT, ease(3.5)); if (look.distanceToSquared(lookT) < 1e-8) look.copy(lookT);
       const R = (f ? 15.5 : 17.5) * (fitR / 17.5) * zoomU;
       cam.position.set(look.x + Math.sin(yaw + 0.42) * R, look.y + 10.9 * (R / 17.5) * tilt - (f ? 1 : 0), look.z + Math.cos(yaw + 0.42) * R);
       const za = zoom.id && anchors[zoom.id];
       if (za) {
-        zoom.z += Math.sign(zoom.goal - zoom.z) * dt / (zoom.goal ? 1.05 : 1.25); zoom.z = Math.max(0, Math.min(1, zoom.z));
+        if (zoom.hold > 0) zoom.hold -= dt; // al volver de una sección, espera a que la foto termine de crecer
+        else { zoom.z += Math.sign(zoom.goal - zoom.z) * dt / (zoom.goal ? 1.15 : 1.3); zoom.z = Math.max(0, Math.min(1, zoom.z)); }
         const z0 = zoom.z, e = z0 < 0.5 ? 4 * z0 * z0 * z0 : 1 - Math.pow(-2 * z0 + 2, 3) / 2; // ease in-out cúbica
-        const aim = Math.min(1, e * 1.6); // la mirada llega antes que la cámara
-        const close = v.copy(cam.position).sub(za).normalize().multiplyScalar(3.0).add(za);
-        cam.position.lerp(close, e); cam.position.y += Math.sin(e * Math.PI) * 1.2; // pequeño arco
-        cam.lookAt(look.clone().lerp(za, aim));
-        cam.fov = 34 - e * 10; cam.updateProjectionMatrix();
-        wrap.style.setProperty('--zf', zoom.goal ? String(Math.max(0, (e - 0.55) / 0.45)) : String(Math.max(0, e - 0.3)));
+        const aim = Math.min(1, e * 1.35); // la mirada llega un poco antes que la cámara
+        const P = endPose(zoom.id, cam.position);
+        const from = v.copy(cam.position);
+        cam.position.lerpVectors(from, P.pos, e); cam.position.y += Math.sin(e * Math.PI) * 0.7; // arco suave
+        cam.lookAt(look.clone().lerp(P.target, aim));
+        cam.fov = 34 + (P.fov - 34) * e; cam.updateProjectionMatrix();
+        flags.forEach((f) => { f.visible = e < 0.12 || P.target.z > 1; }); // el papel picado no se atraviesa
+        wrap.style.setProperty('--zf', '0');
         if (zoom.goal && zoom.z >= 1 && zoom.done) { const d = zoom.done; zoom.done = null; d(); }
-        if (!zoom.goal && zoom.z <= 0) zoom.id = null;
+        if (!zoom.goal && zoom.z <= 0) { zoom.id = null; flags.forEach((f) => { f.visible = true; }); }
         pinsEl.style.opacity = String(Math.max(0, 1 - e * 3));
       } else { cam.lookAt(look); pinsEl.style.opacity = '1'; wrap.style.setProperty('--zf', '0'); }
       // Fotos de cada rincón para el encabezado de su sección (una cada pocos cuadros, sin que se note).

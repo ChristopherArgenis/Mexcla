@@ -11,6 +11,7 @@ import { miChef } from './mychef.js';
 import { perfil } from './profile.js';
 import { abasto, inventario, cartas, cuadrilla, red, analitica, secHead, chip } from './sections.js';
 import { decoracion } from './decorShop.js';
+import { takeMorph, flyImage } from './morph.js';
 import { DECOR_STYLES, ensureDecor } from '../core/decor.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
@@ -26,16 +27,31 @@ export function officeScreen(app, params) {
   const tab = params.tab || 'operacion';
   document.body.classList.remove('hub-photo');
   // Versión B: Operación es la fonda por dentro, a pantalla completa (sin menú lateral).
-  if (tab === 'operacion') return h('div.shell.hubshell', {}, h('div.shell-main', {}, hud(app), hubView(app)));
+  if (tab === 'operacion') {
+    // Si venimos de una sección, la foto de su encabezado crece hasta llenar la fonda y se disuelve en la escena.
+    const hp = document.querySelector('.sec-hero .hero-photo');
+    const back = hp && { rect: hp.getBoundingClientRect(), url: (getComputedStyle(hp).backgroundImage.match(/url\("?(.*?)"?\)$/) || [])[1] };
+    const el = h('div.shell.hubshell', {}, h('div.shell-main', {}, hud(app), hubView(app)));
+    if (back?.url) requestAnimationFrame(() => { const hub = el.querySelector('.hub3'); if (hub) flyImage(back.url, back.rect, hub.getBoundingClientRect(), { dur: 520, radius: ['18px', '22px'], fade: 320 }); });
+    return el;
+  }
   setHubBack(tab);
   const fx = takeEnterFx();
+  const mo = fx ? takeMorph() : null;
   const body = { operacion, abasto, inventario, cartas, mejoras, cuadrilla, decoracion, chef: miChef, red, analitica, perfil }[tab](app, params);
   const el = h('div.shell', {},
     sidebar(app, tab),
     h('div.shell-main.fit', {},
       hud(app),
-      h(`div.shell-body.is-sec${fx ? '.zoom-in' : ''}`, {}, body)));
-  requestAnimationFrame(() => fitPanel(el));
+      h(`div.shell-body.is-sec${fx && !mo ? '.zoom-in' : ''}`, {}, body)));
+  if (mo) el.classList.add('morph-in');
+  requestAnimationFrame(() => {
+    fitPanel(el);
+    if (!mo) return;
+    // La imagen del acercamiento se encoge hasta la foto del encabezado mientras el panel aparece.
+    const tgt = el.querySelector('.sec-hero .hero-photo') || el.querySelector('.sec-hero');
+    flyImage(mo.url, mo.rect, tgt?.getBoundingClientRect(), { onLand: () => el.classList.remove('morph-in') });
+  });
   return el;
 }
 

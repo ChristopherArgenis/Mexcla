@@ -1,4 +1,5 @@
 // Punto de entrada: enrutador de pantallas, guardado y avisos globales.
+import './ui/stage.js'; // primero: fija la escala del escenario antes de dibujar nada
 import { h, modal } from './ui/dom.js';
 import * as E from './core/economy.js';
 import { money } from './core/rng.js';

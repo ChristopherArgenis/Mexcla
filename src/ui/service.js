@@ -1,5 +1,6 @@
 // Pantalla del servicio: la cocina en vista 3/4 con su escenario y el marcador encima,
 // como en un juego de cocina: comandas arriba, dinero abajo a la izquierda y reloj abajo a la derecha.
+import { uiDpr } from './stage.js';
 import { h } from './dom.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
@@ -175,7 +176,7 @@ export function serviceScreen(app, params) {
       h('p.pov-keys', {}, h('kbd', {}, 'W'), h('kbd', {}, 'S'), ' avanzar · ', h('kbd', {}, 'A'), h('kbd', {}, 'D'), ' girar · arrastra para mirar · ', h('kbd', {}, 'E'), ' acción (en primera persona)')));
 
   // Lienzo nítido en pantallas densas; el escenario fijo se pinta una vez en otro lienzo.
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = uiDpr(2.5);
   const canvas = h('canvas.kcanvas', { width: VIEW.CW * dpr, height: VIEW.CH * dpr });
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);

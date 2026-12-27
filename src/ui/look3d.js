@@ -1,6 +1,7 @@
 // Panel en 3D (sólo diseño): chefs con su traje y platillos modelados con Three.js.
 // - chefStage(look): lienzo vivo con el chef girando sobre una base de talavera (se arrastra para girarlo).
 // - chefShot(look) / dishShot(dish): fotos fijas (dataURL) para las tarjetas, con un solo renderer oculto.
+import { uiDpr } from './stage.js';
 import * as THREE from '../vendor/three.module.js';
 import { RoundedBoxGeometry } from '../vendor/three-roundedbox.js';
 import { SKINS, HAIRS } from '../data/outfits.js';
@@ -271,7 +272,7 @@ export function dishShot(n, w = 300, h = 200) {
 // ───────── Escenario vivo del chef (se arrastra para girarlo) ─────────
 export function chefStage(look, w = 260, h = 340) {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.setSize(w, h);
+  r.setPixelRatio(uiDpr()); r.setSize(w, h);
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
   const scene = new THREE.Scene(); studio(scene); talaveraBase(scene);

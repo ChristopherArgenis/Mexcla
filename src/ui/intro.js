@@ -1,6 +1,7 @@
 // Video de bienvenida (≈31 s) en estilo papel recortado. Suena la voz de ElevenLabs y
 // cada escena entra al compás de lo que dice; los subtítulos usan los tiempos de cada palabra.
 // No se puede saltar: aparece cada vez que empieza una partida nueva.
+import { stageSize } from './stage.js';
 import { h } from './dom.js';
 import { chefSvg } from './chefArt.js';
 import { ingSvg } from './art.js';
@@ -151,7 +152,7 @@ export function introScreen(app, params = {}) {
 
   // El escenario de 1600 × 900 cubre toda la pantalla (se recorta lo que sobre, nunca deja bandas).
   const fit = () => {
-    const k = Math.max(window.innerWidth / 1600, window.innerHeight / 900);
+    const { w: sw, h: sh } = stageSize(); const k = Math.max(sw / 1600, sh / 900);
     stage.style.transform = `translate(-50%, -50%) scale(${k})`;
   };
   fit();
