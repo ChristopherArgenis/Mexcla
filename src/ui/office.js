@@ -471,7 +471,7 @@ function mejoras(app, params = {}) {
         h('div.tr-grid', {}, s.crew.map((b) => trainCard(app, b))),
         h('h2.tr-team', {}, 'Para toda la cuadrilla'),
         h('div.up-grid', {}, upCard(app, 'capacitacion'))))
-    : h('div.up-grid', {}, fondaKeys.map((k) => upCard(app, k)));
+    : h('div.up-grid.up-fonda', {}, fondaKeys.map((k) => upCard(app, k)));
   return h('div.sec', {},
     secHead('mejoras', 'Cocina', 'Mejoras', chip(sub === 'cuadrilla' ? 'Lo entrenado se queda con ellos en todas tus fondas' : `${fondaKeys.length} mejoras reales, sin multiplicadores mágicos`, 'line')),
     tabs, body);

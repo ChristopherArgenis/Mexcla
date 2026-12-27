@@ -1416,3 +1416,131 @@ body.hub-photo .hub3-wrap { height: calc(calc(100 * var(--vh)) - 28px); }
 .net-map { position: relative; display: block; }
 .net-map > .mx-map { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
 .map-screen .dossier > div:last-child { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 8px 14px 14px; background: var(--papel, #fffdf6); border-top: 2px dashed #c9cfe3; }
+
+/* ── Diseño a 1280 × 720 sin reducir: secciones compactas ── */
+/* Abastecimiento: insumos en 3 columnas; compra directa y central en la columna del carrito */
+.sec-abasto .ing-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sec-abasto .ing-tile { padding: 6px 9px 8px; gap: 5px; border-radius: 14px; }
+.sec-abasto .ing-top .ing-ico { width: 32px !important; height: 32px !important; }
+.sec-abasto .ing-name b { font-size: 14px; } .sec-abasto .ing-name small { font-size: 11px; }
+.sec-abasto .ing-miss { display: none; }
+.sec-abasto .ing-buy small { font-size: 11px; }
+.sec-abasto .ing-actions button { min-height: 0; padding: 4px 6px; font-size: 13px; }
+.sec-abasto .choice-row { grid-template-columns: 1fr; gap: 8px; }
+.sec-abasto .choice { display: grid; grid-template-columns: 64px 1fr; grid-template-areas: "img txt" "btn btn"; gap: 4px 10px; padding: 8px 10px; }
+.sec-abasto .choice .ab3d { grid-area: img; width: 64px; }
+.sec-abasto .choice-text { grid-area: txt; } .sec-abasto .choice-text h2 { font-size: 17px; margin: 0; } .sec-abasto .choice-text p { margin: 0 0 3px; font-size: 12px; }
+.sec-abasto .choice-text .chip { font-size: 11px; padding: 1px 7px; }
+.sec-abasto .choice > button { grid-area: btn; min-height: 0; padding: 5px 10px; flex-direction: row; gap: 8px; justify-content: center; }
+.sec-abasto .choice > button b { font-size: 15px; } .sec-abasto .choice > button small { font-size: 12px; }
+.sec-abasto .cart-head { margin: 0; } .sec-abasto .cart-head span svg { width: 34px; height: 34px; } .sec-abasto .cart-head h2 { margin: 0; }
+.sec-abasto aside.col { gap: 8px; }
+.sec-abasto .big-go { min-height: 0; padding: 8px 12px; }
+.sec-abasto .cart { padding: 10px 12px; } .sec-abasto .cart p { margin: 0; font-size: 13px; }
+.sec-abasto .ing-name { min-width: 0; } .sec-abasto .ing-name small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sec-abasto .cook-tip { font-size: 13px; }
+/* Cuadrilla compacta */
+.shell-main.fit .crew-grid { gap: 10px; }
+.shell-main.fit .crew-card { grid-template-columns: 128px minmax(0, 1fr); border-radius: 18px; box-shadow: 0 4px 0 var(--azul-osc); }
+.shell-main.fit .crew-stage { padding: 30px 0 8px; }
+.shell-main.fit .crew-stage .crew-3d { width: 86px; height: 120px; }
+.shell-main.fit .crew-stage > b { font-size: 19px; line-height: 1; }
+.shell-main.fit .crew-stage > small { font-size: 12px; }
+.shell-main.fit .crew-badge { top: 8px; font-size: 12px; }
+.shell-main.fit .crew-edit { margin-top: 4px; padding: 2px 10px; font-size: 11px; }
+.shell-main.fit .crew-body { gap: 6px; padding: 8px 12px; font-size: 13px; }
+.shell-main.fit .crew-body .meter.fat { height: 10px; margin: 3px 0 0; }
+.crew-rates { display: flex; align-items: center; gap: 10px; }
+.crew-rates .lbl { margin: 0; white-space: nowrap; }
+.crew-rates .rate-bars { flex: 1; height: 34px; gap: 4px; }
+.crew-rates .rate-bars small { font-size: 10px; }
+.shell-main.fit .crew-traits { margin-top: 0; gap: 2px 16px; }
+.shell-main.fit .crew-spec { margin-top: 0; padding: 3px 8px; font-size: 12px; }
+.shell-main.fit .crew-spec button { min-height: 0; padding: 3px 10px; }
+.shell-main.fit .crew-hire .crew-body h3 { margin: 0; font-size: 16px; }
+.shell-main.fit .hire-list { gap: 2px; font-size: 12px; }
+.shell-main.fit .hire-btn { min-height: 0; padding: 6px 14px; margin-top: auto; align-self: flex-start; }
+.shell-main.fit .ladder { padding: 6px 12px; }
+.shell-main.fit .rung > span { width: 28px; height: 28px; }
+.shell-main.fit .crew-hire .crew-stage > b { font-size: 15px; }
+.shell-main.fit .crew-hire .crew-body { gap: 4px; }
+/* Mejoras compacta */
+.shell-main.fit .up-tabs { margin: 0; gap: 8px; }
+.shell-main.fit .up-tab { flex-direction: row; align-items: baseline; gap: 8px; padding: 5px 14px; border-radius: 12px; }
+.shell-main.fit .up-tab b { font-size: 17px; } .shell-main.fit .up-tab small { font-size: 11px; }
+.shell-main.fit .up-grid { gap: 10px; }
+.shell-main.fit .up-card { grid-template-columns: 84px minmax(0, 1fr); border-radius: 16px; box-shadow: 0 4px 0 var(--azul-osc); }
+.shell-main.fit .up-art { gap: 2px; } .shell-main.fit .up-art .up3d { width: 70px; height: auto; } .shell-main.fit .up-art b { font-size: 13px; }
+.shell-main.fit .up-body { padding: 6px 10px 8px; gap: 4px; }
+.shell-main.fit .up-body h3 { font-size: 15px; line-height: 1.05; }
+.shell-main.fit .up-body p { font-size: 11px; line-height: 1.25; }
+.shell-main.fit .up-body .pips span { height: 7px; }
+.shell-main.fit .up-eff { padding: 2px 8px; font-size: 11px; border-radius: 9px; } .shell-main.fit .up-eff small { font-size: 10px; }
+.shell-main.fit .up-body button { min-height: 0; padding: 4px 8px; font-size: 13px; }
+.shell-main.fit .tr-wrap .tr-grid { gap: 10px; }
+.shell-main.fit .tr-card { grid-template-columns: 112px minmax(0, 1fr); border-radius: 16px; box-shadow: 0 4px 0 var(--azul-osc); }
+.shell-main.fit .tr-who img.tr-face { width: 84px; height: auto; }
+.shell-main.fit .tr-row { grid-template-columns: 34px minmax(0, 1fr) 96px; gap: 8px; padding: 5px 10px; }
+.shell-main.fit .tr-ico svg { width: 30px; height: 30px; }
+.shell-main.fit .tr-info small.muted { font-size: 11px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell-main.fit .tr-row button { min-height: 0; padding: 3px 6px; }
+.shell-main.fit .tr-wrap .tr-team, .shell-main.fit .tr-teamcell .tr-team { margin: 8px 0 6px; font-size: 16px; }
+.shell-main.fit .up-card { min-height: 0; grid-template-columns: 96px minmax(0, 1fr); }
+.shell-main.fit .up-art .up3d { width: 84px; }
+.shell-main.fit .up-body p { font-size: 12px; }
+.shell-main.fit .up-grid.up-fonda { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.shell-main.fit .up-fonda .up-card { grid-template-columns: 78px minmax(0, 1fr); }
+.shell-main.fit .up-fonda .up-art .up3d { width: 68px; }
+.shell-main.fit .tr-row { padding: 3px 10px; }
+.shell-main.fit .tr-wrap .tr-team { margin: 4px 0; }
+.shell-main.fit .tr-wrap > .up-grid .up-card { max-width: 520px; }
+.shell-main.fit .tr-line { flex-wrap: nowrap; } .shell-main.fit .tr-info .pips span { width: 14px; height: 8px; }
+.shell-main.fit .tr-info { gap: 1px; } .shell-main.fit .tr-buy { min-height: 0; padding: 4px 6px; } .shell-main.fit .tr-ico { width: 34px; height: 34px; }
+/* Fonda: 5 × 2 tarjetas verticales */
+.shell-main.fit .up-grid.up-fonda { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.shell-main.fit .up-fonda .up-card { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+.shell-main.fit .up-fonda .up-art { flex-direction: row; justify-content: space-between; padding: 4px 10px; border-right: 0; border-bottom: 3px solid var(--azul-osc); }
+.shell-main.fit .up-fonda .up-art .up3d { width: auto; height: 58px; max-width: 90px; }
+.shell-main.fit .tr-line { flex-wrap: wrap; row-gap: 0; } .shell-main.fit .tr-eff { font-size: 11px; }
+/* Capacitación de la cuadrilla: una franja baja bajo los cocineros */
+.shell-main.fit .tr-wrap > .up-grid { grid-template-columns: 1fr; }
+.shell-main.fit .tr-wrap > .up-grid .up-card { max-width: none; grid-template-columns: 70px minmax(0, 1fr); }
+.shell-main.fit .tr-wrap > .up-grid .up-art .up3d { width: 54px; }
+.shell-main.fit .tr-wrap > .up-grid .up-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 190px; grid-template-rows: auto auto; gap: 2px 14px; align-items: center; }
+.shell-main.fit .tr-wrap > .up-grid .up-body > h3 { grid-column: 1; grid-row: 1; }
+.shell-main.fit .tr-wrap > .up-grid .up-body > p { grid-column: 1; grid-row: 2; }
+.shell-main.fit .tr-wrap > .up-grid .up-body > .pips { grid-column: 2; grid-row: 1; }
+.shell-main.fit .tr-wrap > .up-grid .up-body > .up-eff { grid-column: 2; grid-row: 2; }
+.shell-main.fit .tr-wrap > .up-grid .up-body > .grow { display: none; }
+.shell-main.fit .tr-wrap > .up-grid .up-body > button { grid-column: 3; grid-row: 1 / 3; }
+/* Cuadrilla: un poco menos de alto */
+.shell-main.fit .crew-hire .crew-stage .crew-3d { height: 100px; }
+.shell-main.fit .crew-rates .rate-bars { height: 28px; }
+.shell-main.fit .tr-wrap .tr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shell-main.fit .tr-info b { font-size: 14px; }
+/* Inventario compacto */
+.shell-main.fit .res-row { margin-top: 4px; font-size: 13px; }
+.shell-main.fit .res-row .meter { height: 10px; margin: 2px 0 0; }
+.shell-main.fit .switch-card small { font-size: 12px; line-height: 1.25; }
+.shell-main.fit .stats3 .panel, .shell-main.fit .stats3 > * { padding-top: 8px; padding-bottom: 8px; }
+/* Mi chef compacto: muestrario en una fila de cinco, colores en dos columnas */
+.shell-main.fit .ward-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.shell-main.fit .ward-card .ward-btn { padding: 5px 4px; font-size: 11px; }
+.shell-main.fit .look-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-content: start; }
+.shell-main.fit .look-panel > .look-stage, .shell-main.fit .look-panel > .look-name { grid-column: 1 / -1; }
+.shell-main.fit .look-row { gap: 3px; } .shell-main.fit .look-sw { flex-wrap: wrap; gap: 4px; }
+.shell-main.fit .look-sw .sw { width: 26px; height: 26px; min-height: 0; padding: 0; }
+.shell-main.fit .look-stage .look3d { width: 240px; height: 290px; }
+/* Cartas compactas: platillo a la izquierda, nombre a la derecha */
+.shell-main.fit .dish-grid { gap: 12px; }
+.shell-main.fit .dish-top { flex-direction: row; gap: 10px; padding: 8px 12px; justify-content: flex-start; }
+.shell-main.fit .dish-top > svg, .shell-main.fit .dish-top > img { width: 96px !important; height: auto; flex: none; }
+.shell-main.fit .dish-top h2 { text-align: left; font-size: 18px; line-height: 1.05; margin: 22px 0 0; }
+.shell-main.fit .dish-top .sem { left: auto; right: 10px; top: 8px; }
+.shell-main.fit .dish-body { padding: 8px 10px 10px; gap: 7px; }
+.shell-main.fit .dish-body .dish-ings { display: flex; flex-wrap: wrap; gap: 4px; }
+.shell-main.fit .dish-body .ing-chip { font-size: 12px; padding: 1px 8px 1px 1px; }
+.shell-main.fit .dish-body .ing-chip .ing-ico { width: 24px !important; height: 24px !important; }
+.shell-main.fit .dish-body .goal-meter + small, .shell-main.fit .dish-body small.goal-note { display: none; }
+.shell-main.fit .yest b { font-size: 16px; } .shell-main.fit .yest > div { padding: 2px 0; }
+.shell-main.fit .dec-grid { gap: 8px; } .shell-main.fit .dec-card .dec-img { height: 62px; } .shell-main.fit .dec-buy { padding: 4px 8px; }

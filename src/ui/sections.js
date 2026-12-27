@@ -120,11 +120,11 @@ export function abasto(app) {
     : worst && worst[1] < 0.3 ? cookTip(beto, `Jefe, el ${INGREDIENTS[worst[0]].n.toLowerCase()} casi se acaba. Si urge, pídelo directo.`, true)
       : cookTip(lupe, `Estamos cubiertos para los próximos ${horizon} días. ¡Así da gusto!`);
 
-  return h('div.sec', {},
+  return h('div.sec.sec-abasto', {},
     secHead('abasto', 'Negocio', 'Abastecimiento', chip(`Cobertura: próximos ${horizon} días`, 'line')),
     h('div.sec-grid.side-300', {},
-      h('div.col', {}, choices, h('div.ing-grid', {}, tiles)),
-      h('aside.col', {}, cart, tip, h('div.grow'),
+      h('div.col', {}, h('div.ing-grid', {}, tiles)),
+      h('aside.col', {}, choices, cart, tip, h('div.grow'),
         h('button.big-go.naranja', { disabled: !cartItems.length || atService, onclick: () => { try { E.checkoutCentral(s); app.refresh(); } catch (e) { errModal(e); } } },
           h('span.big-label', {}, h('b', {}, 'IR A LA CENTRAL'), h('small', {}, 'Consume el día · el chef se ausenta'))))));
 }
@@ -318,13 +318,12 @@ export function cuadrilla(app) {
         h('b', {}, b.name), h('small', { style: { color: b.color } }, RANKS[b.tier]),
         h('button.crew-edit', { onclick: () => cookEditor(app, b) }, '✎ Personalizar')),
       h('div.crew-body', {},
-        h('div', {}, h('div.row-between', {}, h('span', {}, 'Experiencia'), h('b', {}, hi ? `${b.xp} / ${hi} XP` : `${b.xp} XP · máximo`)),
-          meter(hi ? (b.xp - lo) / (hi - lo) : 1, b.color, 'fat'),
-          h('small.muted', {}, hi ? `Siguiente rango: ${RANKS[b.tier + 1]}` : 'Ya es Chef: el rango más alto')),
-        h('div', {}, h('small.lbl', {}, `Tus calificaciones (últimos ${last6.length || 0} servicios)`),
-          last6.length ? h('div.rate-bars', {}, last6.map((r) => h('div', {}, h('small', {}, r), h('i', { style: { height: `${r * 6}px`, background: b.color } }))))
-            : h('p.muted', {}, 'Todavía no la calificas. Hazlo al cerrar el servicio del día 30.')),
-        h('div', {}, h('small.lbl', {}, 'Características'),
+        h('div', {}, h('div.row-between', {}, h('span', {}, 'Experiencia'), h('b', {}, hi ? `${b.xp} / ${hi} XP · sigue ${RANKS[b.tier + 1]}` : `${b.xp} XP · rango máximo`)),
+          meter(hi ? (b.xp - lo) / (hi - lo) : 1, b.color, 'fat')),
+        h('div.crew-rates', {}, h('small.lbl', {}, last6.length ? `Tus calificaciones (últimos ${last6.length})` : 'Tus calificaciones'),
+          last6.length ? h('div.rate-bars', {}, last6.map((r) => h('div', {}, h('small', {}, r), h('i', { style: { height: `${r * 3}px`, background: b.color } }))))
+            : h('small.muted', {}, 'Aún no la calificas: hazlo al cerrar el día 30.')),
+        h('div', {},
           h('div.crew-traits', {}, Object.entries(TRAINING).map(([k, t]) => h('div.crew-trait', {}, h('span', {}, t.n),
             h('div.pips', {}, Array.from({ length: t.max }, (_, i) => h(`span${i < trainLevel(b, k) ? '.on' : ''}`, { style: i < trainLevel(b, k) ? { background: b.color } : {} })))))),
           h('div.crew-spec', {}, b.spec
@@ -343,9 +342,9 @@ export function cuadrilla(app) {
       h('div.crew-body', {},
         h('h3', {}, next ? 'Contrata a un cocinero más' : 'Un puesto más en la cocina'),
         h('ul.hire-list', {},
-          h('li', {}, 'Más manos en la cocina: se sirven más platillos y se van menos clientes.'),
-          h('li', {}, 'Llega de Novato; lo entrenas en Mejoras y sube con tus calificaciones.'),
-          h('li', {}, `Sueldo: ${money(E.SALARY)} al mes, como los demás.`)),
+          h('li', {}, 'Más manos: se sirven más platillos y se van menos clientes.'),
+          h('li', {}, 'Llega de Novato y sube con tus calificaciones.'),
+          h('li', {}, `Sueldo: ${money(E.SALARY)} al mes.`)),
         h('button.chunky.verde.hire-btn', { disabled: !next || short, onclick: () => {
           try { const nb = E.hireCook(s); app.refresh(); setTimeout(() => cookEditor(app, nb), 120); } catch (e) { errModal(e); }
         } }, next ? `Contratar · ${money(cost)}` : `${money(cost)}`),

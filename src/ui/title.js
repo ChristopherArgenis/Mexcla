@@ -1,5 +1,6 @@
 // Menú de inicio en papel recortado: papel picado, logo de letras recortadas y la fonda con su gente.
 import { h, modal } from './dom.js';
+import { uiScale } from './stage.js';
 import { picado, star, sun } from './intro.js';
 import { chefSvg, crewSvg } from './chefArt.js';
 import { MAX_PROFILES } from '../core/session.js';
@@ -226,8 +227,10 @@ function placeDemo(el, sign) {
     const col = el.querySelector('.tt-left')?.getBoundingClientRect();
     if (!col) return;
     // Medidas de acomodo (sin la animación de entrada): esquina del letrero contra la columna.
-    const top = el.getBoundingClientRect().top + sign.offsetTop + sign.offsetHeight * (1 - (parseFloat(getComputedStyle(sign).scale) || 1));
-    if (sign.offsetLeft < col.right && top < col.bottom) sign.style.left = `${Math.round(col.right - el.getBoundingClientRect().left + 24)}px`;
+    // Los rectángulos vienen en píxeles de pantalla y offset* en píxeles del escenario (escalado).
+    const S = uiScale(), box = el.getBoundingClientRect();
+    const top = box.top + (sign.offsetTop + sign.offsetHeight * (1 - (parseFloat(getComputedStyle(sign).scale) || 1))) * S;
+    if (box.left + sign.offsetLeft * S < col.right && top < col.bottom) sign.style.left = `${Math.round((col.right - box.left) / S + 24)}px`;
   };
   requestAnimationFrame(place);
   addEventListener('resize', place);

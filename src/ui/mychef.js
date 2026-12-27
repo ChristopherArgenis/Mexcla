@@ -52,7 +52,7 @@ export function miChef(app) {
       h('div.ward-grid', {}, OUTFITS.filter((o) => o.group === wardTab).map(card)));
   };
   const preview = h('section.panel.look-panel', {},
-    h('div.look-stage', {}, chefStage(look), h('small.look-hint', {}, '↔ Arrastra para girarlo')),
+    h('div.look-stage', {}, chefStage(look, 240, 290), h('small.look-hint', {}, '↔ Arrastra para girarlo')),
     h('div.look-name', {}, h('b', {}, OUTFIT_BY_ID[look.outfit].n), h('small.muted', {}, 'Así sales a la cocina')),
     swatches('Tono de piel', SKINS, SKIN_NAMES, 'skin'),
     swatches('Cabello', HAIRS, HAIR_NAMES, 'hair'));
