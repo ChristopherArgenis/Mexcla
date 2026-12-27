@@ -10,6 +10,8 @@ import { icon } from './icons.js';
 import { miChef } from './mychef.js';
 import { perfil } from './profile.js';
 import { abasto, inventario, cartas, cuadrilla, red, analitica, secHead, chip } from './sections.js';
+import { decoracion } from './decorShop.js';
+import { DECOR_STYLES, ensureDecor } from '../core/decor.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
@@ -22,11 +24,12 @@ export function officeScreen(app, params) {
   const s = app.state;
   if (!s.active) { setTimeout(() => app.go('map')); return h('div'); }
   const tab = params.tab || 'operacion';
+  document.body.classList.remove('hub-photo');
   // Versión B: Operación es la fonda por dentro, a pantalla completa (sin menú lateral).
   if (tab === 'operacion') return h('div.shell.hubshell', {}, h('div.shell-main', {}, hud(app), hubView(app)));
   setHubBack(tab);
   const fx = takeEnterFx();
-  const body = { operacion, abasto, inventario, cartas, mejoras, cuadrilla, chef: miChef, red, analitica, perfil }[tab](app, params);
+  const body = { operacion, abasto, inventario, cartas, mejoras, cuadrilla, decoracion, chef: miChef, red, analitica, perfil }[tab](app, params);
   const el = h('div.shell', {},
     sidebar(app, tab),
     h('div.shell-main.fit', {},
@@ -71,7 +74,7 @@ function hubView(app) {
   const missing = Object.keys(E.UPGRADES).filter((k) => !E.upLevel(a, k)).length;
   const cart = Object.values(a.cart || {}).filter(Boolean).length;
   const mapSvg = networkMapSvg(s.branches).replace(/class="st net/g, 'stroke="#0d1a40" stroke-width="1.4" class="st net').replace(/class="star-pin"/g, 'fill="#fff" stroke="#0d1a40" stroke-width="3" class="star-pin"').replace(/class="star"/g, 'fill="#e4007c" class="star"');
-  const go = (id) => (id === 'mapa' ? app.go('map') : app.go('office', id === 'mejoras' ? { tab: 'mejoras', sub: 'fonda' } : { tab: id }));
+  const go = (id) => (id === 'evento' ? eventModal(app) : id === 'mapa' ? app.go('map') : app.go('office', id === 'mejoras' ? { tab: 'mejoras', sub: 'fonda' } : { tab: id }));
   let going = false;
   const advance = () => {
     if (going) return; going = true;
@@ -81,6 +84,7 @@ function hubView(app) {
   const stage = hubStage({
     month: a.month, day: a.day, monthName: MONTHS[a.month - 1], dayNote: kind ? '¡Hoy hay servicio!' : `Servicio en ${E.nextServiceDay(s) - a.day} días`,
     open: !a.serviceDone, upgrades: ups, ings, dishes: reg.dishes.map((d) => d.n), cash: money(sum.ventas + sum.servicio + sum.propinas),
+    decor: { ...ensureDecor(s).placed }, event: a.event, style: { sillas: DECOR_STYLES.sillas.options[s.decor.style.sillas]?.colors, rockola: DECOR_STYLES.rockola.options[s.decor.style.rockola]?.color },
     crew: s.crew.slice(0, 4).map((b) => ({ outfit: 'chef', apron: b?.color || '#e4007c', ...crewLook(b) })), chef: s.look, mapSvg,
     pins: [
       { id: 'inventario', icon: iconHtml('inventario', 22, 'ico'), label: 'Bodega', sub: `Alcanza ${cover >= 99 ? '99+' : cover} días`, tone: cover < 4 ? 'bad' : '' },
@@ -90,6 +94,7 @@ function hubView(app) {
       { id: 'cartas', icon: iconHtml('cartas', 22, 'ico'), label: 'Cartas', sub: `${reg.dishes.length} platillos hoy` },
       { id: 'analitica', icon: iconHtml('analitica', 22, 'ico'), label: 'Caja', sub: `Ventas ${money(sum.ventas + sum.servicio + sum.propinas)}` },
       { id: 'red', icon: iconHtml('red', 22, 'ico'), label: 'Sucursales', sub: `${s.branches.length} fonda${s.branches.length === 1 ? '' : 's'}` },
+      { id: 'decoracion', icon: iconHtml('decoracion', 22, 'ico'), label: 'Decoración', sub: `${Object.keys(s.decor.placed).length}/6 adornos puestos` },
       { id: 'chef', icon: iconHtml('chef', 22, 'ico'), label: 'Mi chef', sub: 'Tu traje y tu cara' },
       { id: 'perfil', icon: iconHtml('perfil', 22, 'ico'), label: 'Mi perfil', sub: 'Trofeos y récords' },
       { id: 'mapa', icon: iconHtml('mapa', 22, 'ico'), label: 'Mapa de México', sub: 'Rutas y nuevas plazas' },
@@ -100,7 +105,39 @@ function hubView(app) {
     [['Ventas', money(sum.ventas + sum.servicio + sum.propinas)], ['Platillos', `${sum.vendidos} · ${sum.perdidos} perdidos`], ['Merma', money(sum.merma)], ['Utilidad', money(sum.operativa)]].map(([k, v]) => h('div', {}, h('small', {}, k), h('b', {}, v))));
   const title = h('div.hub3-title', {}, h('small', {}, `${reg.n} · ${MONTHS[a.month - 1]} día ${a.day}`), h('b', {}, 'Fonda Mexcla'));
   const btn = bigButton(app, kind, advance);
-  return h('div.hub3-wrap', {}, stage, title, kpis, h('div.hub3-go', {}, btn), h('button.hub3-menu', { onclick: () => app.go('title') }, '☰ Menú'));
+  return h('div.hub3-wrap', {}, stage, title, eventCard(app), kpis, h('div.hub3-go', {}, btn), h('button.hub3-menu', { onclick: () => app.go('title') }, '☰ Menú'));
+}
+
+// ───────── Eventos sorpresa: aviso en el lobby ─────────
+function eventSub(s) {
+  const e = s.active.event;
+  if (e.kind === 'turistas') return `${Math.max(0, e.until - s.active.day)} días más de turistas`;
+  return e.forDay === s.active.day ? '¡Es hoy!' : `Día ${e.forDay}`;
+}
+function eventCard(app) {
+  const s = app.state, e = s.active.event;
+  if (!e || !['offer', 'active'].includes(e.status)) return null;
+  const ev = E.EVENTS[e.kind];
+  if (e.status === 'active') return h('button.hub3-event.active', { onclick: () => eventModal(app) }, h('b', {}, `★ ${ev.n}`), h('small', {}, eventSub(s)));
+  const left = 3 - (s.active.day - e.offeredDay);
+  return h('div.hub3-event.offer', {},
+    h('b', {}, ev.short), h('small', {}, `${ev.text} Te quedan ${left} día${left === 1 ? '' : 's'} para decidir.`),
+    h('div.row', {}, h('button.small.verde', { onclick: () => eventModal(app) }, 'Ver propuesta')));
+}
+function eventModal(app) {
+  const s = app.state, e = s.active.event;
+  if (!e) return;
+  const ev = E.EVENTS[e.kind];
+  const extra = e.kind === 'boda' ? `Anticipo: ${money(E.eventDeposit(s))}.` : e.kind === 'turistas' ? `Comisión del guía: ${money(E.guideFee(s))}.` : '';
+  modal((close) => h('div.ev-modal', {},
+    h('span.ev-tag', {}, e.status === 'offer' ? 'Evento sorpresa' : 'Evento en curso'),
+    h('h2', {}, ev.n), h('p', {}, ev.text),
+    h('div.ev-two', {}, h('div.good', {}, h('small', {}, 'Lo que ganas'), h('b', {}, ev.reward), extra ? h('span', {}, extra) : null), h('div.bad', {}, h('small', {}, 'El reto'), h('b', {}, ev.risk))),
+    e.status === 'offer'
+      ? h('div.row', {},
+        h('button.chunky.verde', { onclick: () => { try { E.acceptEvent(s); close(); app.refresh(); } catch (err) { close(); modal((c2) => h('div', {}, h('p', {}, err.message), h('button', { onclick: c2 }, 'Entendido'))); } } }, ev.accept),
+        h('button.sec', { onclick: () => { E.declineEvent(s); close(); app.refresh(); } }, 'No, gracias'))
+      : h('div.row', {}, h('p.muted', {}, eventSub(s)), h('button', { onclick: close }, 'Listo'))));
 }
 
 // ───────────────────────── Operación ─────────────────────────

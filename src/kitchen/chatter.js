@@ -80,6 +80,23 @@ const LINES = {
   lastHour: ['¡Última hora! Ya casi la libramos.', '¡Un empujón más y cerramos!'],
 };
 
+// Frases según el modo de ser de cada cocinero.
+const PERS_LINES = {
+  alegre: ['¡Qué bonito día para cocinar!', '¡Ánimo, equipo, que esto vuela!', '¿Quién quiere oír un chiste? … ¡después del turno!', 'Cocinar con ustedes es lo mejor.'],
+  tranquilo: ['Con calma, que todo sale.', 'Un plato a la vez, sin prisa pero sin pausa.', 'Respira, que el mole no se va a ir.', 'Tranquilos, ya hemos sacado servicios peores.'],
+  nervioso: ['¿Y si se nos acumulan? … no, no, todo bien.', '¡Ay, cuántas comandas! Respiro… sigo.', '¿Lo hice bien, chef? ¿Sí, verdad?', 'Ya me tiemblan las manos… de emoción.'],
+  perfeccionista: ['Ese corte no quedó parejo… lo repito.', 'Dos gramos más de sal. Ahí está.', 'Un plato bien emplatado vale el doble.', 'Si se hace, se hace bien.'],
+  acelerado: ['¡Voy, voy, voy!', '¡Ya llegué! … ¿a qué venía?', '¡Más rápido que el camión de las tortillas!', '¡Abran paso, que llevo prisa!'],
+};
+const GUSTO_LINES = {
+  moler: ['El molcajete es mi lugar feliz.', 'Nada como el ruido de la piedra moliendo chile.', '¡Déjenme moler a mí, que me encanta!'],
+  cortar: ['¡Pásenme la cebolla, yo la pico!', 'Picar es como bailar, pero con cuchillo.', 'Mi tabla y yo somos inseparables.'],
+  caminar: ['¡Yo llevo eso, me gusta ir y venir!', 'Diez mil pasos antes de la comida.', 'La cocina es mi pista de carreras.'],
+  comal: ['Yo cuido el comal, que no se queme nada.', 'Ese doradito perfecto es mi especialidad.', 'El comal me habla: dice "ya voltéame".'],
+};
+const LOVE_LINES = ['¡Me tocó lo que más me gusta!', 'Esto es lo mío, chef.', 'Para esto nací.'];
+const TIRED_LINES = ['Uf… hoy ando cansadito.', 'Chef, ¿un cafecito? Ando sin pilas.', 'Necesito una siesta… después del turno.'];
+
 // Azar propio para no mover el de la simulación.
 function makeRng(seed) {
   let s = seed >>> 0 || 1;
@@ -207,11 +224,22 @@ export class Chatter {
     if (this.next <= 0 && this.gap <= 0) {
       this.next = 14 + this.rnd() * 14;
       if (busy >= 4) return;
-      if (this.bots.length >= 2 && this.rnd() < 0.7) {
+      const me = this.pick(this.bots);
+      const def = me?.def || {};
+      if (this.rnd() < 0.4 && (PERS_LINES[def.pers] || (def.mood != null && def.mood < 40))) {
+        // Algo que sólo diría ese cocinero: su modo de ser, lo que le gusta o su cansancio.
+        const love = def.gusto && def.spec && { moler: 'molcajete', cortar: 'cuchillo', caminar: 'pies', comal: 'cuidado' }[def.gusto] === def.spec;
+        const pool = def.mood != null && def.mood < 40 ? TIRED_LINES
+          : this.rnd() < 0.45 && GUSTO_LINES[def.gusto] ? (love && this.rnd() < 0.4 ? LOVE_LINES : GUSTO_LINES[def.gusto]) : PERS_LINES[def.pers];
+        this.say(me, this.pick(pool));
+        this.gap = 4;
+      } else if (this.bots.length >= 2 && this.rnd() < 0.7) {
         const fresh = PAIRS.filter((_, i) => !this.used.has(`p${i}`));
         const i = PAIRS.indexOf(this.pick(fresh.length ? fresh : PAIRS));
         this.used.add(`p${i}`);
-        const [a, b] = this.rnd() < 0.5 ? [this.bots[0], this.bots[1]] : [this.bots[1], this.bots[0]];
+        const ai = Math.floor(this.rnd() * this.bots.length);
+        const bi = (ai + 1 + Math.floor(this.rnd() * (this.bots.length - 1))) % this.bots.length;
+        const [a, b] = [this.bots[ai], this.bots[bi]];
         this.say(a, this.fill(PAIRS[i][0], a, b));
         this.queue.push({ agent: b, text: this.fill(PAIRS[i][1], a, b), t: 2.6 }); // {a} sigue siendo quien empezó
         this.gap = 6;

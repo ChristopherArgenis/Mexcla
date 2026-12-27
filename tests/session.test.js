@@ -40,7 +40,8 @@ test('cuadrilla: nombre, color y especialidad se eligen de listas y no se repite
   assert.equal(crew[0].name, CREW_NAMES[4]);
   assert.deepEqual(crew[0].look, { skin: 'clara', hair: 'canoso' });
   assert.equal(specBonus(crew[0], 'cortar'), 1.25);
-  assert.equal(specBonus(crew[0], 'moler'), 1);
+  assert.equal(specBonus(crew[0], 'moler'), 1.1); // a Lupita le gusta moler: +10% aunque no sea su especialidad
+  assert.equal(specBonus(crew[0], 'asar'), 1);
   const base = trainedTier(crew[1]).walk;
   customizeCook(crew, 'b2', { spec: 'pies' });
   assert.ok(trainedTier(crew[1]).walk > base);

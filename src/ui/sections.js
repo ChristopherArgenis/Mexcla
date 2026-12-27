@@ -11,16 +11,16 @@ import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
 import { MONTHS, regionIngredients, REGION_BY_ID } from '../data/regions.js';
-import { TIER_XP, RANKS, TRAINING, trainLevel, SPECIALTIES, CREW_NAMES, CREW_COLORS, CREW_SKINS, CREW_HAIRS, customizeCook, CREW_MAX, HIRE_COSTS } from '../core/crew.js';
+import { TIER_XP, RANKS, TRAINING, trainLevel, SPECIALTIES, CREW_NAMES, CREW_COLORS, CREW_SKINS, CREW_HAIRS, customizeCook, CREW_MAX, HIRE_COSTS, PERSONALITIES, GUSTOS, moodOf, MOOD_LABEL, loves } from '../core/crew.js';
 import { SKINS, HAIRS } from '../data/outfits.js';
 
-const ICON_KEY = { abasto: 'abasto', inventario: 'inventario', cartas: 'cartas', mejoras: 'mejoras', cuadrilla: 'cuadrilla', chef: 'chef', red: 'red', analitica: 'analitica', perfil: 'perfil' };
+const ICON_KEY = { abasto: 'abasto', inventario: 'inventario', cartas: 'cartas', mejoras: 'mejoras', cuadrilla: 'cuadrilla', decoracion: 'decoracion', chef: 'chef', red: 'red', analitica: 'analitica', perfil: 'perfil' };
 
 // ───────── Piezas comunes ─────────
 // Encabezado de sección: una foto del rincón de la fonda de donde sale (tomada en el lobby), con su color.
 const HERO = {
   abasto: ['#1fb5c9', 'proveedor'], inventario: ['#2fa84f', 'refri'], cartas: ['#f28c28', 'letrero'], mejoras: ['#e4007c', 'estufa'],
-  cuadrilla: ['#1d6fb8', 'capacitacion'], chef: ['#9b5de5', 'cuchillos'], red: ['#d62839', 'letrero'], analitica: ['#c99a1e', 'servicio'], perfil: ['#f2a900', 'rockola'],
+  cuadrilla: ['#1d6fb8', 'capacitacion'], decoracion: ['#2fa84f', 'rockola'], chef: ['#9b5de5', 'cuchillos'], red: ['#d62839', 'letrero'], analitica: ['#c99a1e', 'servicio'], perfil: ['#f2a900', 'rockola'],
 };
 export function secHead(tab, group, title, ...right) {
   const [col, prop] = HERO[tab] || ['#e4007c', 'servicio'];
@@ -271,8 +271,9 @@ function cookEditor(app, b) {
             h('div', {}, h('small.lbl', {}, 'Mandil'), h('div.ced-sw', {}, CREW_COLORS.map((c) => chip('', draft.color === c, other.some((o) => o.color === c), () => { draft.color = c; }, { background: c })))),
             h('div', {}, h('small.lbl', {}, 'Piel'), h('div.ced-sw', {}, CREW_SKINS.map((k) => chip('', draft.skin === k, false, () => { draft.skin = k; }, { background: SKINS[k][0] })))),
             h('div', {}, h('small.lbl', {}, 'Cabello'), h('div.ced-sw', {}, CREW_HAIRS.map((k) => chip('', draft.hair === k, false, () => { draft.hair = k; }, { background: HAIRS[k] }))))),
-          h('small.lbl', {}, 'Especialidad'),
-          h('div.ced-specs', {}, Object.entries(SPECIALTIES).map(([k, sp]) => h(`button.ced-spec${draft.spec === k ? '.on' : ''}`, { style: { '--c': draft.color }, onclick: () => { draft.spec = draft.spec === k ? null : k; paint(); } },
+          h('small.lbl', {}, 'Especialidad', GUSTOS[b.gusto] ? h('span.ced-gusto', {}, ` · a ${draft.name} le gusta ${GUSTOS[b.gusto].n.toLowerCase()}: si su especialidad coincide, le encanta y rinde extra`) : null),
+          h('div.ced-specs', {}, Object.entries(SPECIALTIES).map(([k, sp]) => h(`button.ced-spec${draft.spec === k ? '.on' : ''}${GUSTOS[b.gusto]?.spec === k ? '.fav' : ''}`, { style: { '--c': draft.color }, onclick: () => { draft.spec = draft.spec === k ? null : k; paint(); } },
+            GUSTOS[b.gusto]?.spec === k ? h('i.fav-tag', {}, '♥ Le encanta') : null,
             h('b', {}, sp.n), h('small', {}, sp.desc)))),
           h('div.row', {},
             h('button.verde', { onclick: () => {
@@ -292,6 +293,17 @@ function cookEditor(app, b) {
 
 // Lo que el jugador necesita saber de cada rango, en una línea.
 const TIER_NOTE = { 1: 'Todavía se tarda y a veces duda: échale la mano.', 2: 'Ya se sabe la cocina; se equivoca de vez en cuando.', 3: 'Rápido y seguro: casi no necesita ayuda.', 4: 'Chef: va solo y cubre a los demás.' };
+
+// Modo de ser, lo que le gusta y su ánimo: en una sola franja.
+function persRow(b) {
+  const P = PERSONALITIES[b.pers], G = GUSTOS[b.gusto], m = moodOf(b);
+  const tone = m >= 80 ? '#2fa84f' : m >= 55 ? '#7fb24a' : m >= 35 ? '#f28c28' : '#c8102e';
+  return h('div.crew-pers', { title: TIER_NOTE[b.tier] },
+    P ? h('span.pers-chip', { title: P.desc }, P.n) : null,
+    G ? h(`span.gusto-chip${loves(b) ? '.love' : ''}`, { title: `${G.desc}${loves(b) ? ' Además es su especialidad: rinde extra.' : ''}` }, `${loves(b) ? '♥' : '♡'} ${G.n}`) : null,
+    h('span.mood', { title: 'Sube con buenas calificaciones, días de descanso y adornos; baja con servicios pesados.' },
+      h('small', {}, `Ánimo: ${MOOD_LABEL(m)}`), h('i', {}, h('b', { style: { width: `${m}%`, background: tone } }))));
+}
 
 export function cuadrilla(app) {
   const s = app.state;
@@ -318,7 +330,7 @@ export function cuadrilla(app) {
           h('div.crew-spec', {}, b.spec
             ? [h('b', { style: { color: b.color } }, `★ ${SPECIALTIES[b.spec].n}`), h('small', {}, SPECIALTIES[b.spec].desc)]
             : [h('b', {}, 'Sin especialidad'), h('button.small.sec', { onclick: () => cookEditor(app, b) }, 'Elegir una')])),
-        h('p.muted.crew-note', {}, TIER_NOTE[b.tier])));
+        persRow(b)));
   });
   // Puestos por desbloquear: el siguiente se puede contratar; el otro espera su turno.
   for (let i = s.crew.length; i < CREW_MAX; i++) {

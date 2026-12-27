@@ -3,7 +3,8 @@
 import { INGREDIENTS } from '../data/ingredients.js';
 import { REGION_BY_ID, regionIngredients, MONTHS, FESTIVE } from '../data/regions.js';
 import { SUPPLIERS } from '../data/regions.js';
-import { createCrew, TRAINING, trainLevel, trainCost, ensureTraining, CREW_MAX, HIRE_COSTS, newCook } from './crew.js';
+import { createCrew, TRAINING, trainLevel, trainCost, ensureTraining, CREW_MAX, HIRE_COSTS, newCook, ensureCrew, moodOf, setMood, loves, PERSONALITIES } from './crew.js';
+import { DECOR, DECOR_STYLES, ensureDecor, addDecor, applyStyle, styleOwned, decorBonus } from './decor.js';
 import { defaultLook } from '../data/outfits.js';
 import { hash01, rand, clamp, round5, money } from './rng.js';
 
@@ -183,8 +184,8 @@ export function dailyDemand(state, di) {
   const repF = 0.8 + 0.3 * (a.rep / 100);
   const priceF = clamp((refPrice(dish) / a.prices[di]) ** 1.5, 0.3, 1.6);
   const base = baseDaily(region(state), dish);
-  const d = base * a.growth * repF * priceF * 1.03 ** upLevel(a, 'letrero');
-  return Math.min(d, base * 2); // techo operativo: nunca más del doble de la línea base
+  const d = base * a.growth * repF * priceF * 1.03 ** upLevel(a, 'letrero') * (1 + decorBonus(state, 'demanda')) * eventDemand(state);
+  return Math.min(d, base * 2 * eventDemand(state)); // techo operativo: nunca más del doble de la línea base
 }
 
 // Línea base: platillos baratos rotan más; plazas caras de operar tienen mercados proporcionalmente más grandes.
@@ -287,7 +288,123 @@ export function serviceName(state, kind = serviceToday(state)) {
 // Mesas del servicio: el domingo es más corto que el festivo.
 export function serviceOrders(state, kind = serviceToday(state)) {
   const n = expectedOrders(state);
-  return kind === 'domingo' ? clamp(Math.round(n * 0.5), 7, 11) : n;
+  const base = kind === 'domingo' ? clamp(Math.round(n * 0.5), 7, 11) : n;
+  return Math.round(base * eventOrders(state));
+}
+
+// ───────────────────────── Eventos sorpresa ─────────────────────────
+// Llegan de vez en cuando (a lo más uno al mes). Aceptarlos deja dinero o prestigio, pero presiona a la cocina.
+export const EVENTS = {
+  critico: { n: 'Crítico gastronómico', short: '¡Viene un crítico!', text: 'Un crítico de una revista de comida quiere probar tu fonda en el próximo servicio.',
+    reward: 'Si sirves 8 de cada 10 mesas o más: +10 de reputación.', risk: 'Si le fallas (menos de la mitad), la reputación baja 8.', accept: 'Recibirlo' },
+  boda: { n: 'Banquete de boda', short: '¡Quieren una boda!', text: 'Unos novios quieren celebrar su boda en tu fonda en el próximo servicio.',
+    reward: 'Te dejan un anticipo hoy mismo.', risk: 'Ese servicio llegan 40% más mesas: ten insumos de sobra.', accept: 'Aceptar la boda' },
+  turistas: { n: 'Camión de turistas', short: '¡Llegaron turistas!', text: 'Un camión de turistas se queda en el pueblo toda la semana.',
+    reward: '30% más clientes durante 7 días.', risk: 'Le pagas una comisión al guía y el inventario se acaba más rápido.', accept: 'Recibirlos' },
+};
+export const eventDeposit = (state) => Math.round((7000 * marketScale(region(state))) / 100) * 100;
+export const guideFee = (state) => Math.round((2500 * marketScale(region(state))) / 100) * 100;
+const ev = (state) => state.active?.event;
+export const eventActive = (state, kind) => ev(state)?.status === 'active' && (!kind || ev(state).kind === kind);
+function eventDemand(state) {
+  const e = ev(state);
+  return e?.status === 'active' && e.kind === 'turistas' && state.active.day < e.until ? 1.3 : 1;
+}
+function eventOrders(state) {
+  const e = ev(state), a = state.active;
+  if (e?.status !== 'active') return 1;
+  if (e.kind === 'boda' && a.day === e.forDay) return 1.4;
+  if (e.kind === 'turistas' && a.day < e.until) return 1.15;
+  return 1;
+}
+// Ofrece un evento (determinista por partida y día; no mueve el azar de la simulación).
+function maybeOfferEvent(state) {
+  const a = state.active;
+  if (a.event || a.day < 3 || a.day > 25 || serviceToday(state)) return;
+  if (hash01(state.seed, state.globalMonth, a.regionId, a.day, 'evento') > 0.09) return;
+  const kinds = Object.keys(EVENTS);
+  const kind = kinds[Math.floor(hash01(state.seed, state.globalMonth, a.day, 'tipo') * kinds.length)];
+  a.event = { kind, status: 'offer', offeredDay: a.day };
+  news(state, `${EVENTS[kind].short} Decide en el lobby antes de 3 días.`, 'good');
+}
+export function acceptEvent(state) {
+  const a = state.active, e = a.event;
+  if (!e || e.status !== 'offer') throw new Error('No hay ningún evento pendiente.');
+  if (e.kind === 'turistas') {
+    const fee = guideFee(state);
+    if (state.capital < fee) throw new Error(`Capital insuficiente: la comisión es de ${money(fee)}.`);
+    spend(state, 'inversion', fee);
+    Object.assign(e, { status: 'active', until: a.day + 7 });
+    news(state, `Recibiste a los turistas (comisión ${money(fee)}). Una semana con 30% más clientes.`, 'good');
+  } else {
+    Object.assign(e, { status: 'active', forDay: nextServiceDay(state) });
+    if (e.kind === 'boda') { const dep = eventDeposit(state); earn(state, 'servicio', dep); e.deposit = dep; news(state, `¡Boda confirmada para el día ${e.forDay}! Anticipo: ${money(dep)}.`, 'good'); }
+    else news(state, `El crítico vendrá al servicio del día ${e.forDay}. ¡A lucirse!`, 'good');
+  }
+}
+export function declineEvent(state) {
+  const e = state.active?.event;
+  if (!e || e.status !== 'offer') throw new Error('No hay ningún evento pendiente.');
+  e.status = 'declined';
+  news(state, `Dejaste pasar: ${EVENTS[e.kind].n.toLowerCase()}.`);
+}
+// Resultado del evento al cerrar el servicio al que venía.
+function resolveEvent(state, res) {
+  const a = state.active, e = a.event;
+  if (e?.status !== 'active' || e.forDay !== a.day || (e.kind !== 'critico' && e.kind !== 'boda')) return;
+  const ratio = res.served / Math.max(1, res.served + res.cancelled);
+  let d = 0, text;
+  if (e.kind === 'critico') {
+    d = ratio >= 0.8 ? 10 : ratio < 0.5 ? -8 : 2;
+    text = d > 2 ? '¡El crítico quedó encantado! Reseña de cinco estrellas.' : d < 0 ? 'El crítico se fue decepcionado. Mala reseña.' : 'El crítico dio una reseña tibia.';
+  } else {
+    d = ratio >= 0.7 ? 5 : -5;
+    text = d > 0 ? '¡La boda fue un éxito! Los invitados ya recomiendan la fonda.' : 'Los novios se quejaron del servicio.';
+  }
+  a.rep = clamp(a.rep + d, 0, 100);
+  Object.assign(e, { status: 'done', result: d });
+  news(state, `${text} Reputación ${d >= 0 ? '+' : ''}${d}.`, d >= 0 ? 'good' : 'bad');
+}
+
+// ───────────────────────── Decoración ─────────────────────────
+export function buyDecor(state, id) {
+  const it = DECOR[id];
+  if (!it) throw new Error('Ese adorno no existe.');
+  if (ensureDecor(state).owned.includes(id)) throw new Error('Ya tienes ese adorno.');
+  if (state.capital < it.cost) throw new Error(`Capital insuficiente: requieres ${money(it.cost)}.`);
+  spend(state, 'mejoras', it.cost);
+  const slot = addDecor(state, id);
+  news(state, `Compraste ${it.n} para la fonda.`, 'good');
+  return slot;
+}
+export function setDecorStyle(state, group, opt) {
+  const o = DECOR_STYLES[group]?.options[opt];
+  if (!o) throw new Error('Estilo no válido.');
+  if (!styleOwned(state, group, opt)) {
+    if (state.capital < o.cost) throw new Error(`Capital insuficiente: requieres ${money(o.cost)}.`);
+    if (o.cost) spend(state, 'mejoras', o.cost);
+    news(state, `Nuevo estilo de ${DECOR_STYLES[group].n.toLowerCase()}: ${o.n.toLowerCase()}.`, 'good');
+  }
+  applyStyle(state, group, opt);
+}
+
+// ───────────────────────── Ánimo de la cuadrilla ─────────────────────────
+// Descanso diario (más con adornos y compañeros alegres) y cansancio tras cada servicio.
+function restCrew(state) {
+  ensureCrew(state.crew);
+  const cheer = state.crew.reduce((t, b) => t + (PERSONALITIES[b.pers]?.cheer || 0), 0);
+  const plus = 2 + decorBonus(state, 'animo') + cheer * 0.5;
+  for (const b of state.crew) setMood(b, Math.max(moodOf(b), Math.min(90, moodOf(b) + plus))); // descansar nunca baja el ánimo
+}
+function tireCrew(state, res) {
+  ensureCrew(state.crew);
+  const n = Math.max(1, state.crew.length);
+  const load = (res.served + res.cancelled) / n; // mesas por cocinero
+  const ok = res.served / Math.max(1, res.served + res.cancelled);
+  for (const b of state.crew) {
+    const tired = Math.min(18, load * 1.6) * (PERSONALITIES[b.pers]?.calm ? 0.45 : 1);
+    setMood(b, moodOf(b) - tired + (ok >= 0.8 ? 6 : 0) + (loves(b) ? 2 : 0));
+  }
 }
 
 // ───────── Motor oculto de regresión logística (GDD §7.3) ─────────
@@ -470,6 +587,7 @@ export function startMonth(state) {
   a.serviceDone = false;
   a.sundays = {};
   a.monthLog = [];
+  a.event = null;
   const tut = isTutorial(state);
 
   if (tut) {
@@ -651,6 +769,13 @@ export function advanceDay(state, { away = false } = {}) {
     news(state, `Día ${day}: desabasto de ${[...missing].map((m) => INGREDIENTS[m].n).join(', ')}. ${lost} ventas perdidas.`, 'bad');
   }
   a.day += 1;
+  if (!sunday) restCrew(state);
+  // Eventos: la oferta caduca a los 3 días; los turistas se van al cumplir la semana.
+  if (a.event?.status === 'offer' && a.day - a.event.offeredDay >= 3) { a.event.status = 'missed'; news(state, `Se fue la oportunidad: ${EVENTS[a.event.kind].n.toLowerCase()}.`); }
+  if (a.event?.status === 'active' && a.event.kind === 'turistas' && a.day >= a.event.until) { a.event.status = 'done'; news(state, 'Los turistas se despidieron. ¡Volverán!', 'good'); }
+  maybeOfferEvent(state);
+  // Adornos que dan prestigio: un poquito de reputación cada día.
+  a.rep = clamp(a.rep + decorBonus(state, 'reputacion'), 0, 100);
   const kind = serviceToday(state);
   if (kind && isTutorial(state)) {
     // Fase asistida: bonificación para que cada servicio siempre sea jugable.
@@ -745,7 +870,8 @@ export function planOrders(state, kind = serviceToday(state) || 'festivo') {
 export function applyServiceResults(state, res, { replay = false } = {}) {
   const a = state.active;
   earn(state, 'servicio', res.revenue);
-  earn(state, 'propinas', res.tips);
+  const tipBonus = Math.round(res.tips * decorBonus(state, 'propinas'));
+  earn(state, 'propinas', res.tips + tipBonus);
   a.ledger.cogs += res.cogs;
   a.ledger.merma += res.mermaValue;
   const repW = res.kind === 'domingo' ? SUNDAY_REP : 1; // el domingo pesa menos en la reputación
@@ -754,6 +880,7 @@ export function applyServiceResults(state, res, { replay = false } = {}) {
     a.dishStats[o.di][o.ok ? 'served' : 'cancelled'] += 1;
     updateModel(state, o.di, o.ok ? 1 : 0, 1);
   }
+  if (!replay) { tireCrew(state, res); resolveEvent(state, res); }
   if (replay) {
     a.replayed[res.replayMonth] = true;
     news(state, `Repetición correctiva de ${MONTHS[res.replayMonth - 1]}: ${money(res.revenue + res.tips)} de ingreso.`);

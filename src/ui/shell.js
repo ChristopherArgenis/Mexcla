@@ -10,7 +10,7 @@ import { hubShot } from './office3d.js';
 
 export const SECTIONS = [
   { group: 'Negocio', items: [['abasto', 'Abastecimiento'], ['inventario', 'Inventario']] },
-  { group: 'Cocina', items: [['cartas', 'Cartas'], ['mejoras', 'Mejoras'], ['cuadrilla', 'Cuadrilla'], ['chef', 'Mi chef']] },
+  { group: 'Cocina', items: [['cartas', 'Cartas'], ['mejoras', 'Mejoras'], ['cuadrilla', 'Cuadrilla'], ['decoracion', 'Decoración'], ['chef', 'Mi chef']] },
   { group: 'Expansión', items: [['red', 'Sucursales'], ['analitica', 'Analítica']] },
   { group: 'Tú', items: [['perfil', 'Mi perfil']] },
 ];

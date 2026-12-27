@@ -153,7 +153,7 @@ export class Bot {
     }
     if (c.src && c.src.kind === 'held') c.itemId = this.held.id;
     this.task = c;
-    this.pause = this.rng() * this.tier.hesitate * 2;
+    this.pause = this.rng() * this.tier.hesitate * 2 * (this.tier.rush > 1 && this.k.activeOrders().length >= 3 ? this.tier.rush : 1); // los nerviosos dudan más con prisas
     this.bubble = this.pause > 0.3 ? 'duda' : null;
   }
 

@@ -4,6 +4,7 @@ import * as E from '../src/core/economy.js';
 import { REGIONS, REGION_BY_ID } from '../src/data/regions.js';
 import { Kitchen, autoChef } from '../src/kitchen/kitchen.js';
 import { applyRating, createCrew, tierFor } from '../src/core/crew.js';
+import * as require_decor from '../src/core/decor.js';
 
 const kitchenFor = (s, extra = {}) => new Kitchen({
   region: E.region(s), prices: s.active.prices, inventory: s.active.inventory, upgrades: s.active.upgrades,
@@ -250,4 +251,91 @@ test('cuadrilla: con 4 cocineros la cocina sirve al menos lo mismo que con 2', (
   };
   const two = run(2), four = run(4);
   assert.ok(four >= two, `4 cocineros (${four}) vs 2 (${two})`);
+});
+
+test('eventos: llega a lo más uno al mes y aceptar la boda deja anticipo y más mesas', () => {
+  let found = null;
+  for (let seed = 1; seed < 400 && !found; seed++) {
+    const s = E.newGame(seed);
+    E.openBranch(s, 'PUE');
+    s.capital = 500000;
+    for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 500;
+    advanceTo(s, 26);
+    if (s.active.event?.kind === 'boda' && s.active.event.status === 'offer') found = s;
+  }
+  assert.ok(found, 'alguna partida recibe una boda');
+  const s = found;
+  const before = s.capital, orders = E.serviceOrders(s, 'festivo');
+  E.acceptEvent(s);
+  assert.equal(s.active.event.status, 'active');
+  assert.ok(s.capital > before, 'anticipo cobrado');
+  s.active.day = s.active.event.forDay;
+  assert.ok(E.serviceOrders(s, E.serviceToday(s) || 'festivo') >= orders, 'más mesas el día de la boda');
+  const rep = s.active.rep;
+  E.applyServiceResults(s, { kind: E.serviceToday(s) || 'festivo', served: 10, cancelled: 0, revenue: 0, tips: 0, cogs: 0, mermaValue: 0, outcomes: [] });
+  assert.equal(s.active.event.status, 'done');
+  assert.ok(s.active.rep > rep, 'boda bien servida sube la reputación');
+  assert.throws(() => E.acceptEvent(s), /pendiente/);
+});
+
+test('eventos: los turistas suben la demanda una semana y la oferta caduca a los 3 días', () => {
+  const s = E.newGame(3);
+  E.openBranch(s, 'PUE');
+  s.capital = 500000;
+  for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 500;
+  s.active.event = { kind: 'turistas', status: 'offer', offeredDay: s.active.day };
+  const d0 = E.dailyDemand(s, 0);
+  E.acceptEvent(s);
+  assert.ok(E.dailyDemand(s, 0) > d0);
+  advanceTo(s, s.active.event.until);
+  assert.equal(s.active.event.status, 'done');
+  const s2 = E.newGame(4);
+  E.openBranch(s2, 'PUE');
+  for (const ing of Object.keys(s2.active.inventory)) s2.active.inventory[ing] = 500;
+  s2.active.day = 2;
+  s2.active.event = { kind: 'critico', status: 'offer', offeredDay: 2 };
+  advanceTo(s2, 5);
+  assert.equal(s2.active.event.status, 'missed');
+});
+
+test('personalidad: le encanta su especialidad, el ánimo afecta el rendimiento y se cansa tras servir', async () => {
+  const { trainedTier, specBonus, loves } = await import('../src/core/crew.js');
+  const s = E.newGame(8);
+  E.openBranch(s, 'PUE');
+  const [lupe] = s.crew; // alegre, le gusta moler
+  lupe.spec = 'molcajete';
+  assert.ok(loves(lupe));
+  assert.ok(specBonus(lupe, 'moler') > 1.25 * 1.1 - 1e-9);
+  const happy = trainedTier({ ...lupe, mood: 100 }), tired = trainedTier({ ...lupe, mood: 20 });
+  assert.ok(happy.hands > tired.hands && happy.mistake < tired.mistake);
+  const m0 = lupe.mood;
+  E.applyServiceResults(s, { kind: 'domingo', served: 4, cancelled: 8, revenue: 0, tips: 0, cogs: 0, mermaValue: 0, outcomes: [] });
+  assert.ok(lupe.mood < m0, 'un servicio pesado cansa');
+  const m1 = lupe.mood; s.active.day = 2; E.advanceDay(s);
+  assert.ok(lupe.mood > m1, 'descansar recupera ánimo');
+});
+
+test('decoración: se compra con dinero del juego, se coloca en su lugar y da bonos', () => {
+  const s = E.newGame(9);
+  E.openBranch(s, 'PUE');
+  s.capital = 100000;
+  const d0 = E.dailyDemand(s, 0);
+  assert.equal(E.buyDecor(s, 'talavera'), 'pared-a');
+  assert.ok(E.dailyDemand(s, 0) > d0, 'el mural atrae clientes');
+  assert.throws(() => E.buyDecor(s, 'talavera'), /Ya tienes/);
+  const { placeDecor, removeDecor, decorBonus } = require_decor;
+  assert.throws(() => placeDecor(s, 'talavera', 'piso-a'), /pared/);
+  placeDecor(s, 'talavera', 'pared-b');
+  assert.equal(s.decor.placed['pared-b'], 'talavera');
+  assert.equal(s.decor.placed['pared-a'], undefined);
+  removeDecor(s, 'talavera');
+  assert.equal(decorBonus(s, 'demanda'), 0);
+  const cap = s.capital;
+  E.setDecorStyle(s, 'rockola', 'dorada');
+  assert.ok(s.capital < cap);
+  E.setDecorStyle(s, 'rockola', 'roja');
+  E.setDecorStyle(s, 'rockola', 'dorada');
+  assert.equal(s.capital, cap - 9000, 'un estilo comprado no se vuelve a cobrar');
+  s.capital = 0;
+  assert.throws(() => E.buyDecor(s, 'fuente'), /Capital/);
 });
