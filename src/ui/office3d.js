@@ -202,7 +202,7 @@ function live(w, h, setup, opts = {}) {
   r.setPixelRatio(PF.includes('half') ? 0.5 : Math.min(opts.maxDpr || 2, window.devicePixelRatio || 1));
   r.shadowMap.enabled = !PF.includes('nosh'); r.shadowMap.type = PF.includes('basicsh') ? THREE.BasicShadowMap : opts.shadowEvery || opts.staticShadow ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   if (opts.shadowEvery || opts.staticShadow) r.shadowMap.autoUpdate = false;
-  const maxR = PF.includes('half') ? 0.5 : Math.min(opts.maxDpr || 2, window.devicePixelRatio || 1); let ratio = maxR, acc = 0, accN = 0;
+  const maxR = PF.includes('half') ? 0.5 : Math.min(opts.maxDpr || 2, window.devicePixelRatio || 1); let ratio = maxR, acc = 0, accN = 0, calm = 20, ceil = maxR, ceilT = 0;
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
   const el = r.domElement; el.__r = r; el.style.width = '100%'; el.style.height = '100%'; el.style.display = 'block';
   const scene = new THREE.Scene(); el.__scene = scene;
@@ -225,14 +225,22 @@ function live(w, h, setup, opts = {}) {
     if (opts.shadowEvery && frame % opts.shadowEvery === 0) r.shadowMap.needsUpdate = true;
     if (opts.staticShadow && (frame < 3 || el.shadowDirty)) { r.shadowMap.needsUpdate = true; el.shadowDirty = false; }
     frame++;
-    // Resolución adaptable: si no se sostienen ~50 cuadros por segundo, baja la resolución interna (hasta la mitad);
-    // si sobra potencia, la vuelve a subir. En una PC con buena tarjeta se queda en su máximo.
-    if (opts.adaptive && frame > 20) { acc += now - last; accN++;
-      if (accN >= 24) { const avg = acc / accN; acc = 0; accN = 0;
-        const nr = avg > 20 ? Math.max(0.5, ratio * 0.8) : avg < 13 ? Math.min(maxR, ratio * 1.12) : ratio;
-        if (Math.abs(nr - ratio) > 0.01) { ratio = nr; r.setPixelRatio(ratio); cw = 0; } } }
+    // Resolución adaptable: si no se sostienen ~40 cuadros por segundo baja la resolución interna; en cuanto vuelve
+    // a ir al ritmo de la pantalla (60 Hz o más) la sube otra vez. Los tirones sueltos (cambiar de tamaño, fotos,
+    // compilar) no cuentan, y al cambiar de tamaño arranca de nuevo en la máxima nitidez.
     const W2 = el.clientWidth || w, H2 = el.clientHeight || h;
-    if (W2 !== cw || H2 !== ch) { cw = W2; ch = H2; r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix(); tick.resize?.(W2, H2); }
+    if (W2 !== cw || H2 !== ch) {
+      const resized = cw !== 0; cw = W2; ch = H2;
+      if (opts.adaptive && resized && ratio < maxR) { ratio = maxR; r.setPixelRatio(ratio); }
+      r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix(); tick.resize?.(W2, H2);
+      calm = frame + 30; acc = 0; accN = 0;
+    }
+    if (opts.adaptive && frame > calm) { const d = now - last; if (d < 120) { acc += d; accN++; }
+      if (accN >= 30) { const avg = acc / accN; acc = 0; accN = 0;
+        let nr = ratio;
+        if (avg > 25) { ceil = ratio; ceilT = now + 8000; nr = Math.max(avg > 40 ? 0.42 : 0.5, ratio * 0.85); }
+        else if (avg < 18.5) nr = Math.max(ratio, Math.min(maxR, now < ceilT ? ceil * 0.97 : maxR, ratio * 1.15));
+        if (Math.abs(nr - ratio) > 0.01) { ratio = nr; r.setPixelRatio(ratio); r.setSize(W2, H2, false); calm = frame + 10; } } }
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
     const q0 = performance.now(); tick(now / 1000, dt); const q1 = performance.now(); if (el.customRender) el.customRender(r, scene, cam); else if (!PF.includes("norender")) r.render(scene, cam);
     if (PF) { const q2 = performance.now(); el.__ms = el.__ms || { t: 0, r: 0, n: 0 }; el.__ms.t += q1 - q0; el.__ms.r += q2 - q1; el.__ms.n++; }
@@ -243,17 +251,51 @@ function live(w, h, setup, opts = {}) {
 }
 
 // ───────────────────────── Operación: la fonda viva ─────────────────────────
-function person(shirt, skin, hat) {
+// Cara con más gesto: ojos con brillo, cejas, nariz, chapitas, orejas y sonrisa. Se pega a un grupo en la altura y.
+const HAIR_C = ['#2b1a10', '#1c1410', '#5a3220', '#3a2416', '#8a5a2b', '#9a9a9a'];
+function faceOn(to, y, skin, hairC, o = {}) {
+  const sk = new THREE.Color(skin), dark = '#' + sk.clone().multiplyScalar(0.82).getHexString();
+  [-1, 1].forEach((sx) => {
+    mesh(new THREE.SphereGeometry(0.042, 8, 6), M('#fffdf6', { roughness: 0.3 }), sx * 0.074, y + 0.02, 0.168, { to, s: [1, 1.22, 0.6] });
+    mesh(new THREE.SphereGeometry(0.026, 7, 5), M(INK, { roughness: 0.2 }), sx * 0.072, y + 0.016, 0.19, { to });
+    mesh(new THREE.BoxGeometry(0.07, 0.016, 0.02), M(hairC), sx * 0.076, y + 0.083, 0.178, { to, rz: -sx * (o.worried ? -0.25 : 0.18) });
+    mesh(new THREE.SphereGeometry(0.036, 7, 5), M('#f28a8a', { roughness: 0.9 }), sx * 0.122, y - 0.045, 0.142, { to, s: [1, 0.7, 0.4] });
+    mesh(new THREE.SphereGeometry(0.046, 7, 5), M(skin, { roughness: 0.5 }), sx * 0.198, y, 0, { to, s: [0.55, 1, 0.8] });
+  });
+  mesh(new THREE.SphereGeometry(0.032, 7, 5), M(dark, { roughness: 0.5 }), 0, y - 0.025, 0.2, { to });
+  if (o.mustache) mesh(RB(0.13, 0.035, 0.03, 0.012), M(hairC), 0, y - 0.07, 0.19, { to });
+  mesh(new THREE.TorusGeometry(0.055, 0.013, 4, 10, Math.PI), M('#7a2a1a'), 0, y - 0.085, 0.172, { to, rz: Math.PI });
+}
+// Gente del lobby: cada quien con su cara, peinado y ropa (falda, cinturón, cuello, mandil…) según su semilla.
+function person(shirt, skin, hat, o = {}) {
+  const seed = o.seed ?? Math.floor(Math.random() * 1000);
+  const fem = o.fem ?? seed % 2 === 1, hairC = HAIR_C[seed % HAIR_C.length];
   const g = new THREE.Group();
   const sk = M(skin, { roughness: 0.5 }), sh = M(shirt, { roughness: 0.8 });
-  const legs = [-0.09, 0.09].map((x) => { const hp = new THREE.Group(); hp.position.set(x, 0.42, 0); g.add(hp); mesh(new THREE.CapsuleGeometry(0.07, 0.26, 2, 6), M('#2b3a67'), 0, -0.2, 0, { to: hp }); mesh(RB(0.12, 0.07, 0.2, 0.02), M('#3a2418'), 0, -0.38, 0.04, { to: hp }); return hp; });
+  const pantsC = ['#2b3a67', '#3d3d46', '#6b4f2a', '#1f4f6b'][(seed >> 1) % 4];
+  const legs = [-0.09, 0.09].map((x) => { const hp = new THREE.Group(); hp.position.set(x, 0.42, 0); g.add(hp);
+    mesh(new THREE.CapsuleGeometry(0.07, 0.26, 2, 6), fem ? sk : M(pantsC), 0, -0.2, 0, { to: hp });
+    mesh(RB(0.12, 0.07, 0.2, 0.02), M(fem ? ['#c8102e', '#3a2418', '#1c1c1c'][seed % 3] : '#3a2418'), 0, -0.38, 0.04, { to: hp }); return hp; });
   mesh(new THREE.CapsuleGeometry(0.21, 0.28, 3, 10), sh, 0, 0.72, 0, { to: g });
+  // cuello de la camisa y cinturón (o falda)
+  mesh(new THREE.TorusGeometry(0.11, 0.03, 4, 12), M(o.collar || '#fffdf6', { roughness: 0.7 }), 0, 0.98, 0.02, { to: g, rx: Math.PI / 2 - 0.25 });
+  if (fem) mesh(new THREE.CylinderGeometry(0.2, 0.32, 0.36, 12), M(o.skirt || ['#c8102e', '#1f4fa8', '#2fa84f', '#9b5de5', '#f28c28'][(seed >> 1) % 5], { roughness: 0.8 }), 0, 0.42, 0, { to: g });
+  else { mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.05, 12), M('#3a2418'), 0, 0.52, 0, { to: g }); mesh(new THREE.BoxGeometry(0.07, 0.05, 0.02), M('#e9b949', { roughness: 0.4 }), 0, 0.52, 0.21, { to: g }); }
+  if (o.apron) mesh(RB(0.3, 0.42, 0.03, 0.01), M(o.apron, { roughness: 0.8 }), 0, 0.5, 0.2, { to: g });
+  for (let k = 0; k < 3 && !o.apron; k++) mesh(new THREE.SphereGeometry(0.016, 5, 4), M('#fffdf6'), 0, 0.88 - k * 0.11, 0.212, { to: g });
   const arms = [-1, 1].map((sx) => { const a = new THREE.Group(); a.position.set(sx * 0.26, 0.9, 0); g.add(a); mesh(new THREE.CapsuleGeometry(0.06, 0.26, 2, 6), sh, 0, -0.17, 0, { to: a }); mesh(new THREE.SphereGeometry(0.06, 6, 4), sk, 0, -0.34, 0, { to: a }); a.rotation.z = sx * 0.15; return a; });
-  mesh(new THREE.SphereGeometry(0.2, 12, 9), sk, 0, 1.18, 0, { to: g });
-  [-0.07, 0.07].forEach((x) => mesh(new THREE.SphereGeometry(0.025, 5, 4), M(INK), x, 1.2, 0.18, { to: g }));
-  mesh(new THREE.TorusGeometry(0.05, 0.012, 4, 10, Math.PI), M('#7a2a1a'), 0, 1.13, 0.18, { to: g, rz: Math.PI });
-  mesh(new THREE.SphereGeometry(0.21, 10, 5, 0, Math.PI * 2, 0, 1.2), M('#2b1a10', { roughness: 0.8 }), 0, 1.2, -0.02, { to: g });
-  if (hat) { mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.03, 14), M('#e9c46a', { roughness: 0.9 }), 0, 1.36, 0, { to: g }); mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.2, 10), M('#e9c46a', { roughness: 0.9 }), 0, 1.47, 0, { to: g }); }
+  mesh(new THREE.SphereGeometry(0.2, 14, 10), sk, 0, 1.18, 0, { to: g });
+  faceOn(g, 1.18, skin, hairC, { mustache: !fem && seed % 3 === 0 && !o.kid });
+  const hairM = M(hairC, { roughness: 0.8 });
+  mesh(new THREE.SphereGeometry(0.212, 12, 6, 0, Math.PI * 2, 0, 1.25), hairM, 0, 1.2, -0.02, { to: g });
+  if (fem) {
+    const style = (seed >> 2) % 3;
+    if (style === 0) [-1, 1].forEach((sx) => mesh(new THREE.CapsuleGeometry(0.045, 0.3, 2, 6), hairM, sx * 0.13, 0.98, -0.08, { to: g, rz: sx * 0.12 })); // trenzas
+    else if (style === 1) mesh(new THREE.SphereGeometry(0.1, 8, 6), hairM, 0, 1.33, -0.13, { to: g }); // chongo
+    else mesh(RB(0.36, 0.34, 0.1, 0.05), hairM, 0, 1.05, -0.14, { to: g }); // pelo suelto
+    if (!hat) mesh(new THREE.SphereGeometry(0.045, 6, 5), M(['#e4007c', '#f2c14e', '#ff7ab8'][seed % 3]), 0.15, 1.3, 0.06, { to: g }); // flor
+  }
+  if (hat) { mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.03, 14), M('#e9c46a', { roughness: 0.9 }), 0, 1.36, 0, { to: g }); mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.2, 10), M('#e9c46a', { roughness: 0.9 }), 0, 1.47, 0, { to: g }); mesh(new THREE.CylinderGeometry(0.192, 0.192, 0.04, 10), M('#c8102e'), 0, 1.4, 0, { to: g }); }
   return { g, legs, arms };
 }
 const SHIRTS = ['#2fa84f', '#7fb2ff', '#f28c28', '#9b5de5', '#e4007c', '#f2c14e'];
@@ -279,12 +321,11 @@ function decorate(scene, month, picT) {
   const ticks = [];
   const add = (f) => ticks.push(f);
   const flowerPot = (x, z, col, n = 9) => { mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.4, 16), M('#b5562a'), x, 0.2, z, { to: scene }); mesh(new THREE.SphereGeometry(0.34, 12, 8), M('#2f6a2b'), x, 0.6, z, { to: scene }); for (let i = 0; i < n; i++) mesh(new THREE.SphereGeometry(0.11, 8, 6), M(col, { roughness: 0.7 }), x + Math.cos(i * 2.3) * 0.26, 0.66 + Math.sin(i * 1.7) * 0.14, z + Math.sin(i * 2.3) * 0.26, { to: scene }); };
-  if (month === 1) { // Rosca de Reyes en su mesita y coronas doradas
+  if (month === 1) { // Rosca de Reyes en su mesita
     mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.05, 20), M('#8a5a2b'), 1.9, 0.75, 2.0, { to: scene });
     mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.75, 8), M('#6b3e1f'), 1.9, 0.37, 2.0, { to: scene });
     mesh(new THREE.TorusGeometry(0.4, 0.13, 12, 28), M('#d9963f', { roughness: 0.6 }), 1.9, 0.86, 2.0, { to: scene, rx: Math.PI / 2, s: [1, 0.85, 1] });
     for (let i = 0; i < 10; i++) { const a = i * 0.63; mesh(new THREE.BoxGeometry(0.12, 0.03, 0.06), M(['#c8102e', '#2fa84f', '#f2c14e'][i % 3], { roughness: 0.3 }), 1.9 + Math.cos(a) * 0.4, 0.98, 2.0 + Math.sin(a) * 0.34, { to: scene, ry: -a }); }
-    [-6.2, 6.2].forEach((x) => { const c = new THREE.Group(); c.userData.anim = true; c.position.set(x, 4.2, 0.4); scene.add(c); mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.22, 16, 1, true), M('#f2c14e', { metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide }), 0, 0, 0, { to: c }); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; mesh(new THREE.ConeGeometry(0.07, 0.2, 6), M('#f2c14e', { metalness: 0.7, roughness: 0.25 }), Math.cos(a) * 0.3, 0.2, Math.sin(a) * 0.3, { to: c }); mesh(new THREE.SphereGeometry(0.04, 8, 6), M(['#c8102e', '#1f4fa8', '#2fa84f'][i % 3]), Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3 + 0.02, { to: c }); } add((t) => { c.rotation.y = t * 0.6; }); });
   } else if (month === 2) { // Candelaria: olla tamalera humeando
     mesh(lathe([[0, 0], [0.45, 0], [0.5, 0.7], [0.46, 0.78]]), M('#9aa3b5', { metalness: 0.6, roughness: 0.3 }), 1.9, 0, 2.0, { to: scene });
     for (let i = 0; i < 7; i++) { const a = i * 0.9; mesh(new THREE.ConeGeometry(0.1, 0.36, 8), M('#cfc08a', { roughness: 0.8 }), 1.9 + Math.cos(a) * 0.25, 0.9, 2.0 + Math.sin(a) * 0.25, { to: scene, rx: Math.sin(a) * 0.4, rz: Math.cos(a) * -0.4 }); }
@@ -401,7 +442,7 @@ export function fondaStage({ dishes = [], crew = [], open = true, fiesta = false
     // Cocineros a los lados (alineados con sus globos y niveles)
     const chefs = crew.slice(0, 2).map((look, i) => { const c = buildChef(look); c.scale.setScalar(1.25); scene.add(c); return c; });
     // Comensales que llegan y entran
-    const people = Array.from({ length: Math.max(0, guests) }, (_, i) => { const p = person(SHIRTS[i % SHIRTS.length], SKINS[(i * 3) % 4], i % 3 === 0); p.g.scale.setScalar(1.15); scene.add(p.g); return { ...p, off: i / Math.max(1, guests) }; });
+    const people = Array.from({ length: Math.max(0, guests) }, (_, i) => { const p = person(SHIRTS[i % SHIRTS.length], SKINS[(i * 3) % 4], i % 3 === 0, { seed: i * 5 + 1 }); p.g.scale.setScalar(1.15); scene.add(p.g); return { ...p, off: i / Math.max(1, guests) }; });
     const place = () => {
       // Posición en el mundo para un % horizontal del recuadro (como .cook-at.left/.right en CSS).
       const dist = cam.position.z, hw = Math.tan((cam.fov * Math.PI) / 360) * dist * cam.aspect;
@@ -699,10 +740,8 @@ function mariachi(inst, skin) {
   [-0.15, 0.15].forEach((x) => { for (let k = 0; k < 3; k++) mesh(new THREE.SphereGeometry(0.016, 4, 3), silver, x, 0.85 - k * 0.09, 0.19, { to: g }); });
   const arms = [-1, 1].map((sx) => { const a = new THREE.Group(); a.position.set(sx * 0.26, 0.9, 0); g.add(a); mesh(new THREE.CapsuleGeometry(0.06, 0.26, 2, 6), suit, 0, -0.17, 0, { to: a }); mesh(new THREE.SphereGeometry(0.06, 6, 4), sk, 0, -0.34, 0, { to: a }); return a; });
   const head = new THREE.Group(); head.position.y = 1.18; g.add(head);
-  mesh(new THREE.SphereGeometry(0.2, 12, 9), sk, 0, 0, 0, { to: head });
-  [-0.07, 0.07].forEach((x) => mesh(new THREE.SphereGeometry(0.025, 5, 4), M(INK), x, 0.02, 0.18, { to: head }));
-  mesh(new THREE.BoxGeometry(0.16, 0.03, 0.03), M('#2b1a10'), 0, -0.05, 0.19, { to: head });
-  mesh(new THREE.TorusGeometry(0.05, 0.012, 4, 10, Math.PI), M('#7a2a1a'), 0, -0.09, 0.18, { to: head, rz: Math.PI });
+  mesh(new THREE.SphereGeometry(0.2, 14, 10), sk, 0, 0, 0, { to: head });
+  faceOn(head, 0, skin, '#1c1410', { mustache: true });
   mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.03, 18), suit, 0, 0.19, 0, { to: head });
   mesh(new THREE.TorusGeometry(0.53, 0.025, 6, 18), silver, 0, 0.21, 0, { to: head, rx: Math.PI / 2 });
   mesh(new THREE.TorusGeometry(0.36, 0.02, 4, 16), M('#e9b949', { metalness: 0.8, roughness: 0.3 }), 0, 0.21, 0, { to: head, rx: Math.PI / 2 });
@@ -835,14 +874,7 @@ export function hubStage(m) {
     const picTex = (fest ? fest.pic : COLS).map(picT);
     const flags = [];
     [-0.2].forEach((z, row) => { for (let i = 0; i < 16; i++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.5), new THREE.MeshStandardMaterial({ map: picTex[(i + row) % picTex.length], transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })); f.position.set(-6.6 + i * 0.88, 3.35 - Math.sin((i / 15) * Math.PI) * 0.2, z); scene.add(f); flags.push(f); } });
-    // Lámparas colgantes (se prenden de noche)
-    const bulbs = [], lamps = [];
-    [[-3.4, 1.5], [0.5, 1.8], [3.8, 1.3], [0, -2.6], [-5, -2.8], [5.2, -2.6]].forEach(([x, z]) => {
-      add(new THREE.CylinderGeometry(0.008, 0.008, 0.8, 4), M('#1c1c1c'), x, 3.0, z, { cast: false });
-      add(new THREE.ConeGeometry(0.28, 0.25, 16, 1, true), M('#2f7a4a', { side: THREE.DoubleSide }), x, 2.55, z, { cast: false });
-      bulbs.push(add(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffcf6a', emissiveIntensity: 0.3 }), x, 2.45, z, { cast: false }));
-      // Sin luces puntuales (cada una se calcula en cada píxel aunque esté apagada): de noche el foco brilla y una sola luz cálida ilumina el interior.
-    });
+    const bulbs = [], lamps = []; // sin lámparas colgantes: estorbaban a media escena
     // Mejoras como muebles (sólidas si están instaladas; fantasmas si faltan).
     const placeUp = (key, x, y, z, s = 1, ry = 0) => {
       const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.y = ry; scene.add(g);
@@ -893,7 +925,7 @@ export function hubStage(m) {
     [[-3.0, 2.2], [0.4, 2.9], [3.6, 2.0]].forEach(([x, z], i) => {
       add(new THREE.CylinderGeometry(0.85, 0.85, 0.06, 32), [M('#8a5a2b'), new THREE.MeshStandardMaterial({ map: topT(i), roughness: 0.4 }), M('#8a5a2b')], x, 0.78, z);
       add(new THREE.CylinderGeometry(0.08, 0.12, 0.75, 10), M('#5a3a1c'), x, 0.38, z);
-      [0, 1, 2, 3].forEach((k) => { const a = k * Math.PI / 2 + 0.4; const cx = x + Math.cos(a) * 1.15, cz = z + Math.sin(a) * 1.15; const ch = new THREE.Group(); ch.position.set(cx, 0, cz); ch.rotation.y = -a - Math.PI / 2; scene.add(ch); mesh(RB(0.5, 0.06, 0.5, 0.02), M(['#e4007c', '#2fa84f', '#f2c14e', '#1f4fa8'][(k + i) % 4]), 0, 0.46, 0, { to: ch }); mesh(RB(0.5, 0.6, 0.06, 0.02), M(['#e4007c', '#2fa84f', '#f2c14e', '#1f4fa8'][(k + i) % 4]), 0, 0.78, -0.24, { to: ch }); [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([dx, dz]) => mesh(new THREE.BoxGeometry(0.05, 0.45, 0.05), M('#5a3a1c'), dx, 0.22, dz, { to: ch })); if (m.open && (k + i * 2) % 4 !== 3) { const p = person(SHIRTS[(k + i) % SHIRTS.length], SKINS[(k * 3 + i) % 4], (k + i) % 2 === 0); p.g.position.set(cx, 0.17, cz); p.g.rotation.y = -a - Math.PI / 2; /* mismo giro que la silla: de frente a la mesa, la espalda al respaldo y la cadera sobre el asiento */ p.legs.forEach((l) => { l.rotation.x = -1.4; }); p.g.scale.setScalar(0.9); p.phase = k + i * 4; scene.add(p.g); diners.push(p); } });
+      [0, 1, 2, 3].forEach((k) => { const a = k * Math.PI / 2 + 0.4; const cx = x + Math.cos(a) * 1.15, cz = z + Math.sin(a) * 1.15; const ch = new THREE.Group(); ch.position.set(cx, 0, cz); ch.rotation.y = -a - Math.PI / 2; scene.add(ch); mesh(RB(0.5, 0.06, 0.5, 0.02), M(['#e4007c', '#2fa84f', '#f2c14e', '#1f4fa8'][(k + i) % 4]), 0, 0.46, 0, { to: ch }); mesh(RB(0.5, 0.6, 0.06, 0.02), M(['#e4007c', '#2fa84f', '#f2c14e', '#1f4fa8'][(k + i) % 4]), 0, 0.78, -0.24, { to: ch }); [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([dx, dz]) => mesh(new THREE.BoxGeometry(0.05, 0.45, 0.05), M('#5a3a1c'), dx, 0.22, dz, { to: ch })); if (m.open && (k + i * 2) % 4 !== 3) { const p = person(SHIRTS[(k + i) % SHIRTS.length], SKINS[(k * 3 + i) % 4], (k + i) % 2 === 0, { seed: k * 7 + i * 3 + 2 }); p.g.position.set(cx, 0.17, cz); p.g.rotation.y = -a - Math.PI / 2; /* mismo giro que la silla: de frente a la mesa, la espalda al respaldo y la cadera sobre el asiento */ p.legs.forEach((l) => { l.rotation.x = -1.4; }); p.g.scale.setScalar(0.9); p.phase = k + i * 4; scene.add(p.g); diners.push(p); } });
     });
     placeUp('rockola', 6.4, 0, 0.6, 0.8, -Math.PI / 2 + 0.3);
     anchors.cartas = new THREE.Vector3(2.6, 2.2, 5.3);
@@ -904,7 +936,7 @@ export function hubStage(m) {
     // Mariachi en el comedor, en media luna mirando a las mesas.
     const band = ['guitarron', 'violin', 'trompeta', 'guitarra', 'violin'].map((inst, i) => { const mm = mariachi(inst, SKINS[(i * 3 + 1) % 4]); const x = -3.5 + i * 0.98; mm.g.position.set(x, 0, 5.25 + Math.abs(x + 1.5) * 0.06); mm.g.rotation.y = 0.32 - (x + 1.5) * 0.05; mm.g.scale.setScalar(0.92); mm.base = mm.g.rotation.y; mm.phase = i * 1.3; scene.add(mm.g); return mm; });
     // Mesera que da la vuelta entre las mesas con su charola.
-    const waiter = person('#fff6e6', SKINS[1], false); waiter.g.scale.setScalar(0.95); scene.add(waiter.g);
+    const waiter = person('#fff6e6', SKINS[1], false, { seed: 4, fem: true, apron: '#1c1c1c', collar: '#c8102e' }); waiter.g.scale.setScalar(0.95); scene.add(waiter.g);
     mesh(RB(0.5, 0.18, 0.06, 0.02), M('#e4007c'), 0, 0.62, 0.2, { to: waiter.g });
     const tray = new THREE.Group(); tray.position.set(0.32, 1.08, 0.12); waiter.g.add(tray);
     mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 20), M('#c9d0dc', { metalness: 0.7, roughness: 0.3 }), 0, 0, 0, { to: tray });
@@ -922,14 +954,14 @@ export function hubStage(m) {
       { lane: 1, dir: -1, off: 9, sp: 0.7 }, { lane: 1, dir: -1, off: 9.4, sp: 0.7, kid: true, dz: 0.34 }, // mamá con niño
       { lane: 2, dir: 1, off: 15, sp: 0.85 }, { lane: 3, dir: -1, off: 4, sp: 0.55, hat: true }, { lane: 4, dir: 1, off: 22, sp: 0.75 },
       { lane: 3, dir: -1, off: 26, sp: 0.6 },
-    ].map((o, i) => { const w = person(SHIRTS[(i + 2) % SHIRTS.length], SKINS[i % 4], !!o.hat || i === 4); Object.assign(w, o); w.z = LANES[o.lane] + (o.dz || 0); w.g.scale.setScalar(o.kid ? 0.6 : 0.9); w.stride = o.kid ? 0.22 : 0.34; scene.add(w.g); return w; });
+    ].map((o, i) => { const w = person(SHIRTS[(i + 2) % SHIRTS.length], SKINS[i % 4], !!o.hat || i === 4, { seed: i * 3 + 5, kid: !!o.kid }); Object.assign(w, o); w.z = LANES[o.lane] + (o.dz || 0); w.g.scale.setScalar(o.kid ? 0.6 : 0.9); w.stride = o.kid ? 0.22 : 0.34; scene.add(w.g); return w; });
     // Perrito callejero que sigue a la pareja
     const dog = new THREE.Group(); scene.add(dog);
     { const fur = M('#b07a45', { roughness: 0.9 }); mesh(new THREE.CapsuleGeometry(0.09, 0.26, 4, 8), fur, 0, 0.2, 0, { to: dog, rx: Math.PI / 2 }); mesh(new THREE.SphereGeometry(0.09, 10, 8), fur, 0, 0.28, 0.2, { to: dog }); mesh(new THREE.SphereGeometry(0.03, 6, 4), M(INK), 0, 0.27, 0.29, { to: dog });
       dog.userData.legs = [[-0.05, 0.1], [0.05, 0.1], [-0.05, -0.1], [0.05, -0.1]].map(([x, z]) => mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 5), fur, x, 0.07, z, { to: dog }));
       dog.userData.tail = mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.16, 5), fur, 0, 0.3, -0.2, { to: dog, rx: -0.6 }); }
     // Paletero empujando su carrito
-    const pal = person('#fff6e6', SKINS[2], true); pal.g.scale.setScalar(0.9); scene.add(pal.g);
+    const pal = person('#fff6e6', SKINS[2], true, { seed: 6, fem: false, apron: '#7fb2ff' }); pal.g.scale.setScalar(0.9); scene.add(pal.g);
     const cart = new THREE.Group(); pal.g.add(cart); cart.position.set(0, 0, 0.75);
     mesh(RB(0.6, 0.5, 0.45, 0.05), M('#f7f0e1'), 0, 0.55, 0, { to: cart }); mesh(new THREE.BoxGeometry(0.62, 0.12, 0.47), M('#1fb5c9'), 0, 0.86, 0, { to: cart });
     [-0.2, 0.2].forEach((x) => mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 14), M('#1c1c1c'), x, 0.13, 0, { to: cart, rz: Math.PI / 2 }));
@@ -948,9 +980,10 @@ export function hubStage(m) {
       return x;
     };
     // Dos curiosos leyendo el pizarrón.
-    [[2.1, 5.95, 2.9], [3.1, 6.0, -2.8]].forEach(([x, z, ry], i) => { const q = person(SHIRTS[i + 3], SKINS[(i + 2) % 4], i === 0); q.g.position.set(x, 0, z); q.g.rotation.y = ry; q.g.scale.setScalar(0.9); scene.add(q.g); diners.push(Object.assign(q, { standing: true, phase: i * 2 })); });
+    [[2.1, 5.95, 2.9], [3.1, 6.0, -2.8]].forEach(([x, z, ry], i) => { const q = person(SHIRTS[i + 3], SKINS[(i + 2) % 4], i === 0, { seed: i * 11 + 9 }); q.g.position.set(x, 0, z); q.g.rotation.y = ry; q.g.scale.setScalar(0.9); scene.add(q.g); diners.push(Object.assign(q, { standing: true, phase: i * 2 })); });
     // Cocineros en la cocina y tu chef junto al escritorio.
-    const chefs = (m.crew || []).map((look, i) => { const c = buildChef(look); c.position.set(i ? 1.5 : -1.5, 0, -2.6); c.rotation.y = i ? 2.6 : -2.6; c.scale.setScalar(0.95); scene.add(c); return c; });
+    const CHEF_AT = [[-1.5, -2.6, -2.6], [1.5, -2.6, 2.6], [-4.6, -3.1, -2.6], [3.4, -3.0, 2.85]]; // toda la cuadrilla en la cocina (hasta 4)
+    const chefs = (m.crew || []).slice(0, 4).map((look, i) => { const c = buildChef(look); const [x, z, ry] = CHEF_AT[i]; c.position.set(x, 0, z); c.rotation.y = ry; c.userData.ry = ry; c.scale.setScalar(0.95); scene.add(c); return c; });
     anchors.cuadrilla = new THREE.Vector3(-1.5, 2.0, -2.6);
     let boss = null;
     if (m.chef) { boss = buildChef(m.chef); boss.position.set(5.0, 0, -1.9); boss.rotation.y = -0.4; scene.add(boss); anchors.chef = new THREE.Vector3(5.0, 2.5, -1.9); }
@@ -963,9 +996,8 @@ export function hubStage(m) {
     const board = new THREE.Group(); board.position.set(2.6, 0, 5.3); board.rotation.y = -0.2; scene.add(board);
     mesh(new THREE.BoxGeometry(1.05, 1.25, 0.06), [M('#8a5a2b'), M('#8a5a2b'), M('#8a5a2b'), M('#8a5a2b'), new THREE.MeshStandardMaterial({ map: menuT, roughness: 0.9 }), M('#8a5a2b')], 0, 0.85, 0, { to: board, rx: -0.2 });
     mesh(new THREE.BoxGeometry(1.0, 1.3, 0.04), M('#8a5a2b'), 0, 0.62, -0.32, { to: board, rx: 0.35 });
-    // Adorno del mes en la banqueta.
-    const front = new THREE.Group(); front.position.set(0, 0, 4.7); front.scale.setScalar(0.55); scene.add(front);
-    decorate(front, m.month, picT); const myDecor = decorTick;
+    // Sin adornos a media escena (rosca, ollas, macetas…): el mes se nota en el papel picado y el calendario.
+    const front = new THREE.Group(); scene.add(front); const myDecor = null;
     // ── Fusión de piezas fijas (de ~1100 llamadas de dibujo a unas cuantas decenas).
     const keep = new Set([backdrop, ...flags, ...bulbs, ...winM, ...hoverables, ...chefs, waiter.g, dog, pal.g, ...walkers.map((w) => w.g), ...band.map((mm) => mm.g)]);
     if (boss) keep.add(boss);
@@ -1032,22 +1064,55 @@ export function hubStage(m) {
       });
       return { material: { set opacity(v) { shK.value = v; } } };
     })();
-    // ── Cámara: vista de casita de muñecas; se arrastra para girar un poco y se acerca a la marca que señalas.
-    let yaw = 0, yawT = 0, drag = null;
-    el.addEventListener('pointerdown', (e) => { drag = e.clientX; });
-    window.addEventListener('pointerup', () => { drag = null; });
+    // ── Cámara: vista de casita de muñecas. Se arrastra para girar; con la rueda (o pellizco del touchpad) se acerca
+    // hacia donde apunta el mouse, y ya de cerca, arrastrar recorre el local. El encuadre se ajusta al tamaño.
+    let yaw = 0, yawT = 0, drag = null, dragMoved = 0;
+    let zoomU = 1, zoomT = 1, fitR = 17.5;
+    const pan = new THREE.Vector3(), panT = new THREE.Vector3();
+    const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), gp = new THREE.Vector3();
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    const ZMIN = 0.42, ZMAX = 1.18;
+    const clampPan = () => { const lim = Math.max(0, (1 - zoomT) / (1 - ZMIN)); panT.x = Math.max(-6.5 * lim, Math.min(6.5 * lim, panT.x)); panT.z = Math.max(-3.8 * lim, Math.min(5.2 * lim, panT.z)); };
+    const toNdc = (cx, cy) => { const b = el.getBoundingClientRect(); ndc.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1); };
+    const setZoom = (z, cx, cy) => {
+      const nz = Math.max(ZMIN, Math.min(ZMAX, z));
+      if (cx != null && nz < zoomT) { // acercarse hacia lo que está bajo el mouse
+        toNdc(cx, cy); ray.setFromCamera(ndc, cam);
+        if (ray.ray.intersectPlane(ground, gp)) { const k = (1 - nz / zoomT) * 1.05; panT.x += (gp.x - look.x) * k; panT.z += (gp.z - look.z) * k; }
+      }
+      zoomT = nz; clampPan();
+    };
+    el.addEventListener('wheel', (e) => { if (zoom.id) return; e.preventDefault(); setZoom(zoomT * Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.0016)), e.clientX, e.clientY); }, { passive: false });
+    el.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; dragMoved = 0; });
+    window.addEventListener('pointerup', () => { drag = null; });
+    let mouse = null; // el rayo para la ficha de mejoras se lanza a lo más una vez por cuadro, no en cada movimiento
     el.addEventListener('pointermove', (e) => {
-      if (drag != null) { yawT = Math.max(-0.55, Math.min(0.55, yawT - (e.clientX - drag) * 0.004)); drag = e.clientX; }
-      const b = el.getBoundingClientRect(); ndc.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
-      ray.setFromCamera(ndc, cam);
+      if (drag) {
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y; dragMoved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
+        if (zoomT < 0.92) { // de cerca: arrastrar recorre el local, como un mapa
+          const a = yaw + 0.42, k = fitR * zoomU * 0.0016;
+          panT.x -= Math.cos(a) * dx * k; panT.z += Math.sin(a) * dx * k;
+          panT.x -= Math.sin(a) * dy * k; panT.z -= Math.cos(a) * dy * k; clampPan();
+        } else yawT = Math.max(-0.55, Math.min(0.55, yawT - dx * 0.004));
+      }
+      mouse = { x: e.clientX, y: e.clientY };
+    });
+    el.addEventListener('pointerleave', () => { mouse = null; hoverKey = null; tip.style.display = 'none'; });
+    const pickHover = () => {
+      if (!mouse) return; const e = mouse; mouse = null;
+      const b = el.getBoundingClientRect(); toNdc(e.x, e.y); ray.setFromCamera(ndc, cam);
       const hit = ray.intersectObjects(hoverables, true)[0];
       let g = hit?.object; while (g && !g.userData.key) g = g.parent;
-      hoverKey = g?.userData.key || null;
-      if (hoverKey) { const u = m.upgrades[hoverKey]; tip.style.display = ''; tip.style.left = `${e.clientX - b.left + 14}px`; tip.style.top = `${e.clientY - b.top + 10}px`; tip.innerHTML = `<b>${u.n}</b><span>Nivel ${u.lvl}/${u.max}</span><em>${u.lvl >= u.max ? 'Al máximo ★' : `${u.lvl ? 'Mejorar' : 'Instalar'} · ${u.cost}`}</em>`; el.style.cursor = 'pointer'; }
-      else { tip.style.display = 'none'; el.style.cursor = drag != null ? 'grabbing' : 'grab'; }
-    });
-    el.addEventListener('click', () => { if (!hoverKey) return; const g = hoverables.find((o) => o.userData.key === hoverKey); anchors.__up = new THREE.Vector3().setFromMatrixPosition(g.matrixWorld).add(new THREE.Vector3(0, 1, 0)); shoot('__all'); zoom = { id: '__up', z: 0, goal: 1, done: () => { shotFor('mejoras'); m.onPick?.('mejoras'); } }; wrap.classList.add('zooming'); enterFx = true; });
+      hoverKey = drag && dragMoved > 6 ? null : g?.userData.key || null;
+      if (hoverKey) { const u = m.upgrades[hoverKey]; tip.style.display = ''; tip.style.left = `${e.x - b.left + 14}px`; tip.style.top = `${e.y - b.top + 10}px`; tip.innerHTML = `<b>${u.n}</b><span>Nivel ${u.lvl}/${u.max}</span><em>${u.lvl >= u.max ? 'Al máximo ★' : `${u.lvl ? 'Mejorar' : 'Instalar'} · ${u.cost}`}</em>`; el.style.cursor = 'pointer'; }
+      else { tip.style.display = 'none'; el.style.cursor = drag ? 'grabbing' : 'grab'; }
+    };
+    el.addEventListener('click', () => { if (!hoverKey || dragMoved > 6) return; const g = hoverables.find((o) => o.userData.key === hoverKey); anchors.__up = new THREE.Vector3().setFromMatrixPosition(g.matrixWorld).add(new THREE.Vector3(0, 1, 0)); shoot('__all'); zoom = { id: '__up', z: 0, goal: 1, done: () => { shotFor('mejoras'); m.onPick?.('mejoras'); } }; wrap.classList.add('zooming'); enterFx = true; });
+    // Botones de zoom (para quien no usa rueda)
+    const zbar = document.createElement('div'); zbar.className = 'hub3-zoom';
+    [['＋', 'Acercar', () => setZoom(zoomT * 0.78)], ['−', 'Alejar', () => setZoom(zoomT / 0.78)], ['⤢', 'Ver todo', () => { zoomT = 1; panT.set(0, 0, 0); yawT = 0; }]].forEach(([t, lab, f]) => {
+      const bz = document.createElement('button'); bz.type = 'button'; bz.textContent = t; bz.title = lab; bz.setAttribute('aria-label', lab); bz.onclick = (ev) => { ev.stopPropagation(); f(); }; zbar.append(bz); });
+    wrap.append(zbar);
     // Ciclo de día (igual que la fachada).
     let anim = null;
     const dawn = pendingDawn; pendingDawn = false;
@@ -1121,7 +1186,7 @@ export function hubStage(m) {
       if (myDecor) myDecor(t);
       cloudT.offset.x -= dt * 0.0025;
       flags.forEach((f, i) => { f.rotation.x = Math.sin(t * 0.9 + i * 0.7) * 0.08; });
-      chefs.forEach((c, i) => { c.rotation.y = (i ? 2.6 : -2.6) + Math.sin(t * 0.35 + i * 2) * 0.12; c.scale.set(0.95, 0.95 * (1 + Math.sin(t * 1.7 + i) * 0.008), 0.95); });
+      chefs.forEach((c, i) => { c.rotation.y = c.userData.ry + Math.sin(t * 0.35 + i * 2) * 0.12; c.scale.set(0.95, 0.95 * (1 + Math.sin(t * 1.7 + i) * 0.008), 0.95); });
       if (boss) { boss.rotation.y = -0.4 + Math.sin(t * 0.25) * 0.12; boss.scale.y = 1 + Math.sin(t * 1.5) * 0.008; }
       diners.forEach((p) => { const u = Math.sin(t * 0.9 + p.phase); if (p.standing) { p.g.rotation.z = u * 0.02; return; } p.arms[1].rotation.x = -0.5 + Math.max(0, u) * 0.35; });
       // El mariachi lleva el compás (≈100 bpm): todos mueven la cabeza y el cuerpo a tiempo, cada quien con su instrumento.
@@ -1143,12 +1208,15 @@ export function hubStage(m) {
       walkers.forEach((w) => stepWalker(w, t));
       { const lead = walkers[1], x = lead.g.position.x - 0.9 * lead.dir; dog.position.set(x, 0, lead.z + 0.35); dog.rotation.y = lead.dir > 0 ? Math.PI / 2 : -Math.PI / 2; const st = Math.sin(t * 14); dog.userData.legs.forEach((l, k) => { l.rotation.x = (k % 2 ? st : -st) * 0.5; }); dog.userData.tail.rotation.z = Math.sin(t * 12) * 0.5; dog.position.y = Math.abs(st) * 0.02; }
       stepWalker(pal, t);
-      yaw += (yawT - yaw) * Math.min(1, dt * 5);
+      yaw += (yawT - yaw) * Math.min(1, dt * 5); if (Math.abs(yawT - yaw) < 1e-5) yaw = yawT;
+      const ez = Math.min(1, dt * 7); zoomU += (zoomT - zoomU) * ez; pan.lerp(panT, ez);
+      if (Math.abs(zoomT - zoomU) < 1e-4) zoomU = zoomT; if (pan.distanceToSquared(panT) < 1e-8) pan.copy(panT);
+      pickHover();
       const f = focus && anchors[focus];
-      lookT.set(f ? f.x * 0.5 : 0.2, f ? 0.9 : 0.6, f ? f.z * 0.5 + 0.3 : 0.6);
-      look.lerp(lookT, Math.min(1, dt * 3));
-      const R = f ? 15.5 : 17.5;
-      cam.position.set(look.x + Math.sin(yaw + 0.42) * R, 11.5 - (f ? 1 : 0), look.z + Math.cos(yaw + 0.42) * R);
+      lookT.set(f ? f.x * 0.5 : 0.2, f ? 0.9 : 0.6, f ? f.z * 0.5 + 0.3 : 0.6).add(pan);
+      look.lerp(lookT, Math.min(1, dt * 3)); if (look.distanceToSquared(lookT) < 1e-8) look.copy(lookT);
+      const R = (f ? 15.5 : 17.5) * (fitR / 17.5) * zoomU;
+      cam.position.set(look.x + Math.sin(yaw + 0.42) * R, look.y + 10.9 * (R / 17.5) - (f ? 1 : 0), look.z + Math.cos(yaw + 0.42) * R);
       const za = zoom.id && anchors[zoom.id];
       if (za) {
         zoom.z += Math.sign(zoom.goal - zoom.z) * dt / (zoom.goal ? 1.05 : 1.25); zoom.z = Math.max(0, Math.min(1, zoom.z));
@@ -1171,6 +1239,8 @@ export function hubStage(m) {
       const W2 = wrap.clientWidth, H2 = wrap.clientHeight;
       for (const p of pinsEl.children) { const a = anchors[p.dataset.id]; if (!a) { p.style.display = 'none'; continue; } v.copy(a).project(cam); p.style.left = `${((v.x + 1) / 2) * W2}px`; p.style.top = `${((1 - v.y) / 2) * H2}px`; }
     };
+    // Encuadre según el tamaño: en pantallas angostas se aleja lo justo para que quepa todo el local.
+    tick.resize = () => { const t = Math.tan((34 * Math.PI) / 360); fitR = Math.max(9.2 / (t * cam.aspect), 5.35 / t); };
     return tick;
   }, { maxDpr: 2, adaptive: true, aa: false });
   (m.pins || []).forEach((p) => {

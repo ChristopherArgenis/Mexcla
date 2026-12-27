@@ -65,7 +65,7 @@ export class Kitchen {
 
     const [px, py] = this.layout.spawns.player;
     this.player = { name: 'Chef', x: px, y: py, fx: 0, fy: -1, held: null, working: null, path: [], pathTarget: null, color: '#2fa84f', isBot: false };
-    this.bots = (opts.crew || []).map((def, i) => new Bot(def, this, this.layout.spawns.bots[i % 2]));
+    this.bots = (opts.crew || []).map((def, i) => new Bot(def, this, this.layout.spawns.bots[i % this.layout.spawns.bots.length]));
     this.agents = [this.player, ...this.bots];
     // A quién mueve el jugador: el chef, o un cocinero (vista en primera persona). Si es un cocinero,
     // el chef sigue la ley de la casa en piloto automático: recibe clientes y entrega platos.

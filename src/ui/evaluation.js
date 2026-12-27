@@ -1,7 +1,7 @@
 // Evaluación del servicio, calificación de bots, liquidación mensual, cierre de año y quiebra.
 import { h } from './dom.js';
 import { hud, cookTip } from './shell.js';
-import { crewSvg } from './chefArt.js';
+import { crewShot } from './look3d.js';
 import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS } from '../data/ingredients.js';
@@ -55,7 +55,7 @@ export function evaluationScreen(app) {
     return h('div.ev-crew', {},
       h('div.ev-stage', { style: { background: `${def.color}22` } },
         h('span.lvl-pill', { style: { background: def.color } }, `Nv ${def.tier} ${'★'.repeat(def.tier)}`),
-        h('span', { html: crewSvg(def, 116) }),
+        h('img.ev-face', { src: crewShot(def, 180, 252), width: 90, height: 126, alt: '' }),
         h('b', {}, b.name), h('small', { style: { color: def.color } }, RANKS[def.tier])),
       h('div.ev-body', {},
         h('div.ev-stats', {},

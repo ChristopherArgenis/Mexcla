@@ -245,13 +245,19 @@ function snap(scene, cam, w, h) {
   r.render(scene, cam);
   return r.domElement.toDataURL('image/png');
 }
-export function chefShot(look, w = 240, h = 340) {
-  const key = `c:${look.outfit}:${look.skin}:${look.hair}:${w}`;
+export function chefShot(look, w = 240, h = 340, face = false) {
+  const key = `c:${look.outfit}:${look.skin}:${look.hair}:${look.apron || ''}:${w}x${h}:${face ? 'f' : ''}`;
   if (cache.has(key)) return cache.get(key);
   const scene = new THREE.Scene(); studio(scene); shadowCatcher(scene, 0.9);
   const ch = buildChef(look); ch.rotation.y = -0.35; scene.add(ch);
-  const cam = new THREE.PerspectiveCamera(26, w / h, 0.1, 50); cam.position.set(0, 1.6, 5.2); cam.lookAt(0, 1.22, 0);
+  const cam = new THREE.PerspectiveCamera(26, w / h, 0.1, 50);
+  if (face) { ch.rotation.y = -0.2; cam.position.set(0, FACE_Y + 0.15, 2.3); cam.lookAt(0, FACE_Y, 0); } else { cam.position.set(0, 1.6, 5.2); cam.lookAt(0, 1.22, 0); }
   const url = snap(scene, cam, w, h); cache.set(key, url); return url;
+}
+// Cocinero de la cuadrilla en 3D: filipina blanca y mandil de su color. face = acercamiento a la cara.
+const FACE_Y = 2.05;
+export function crewShot(bot, w = 200, h = 280, face = false) {
+  return chefShot({ outfit: 'chef', apron: bot?.color || '#e4007c', skin: bot?.look?.skin || 'canela', hair: bot?.look?.hair || 'negro' }, w, h, face);
 }
 export function dishShot(n, w = 300, h = 200) {
   const key = `d:${n}:${w}`;

@@ -68,7 +68,7 @@ export function buildLayout(region) {
 
   const stationAt = (x, y) => at.get(key(x, y)) || null;
   const isFloor = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !solid[y][x];
-  return { solid, stations, stationAt, isFloor, spawns: { player: [8.5, 7.5], bots: [[4.5, 7.5], [12.5, 3.5]] } };
+  return { solid, stations, stationAt, isFloor, spawns: { player: [8.5, 7.5], bots: [[4.5, 7.5], [12.5, 3.5], [4.5, 3.5], [12.5, 7.5]] } };
 }
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];

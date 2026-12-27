@@ -3,8 +3,7 @@ import { h, modal, pct, sign } from './dom.js';
 import { icon } from './icons.js';
 import { cookTip } from './shell.js';
 import { ingSvg, CAT_BG, dishArt, truckSvg, basketSvg, jarSvg } from './art.js';
-import { crewSvg } from './chefArt.js';
-import { dishShot, hasDish3D } from './look3d.js';
+import { dishShot, hasDish3D, crewShot } from './look3d.js';
 import { networkMapSvg, NET_COLORS } from './map.js';
 import { bodegaView } from './bodega.js';
 import { truckShot, marketShot, hubShot, upgradeShot } from './office3d.js';
@@ -12,7 +11,7 @@ import * as E from '../core/economy.js';
 import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
 import { MONTHS, regionIngredients, REGION_BY_ID } from '../data/regions.js';
-import { TIER_XP, RANKS, TRAINING, trainLevel, SPECIALTIES, CREW_NAMES, CREW_COLORS, CREW_SKINS, CREW_HAIRS, customizeCook } from '../core/crew.js';
+import { TIER_XP, RANKS, TRAINING, trainLevel, SPECIALTIES, CREW_NAMES, CREW_COLORS, CREW_SKINS, CREW_HAIRS, customizeCook, CREW_MAX, HIRE_COSTS } from '../core/crew.js';
 import { SKINS, HAIRS } from '../data/outfits.js';
 
 const ICON_KEY = { abasto: 'abasto', inventario: 'inventario', cartas: 'cartas', mejoras: 'mejoras', cuadrilla: 'cuadrilla', chef: 'chef', red: 'red', analitica: 'analitica', perfil: 'perfil' };
@@ -39,6 +38,8 @@ const ingIco = (ing, size = 26, box = 34) => h('span.ing-ico.sq', { style: { bac
 const meter = (frac, color, cls = '') => h(`div.meter${cls ? `.${cls}` : ''}`, {}, h('i', { style: { width: `${Math.max(0, Math.min(1, frac)) * 100}%`, background: color } }));
 const statTile = (label, value, note, tone = '') => h('div.stat-tile', {}, h('small', {}, label), h(`b${tone ? `.${tone}` : ''}`, {}, value), h('span', {}, note));
 const cooks = (s) => [s.crew[0] || { name: 'Lupita', color: '#e4007c' }, s.crew[1] || { name: 'Beto', color: '#1d6fb8' }];
+// Retrato 3D de un cocinero (foto fija; se genera una vez y se guarda).
+const crewImg = (b, w, hh, cls = 'crew-3d') => h(`img.${cls}`, { src: crewShot(b, w * 2, hh * 2), width: w, height: hh, alt: b?.name || '' });
 const errModal = (e) => modal((close) => h('div', {}, h('h2', {}, 'No se pudo completar'), h('p', {}, e.message), h('button', { onclick: close }, 'Entendido')));
 const coverColor = (f) => (f < 0.35 ? 'var(--rojo)' : f < 0.8 ? 'var(--naranja)' : 'var(--verde)');
 
@@ -253,7 +254,7 @@ function cookEditor(app, b) {
       const chip = (label, on, taken, pick, style) => h(`button.ced-chip${on ? '.on' : ''}`, { disabled: taken, style, title: taken ? 'Ya lo tiene otro cocinero' : '', onclick: () => { pick(); paint(); } }, label);
       wrap.append(
         h('div.ced-stage', { style: { background: `${draft.color}22` } },
-          h('span', { html: crewSvg({ color: draft.color, look: { skin: draft.skin, hair: draft.hair } }, 210) }),
+          crewImg({ color: draft.color, look: { skin: draft.skin, hair: draft.hair } }, 170, 238),
           h('b', {}, draft.name),
           draft.spec ? h('small', { style: { color: draft.color } }, `★ ${SPECIALTIES[draft.spec].n}`) : h('small.muted', {}, 'Sin especialidad')),
         step === 1 ? h('div.ced-body', {},
@@ -301,7 +302,7 @@ export function cuadrilla(app) {
     return h('div.crew-card', {},
       h('div.crew-stage', {},
         h('span.crew-badge', { style: { background: b.color } }, `Nv ${b.tier} `, h('span', {}, '★'.repeat(b.tier)), h('span.dim', {}, '★'.repeat(4 - b.tier))),
-        h('span', { html: crewSvg(b, 165) }),
+        crewImg(b, 120, 168),
         h('b', {}, b.name), h('small', { style: { color: b.color } }, RANKS[b.tier]),
         h('button.crew-edit', { onclick: () => cookEditor(app, b) }, '✎ Personalizar')),
       h('div.crew-body', {},
@@ -319,6 +320,25 @@ export function cuadrilla(app) {
             : [h('b', {}, 'Sin especialidad'), h('button.small.sec', { onclick: () => cookEditor(app, b) }, 'Elegir una')])),
         h('p.muted.crew-note', {}, TIER_NOTE[b.tier])));
   });
+  // Puestos por desbloquear: el siguiente se puede contratar; el otro espera su turno.
+  for (let i = s.crew.length; i < CREW_MAX; i++) {
+    const cost = HIRE_COSTS[i], next = i === s.crew.length, short = s.capital < cost;
+    cards.push(h(`div.crew-card.crew-hire${next ? '' : '.locked'}`, {},
+      h('div.crew-stage', {},
+        h('span.crew-badge', { style: { background: '#8a8fa3' } }, `Puesto ${i + 1}`),
+        crewImg({ color: '#8a8fa3', look: { skin: 'canela', hair: 'negro' } }, 120, 168, 'crew-3d.ghost'),
+        h('b', {}, next ? '¿Quién se suma?' : 'Bloqueado'), h('small', {}, next ? 'Puesto libre' : `Antes, el puesto ${i}`)),
+      h('div.crew-body', {},
+        h('h3', {}, next ? 'Contrata a un cocinero más' : 'Un puesto más en la cocina'),
+        h('ul.hire-list', {},
+          h('li', {}, 'Más manos en la cocina: se sirven más platillos y se van menos clientes.'),
+          h('li', {}, 'Llega de Novato; lo entrenas en Mejoras y sube con tus calificaciones.'),
+          h('li', {}, `Sueldo: ${money(E.SALARY)} al mes, como los demás.`)),
+        h('button.chunky.verde.hire-btn', { disabled: !next || short, onclick: () => {
+          try { const nb = E.hireCook(s); app.refresh(); setTimeout(() => cookEditor(app, nb), 120); } catch (e) { errModal(e); }
+        } }, next ? `Contratar · ${money(cost)}` : `${money(cost)}`),
+        next && short ? h('small.muted', {}, `Te faltan ${money(cost - s.capital)}.`) : null)));
+  }
   const top = Math.max(...s.crew.map((b) => b.tier));
   const ladder = h('section.panel.ladder', {}, h('h2', {}, 'Rangos'),
     RANKS.slice(1).map((r, i) => h(`div.rung${i + 1 <= top ? '.on' : ''}`, {}, h('span', {}, i + 1), h('div', {}, h('b', {}, r), h('small', {}, `${TIER_XP[i + 1]} XP`)))));
@@ -326,7 +346,7 @@ export function cuadrilla(app) {
   const nextUp = [...s.crew].filter((b) => TIER_XP[b.tier + 1]).sort((x, y) => (TIER_XP[y.tier + 1] - y.xp) - (TIER_XP[x.tier + 1] - x.xp)).pop();
   const tip = nextUp ? cookTip(nextUp, `¡Califícame bien en el próximo servicio y llego a ${RANKS[nextUp.tier + 1]}!`) : cookTip(lupe, '¡Ya somos chefs, jefe!');
   return h('div.sec', {},
-    secHead('cuadrilla', 'Cocina', 'Cuadrilla', chip('Cuadrilla fija: crece con tus calificaciones', 'line')),
+    secHead('cuadrilla', 'Cocina', 'Cuadrilla', chip(`${s.crew.length}/${CREW_MAX} puestos · crecen con tus calificaciones`, 'line')),
     h('div.crew-grid', {}, cards),
     ladder, tip);
 }

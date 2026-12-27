@@ -1288,3 +1288,32 @@ button.rate.sug::after { content: ""; position: absolute; left: 50%; bottom: -9p
 .ward-card small { min-height: 0; font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ward-art img { width: 84px; height: 119px; }
 .bd3 { aspect-ratio: auto; height: clamp(250px, 47vh, 540px); }
+/* Zoom del lobby */
+.hub3-zoom { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+.hub3-zoom button { width: 38px; height: 38px; padding: 0; border-radius: 12px; border: 2.5px solid #0d1a40; background: #fffdf6; color: #0d1a40; font-size: 20px; font-weight: 900; line-height: 1; box-shadow: 0 3px 0 #0d1a40; cursor: pointer; }
+.hub3-zoom button:hover { background: #f2c14e; transform: none; }
+.hub3-zoom button:active { transform: translateY(2px); box-shadow: 0 1px 0 #0d1a40; }
+.hub3.zooming .hub3-zoom { opacity: 0; pointer-events: none; transition: opacity .2s; }
+/* Cuadrilla en 3D y puestos por contratar */
+.crew-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.crew-card { grid-template-columns: 160px minmax(0, 1fr); }
+.crew-stage { padding: 38px 0 10px; }
+.crew-stage > b { font-size: 22px; }
+.crew-3d { display: block; width: 120px; height: 168px; object-fit: contain; filter: drop-shadow(0 4px 0 rgba(13,26,64,.18)); }
+.crew-3d.ghost { filter: brightness(0) opacity(.28); }
+.crew-body { gap: 8px; padding: 10px 14px; }
+.crew-hire .crew-stage { background: repeating-linear-gradient(-45deg, #e9e4d8 0 12px, #f4efe4 12px 24px); }
+.crew-hire h3 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 20px; color: var(--azul-osc); }
+.hire-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: var(--azul-osc); }
+.hire-btn { align-self: flex-start; margin-top: auto; }
+.crew-hire.locked { opacity: .62; }
+img.crew-face { width: 40px; height: 40px; border-radius: 50%; background: #fff6e6; border: 2px solid var(--azul-osc); object-fit: cover; }
+img.tr-face { animation: none; object-fit: contain; }
+.ced-stage .crew-3d { width: 170px; height: 238px; }
+img.ev-face { object-fit: contain; }
+.crew-hire .crew-stage > b { font-size: 18px; text-align: center; line-height: 1.05; padding: 0 6px; }
+.tr-wrap.many .tr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.tr-wrap.many .tr-card { grid-template-columns: 130px minmax(0, 1fr); }
+.tr-wrap.many .tr-team { margin: 14px 0 8px; }
+.tr-teamcell .tr-team { margin: 0 0 8px; }
+.tr-teamcell .up-card { max-width: 420px; }

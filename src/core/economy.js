@@ -3,7 +3,7 @@
 import { INGREDIENTS } from '../data/ingredients.js';
 import { REGION_BY_ID, regionIngredients, MONTHS, FESTIVE } from '../data/regions.js';
 import { SUPPLIERS } from '../data/regions.js';
-import { createCrew, TRAINING, trainLevel, trainCost, ensureTraining } from './crew.js';
+import { createCrew, TRAINING, trainLevel, trainCost, ensureTraining, CREW_MAX, HIRE_COSTS, newCook } from './crew.js';
 import { defaultLook } from '../data/outfits.js';
 import { hash01, rand, clamp, round5, money } from './rng.js';
 
@@ -384,6 +384,21 @@ export function trainBot(state, botId, key) {
   spend(state, 'mejoras', cost);
   bot.train[key] += 1;
   news(state, `${bot.name} entrenó ${TRAINING[key].n.toLowerCase()}: nivel ${bot.train[key]}.`);
+}
+
+// Contratar: abre un puesto más en la cuadrilla (máximo 4). El nuevo llega de Novato y cobra su quincena.
+export function hireCost(state) {
+  return state.crew.length >= CREW_MAX ? null : HIRE_COSTS[state.crew.length];
+}
+export function hireCook(state) {
+  const cost = hireCost(state);
+  if (cost == null) throw new Error(`La cuadrilla ya está completa (${CREW_MAX} cocineros).`);
+  if (state.capital < cost) throw new Error(`Capital insuficiente: requieres ${money(cost)}.`);
+  spend(state, 'inversion', cost);
+  const bot = newCook(state.crew);
+  state.crew.push(bot);
+  news(state, `¡Contrataste a ${bot.name}! La cuadrilla ya es de ${state.crew.length}. Inversión: ${money(cost)}.`, 'good');
+  return bot;
 }
 
 export function buyUpgrade(state, key) {

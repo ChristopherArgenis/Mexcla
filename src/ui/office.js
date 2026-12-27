@@ -15,7 +15,7 @@ import { money } from '../core/rng.js';
 import { INGREDIENTS, PROCESSES, CATEGORIES } from '../data/ingredients.js';
 import { MONTHS, regionIngredients, REGION_BY_ID } from '../data/regions.js';
 import { TIERS, TIER_XP, FEATURES, RANKS, TRAINING, trainLevel, trainCost, ensureTraining } from '../core/crew.js';
-import { chefSvg, crewSvg } from './chefArt.js';
+import { crewShot } from './look3d.js';
 
 
 export function officeScreen(app, params) {
@@ -81,12 +81,12 @@ function hubView(app) {
   const stage = hubStage({
     month: a.month, day: a.day, monthName: MONTHS[a.month - 1], dayNote: kind ? '¡Hoy hay servicio!' : `Servicio en ${E.nextServiceDay(s) - a.day} días`,
     open: !a.serviceDone, upgrades: ups, ings, dishes: reg.dishes.map((d) => d.n), cash: money(sum.ventas + sum.servicio + sum.propinas),
-    crew: s.crew.slice(0, 2).map((b) => ({ outfit: 'chef', apron: b?.color || '#e4007c', ...crewLook(b) })), chef: s.look, mapSvg,
+    crew: s.crew.slice(0, 4).map((b) => ({ outfit: 'chef', apron: b?.color || '#e4007c', ...crewLook(b) })), chef: s.look, mapSvg,
     pins: [
       { id: 'inventario', icon: iconHtml('inventario', 22, 'ico'), label: 'Bodega', sub: `Alcanza ${cover >= 99 ? '99+' : cover} días`, tone: cover < 4 ? 'bad' : '' },
       { id: 'abasto', icon: iconHtml('abasto', 22, 'ico'), label: 'Abastecimiento', sub: cart ? `${cart} en el carrito` : 'Camioneta lista' },
       { id: 'mejoras', icon: iconHtml('mejoras', 22, 'ico'), label: 'Mejoras', sub: `${missing} por instalar`, tone: canBuy ? 'good' : '' },
-      { id: 'cuadrilla', icon: iconHtml('cuadrilla', 22, 'ico'), label: 'Cuadrilla', sub: s.crew.map((b) => `${b.name} Nv ${b.tier}`).join(' · ') },
+      { id: 'cuadrilla', icon: iconHtml('cuadrilla', 22, 'ico'), label: 'Cuadrilla', sub: s.crew.length > 2 ? `${s.crew.length} cocineros · Nv ${s.crew.map((b) => b.tier).join('/')}` : s.crew.map((b) => `${b.name} Nv ${b.tier}`).join(' · ') },
       { id: 'cartas', icon: iconHtml('cartas', 22, 'ico'), label: 'Cartas', sub: `${reg.dishes.length} platillos hoy` },
       { id: 'analitica', icon: iconHtml('analitica', 22, 'ico'), label: 'Caja', sub: `Ventas ${money(sum.ventas + sum.servicio + sum.propinas)}` },
       { id: 'red', icon: iconHtml('red', 22, 'ico'), label: 'Sucursales', sub: `${s.branches.length} fonda${s.branches.length === 1 ? '' : 's'}` },
@@ -297,7 +297,7 @@ function crewCard(s) {
     const hi = TIER_XP[b.tier + 1];
     const avg = b.ratings.length ? (b.ratings.reduce((x, y) => x + y, 0) / b.ratings.length).toFixed(1) : '—';
     return h('div.crew-row', {},
-      h('span.crew-face', { html: crewSvg(b, 46) }),
+      h('img.crew-face', { src: crewShot(b, 92, 92, true), width: 40, height: 40, alt: '' }),
       h('div.grow', {},
         h('div', {}, h('b', {}, b.name), ' ', h('span.lvl-txt', { style: { color: b.color } }, `Nv ${b.tier}`)),
         h('div.meter.thin', {}, h('i', { style: { width: `${hi ? Math.min(100, ((b.xp - lo) / (hi - lo)) * 100) : 100}%`, background: b.color } })),
@@ -384,7 +384,7 @@ function trainCard(app, bot) {
   const spent = Object.keys(TRAINING).reduce((t, k) => t + trainLevel(bot, k), 0);
   return h('div.tr-card', { style: { '--c': bot.color } },
     h('div.tr-who', {},
-      h('span.tr-face', { html: crewSvg(bot, 150) }),
+      h('img.tr-face', { src: crewShot(bot, 220, 300), width: 110, height: 150, alt: '' }),
       h('b', {}, bot.name), h('small', {}, `${RANKS[bot.tier]} · ${spent}/20 entrenamientos`)),
     h('div.tr-rows', {}, Object.entries(TRAINING).map(([key, t]) => {
       const lvl = trainLevel(bot, key);
@@ -412,10 +412,12 @@ function mejoras(app, params = {}) {
     [['cuadrilla', 'Cuadrilla', 'Entrena a cada cocinero'], ['fonda', 'Fonda', 'Equipo y local']].map(([id, n, d]) =>
       h(`button.up-tab${sub === id ? '.on' : ''}`, { onclick: () => app.go('office', { tab: 'mejoras', sub: id }) }, h('b', {}, n), h('small', {}, d))));
   const body = sub === 'cuadrilla'
-    ? h('div.tr-wrap', {},
-      h('div.tr-grid', {}, s.crew.map((b) => trainCard(app, b))),
-      h('h2.tr-team', {}, 'Para toda la cuadrilla'),
-      h('div.up-grid', {}, upCard(app, 'capacitacion')))
+    ? (s.crew.length % 2 // con 3 cocineros, la capacitación ocupa el hueco de la cuadrícula de 2×2
+      ? h('div.tr-wrap.many', {}, h('div.tr-grid', {}, s.crew.map((b) => trainCard(app, b)), h('div.tr-teamcell', {}, h('h2.tr-team', {}, 'Para toda la cuadrilla'), upCard(app, 'capacitacion'))))
+      : h(`div.tr-wrap${s.crew.length > 2 ? '.many' : ''}`, {},
+        h('div.tr-grid', {}, s.crew.map((b) => trainCard(app, b))),
+        h('h2.tr-team', {}, 'Para toda la cuadrilla'),
+        h('div.up-grid', {}, upCard(app, 'capacitacion'))))
     : h('div.up-grid', {}, fondaKeys.map((k) => upCard(app, k)));
   return h('div.sec', {},
     secHead('mejoras', 'Cocina', 'Mejoras', chip(sub === 'cuadrilla' ? 'Lo entrenado se queda con ellos en todas tus fondas' : `${fondaKeys.length} mejoras reales, sin multiplicadores mágicos`, 'line')),

@@ -82,6 +82,19 @@ export function createCrew() {
   ];
 }
 
+// Puestos de la cuadrilla: arrancas con 2; el 3.º y el 4.º se desbloquean con dinero del juego.
+export const CREW_MAX = 4;
+export const HIRE_COSTS = [0, 0, 35000, 70000];
+const HIRE_LOOKS = [{ skin: 'clara', hair: 'castano' }, { skin: 'oscura', hair: 'negro' }, { skin: 'canela', hair: 'pelirrojo' }];
+// Nuevo cocinero, novato y sin entrenar, con el primer nombre y color libres de las listas.
+export function newCook(crew) {
+  const used = new Set(crew.map((c) => c.id));
+  let n = crew.length + 1; while (used.has(`b${n}`)) n++;
+  const name = CREW_NAMES.find((x) => !crew.some((c) => c.name === x));
+  const color = CREW_COLORS.find((x) => !crew.some((c) => c.color === x));
+  return { id: `b${n}`, name, color, look: { ...HIRE_LOOKS[crew.length % HIRE_LOOKS.length] }, spec: null, w: [...DEFAULT_W], xp: 0, tier: 1, memory: [], ratings: [], train: { piernas: 0, manos: 0, cabeza: 0, foco: 0 } };
+}
+
 // Partidas viejas: entrenamiento, apariencia y especialidad con sus valores de inicio.
 export function ensureCrew(crew) {
   ensureTraining(crew);

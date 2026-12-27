@@ -216,3 +216,38 @@ test('domingos: servicio los días 7, 14 y 21; el festivo cierra el mes', () => 
   assert.equal(E.serviceToday(s), 'festivo');
   assert.equal(Object.keys(s.active.sundays).length, 3);
 });
+
+test('cuadrilla: se contratan los puestos 3 y 4 con dinero del juego, y no más', () => {
+  const s = E.newGame(21);
+  E.openBranch(s, 'PUE');
+  s.capital = 1000;
+  assert.throws(() => E.hireCook(s), /Capital insuficiente/);
+  s.capital = 200000;
+  const c3 = E.hireCost(s);
+  const b3 = E.hireCook(s);
+  assert.equal(s.capital, 200000 - c3);
+  assert.equal(s.crew.length, 3);
+  assert.equal(b3.tier, 1);
+  assert.ok(!s.crew.slice(0, 2).some((b) => b.name === b3.name || b.color === b3.color), 'nombre y color libres');
+  assert.ok(E.hireCost(s) > c3, 'el 4.º puesto cuesta más');
+  E.hireCook(s);
+  assert.equal(s.crew.length, 4);
+  assert.equal(E.hireCost(s), null);
+  assert.throws(() => E.hireCook(s), /completa/);
+  assert.equal(new Set(s.crew.map((b) => b.id)).size, 4);
+});
+
+test('cuadrilla: con 4 cocineros la cocina sirve al menos lo mismo que con 2', () => {
+  const run = (n) => {
+    const s = E.newGame(13);
+    E.openBranch(s, 'PUE');
+    for (const ing of Object.keys(s.active.inventory)) s.active.inventory[ing] = 200;
+    s.capital = 500000;
+    while (s.crew.length < n) E.hireCook(s);
+    const k = kitchenFor(s, { crew: s.crew, plan: E.planOrders(s) });
+    while (!k.ended) { autoChef(k, 1 / 20); k.update(1 / 20, {}); }
+    return k.res.served;
+  };
+  const two = run(2), four = run(4);
+  assert.ok(four >= two, `4 cocineros (${four}) vs 2 (${two})`);
+});
